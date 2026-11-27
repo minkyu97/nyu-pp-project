@@ -1,0 +1,131 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.65in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{microtype}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.25em}
+\pagestyle{empty}
+
+\setlist{leftmargin=1.6em, itemsep=0pt, topsep=0pt, parsep=0pt, partopsep=0pt}
+
+\newcommand{\head}[1]{\textbf{#1.}}
+\newcommand{\dist}{\mathit{dist}}
+\newcommand{\reach}{\mathit{reach}}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Vertical Granularity Control for Parallel Reachability\\[0.15em]
+  and BFS on Large-Diameter Graphs}\\[0.4em]
+  Project Proposal \quad$\cdot$\quad CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026\\[0.2em]
+  Minkyu Lee (NID: N12278849) \quad$\cdot$\quad individual project
+\end{center}
+
+\head{Introduction and motivation}
+The frontier-based parallel BFS from lecture has $O(N+M)$ work and
+$O(D \operatorname{polylog} N)$ span, where $D$ is the number of rounds. This
+gives ample parallelism on low-diameter graphs, but it breaks down on sparse
+graphs with a large diameter, such as road networks and grids. There are many
+rounds, each one is a global synchronization point with a small frontier of
+tiny tasks, and scheduling cost dominates the actual work. Dong et al.~[2] report that existing parallel graph systems
+``can be even slower than the standard sequential algorithm on large-diameter
+graphs.''
+
+\emph{Vertical granularity control} (VGC)~[1,\,2] addresses this problem. Each
+frontier vertex runs a sequential local search that visits roughly $\tau$
+vertices over several hops and hands the unexplored rest to the next frontier,
+which reduces the number of rounds. The threshold $\tau$ plays the role of the
+base-case size in ordinary (horizontal) granularity control, but it is set by
+hand ($\tau = 512$ in~[1]). Wang et al.~[1] note that VGC ``is unlikely to be
+automatic (unlike HGC)'' and leave choosing $\tau$ dynamically as future work,
+whereas for horizontal granularity the runtime can remove manual tuning~[3].
+In this project I will implement VGC myself, measure when and why it helps,
+and study how $\tau$ trades fewer rounds against extra work in BFS.
+
+\head{Algorithmic challenge}
+The problem is single-source reachability and breadth-first search on a
+directed graph.
+\emph{Input:} a source vertex $s$ and a graph $G=(V,E)$ with $N$ vertices and
+$M$ edges in compressed sparse row (CSR) form: an offsets array of length
+$N+1$ and an edge array of length $M$, in the binary file format of GBBS that
+[2] also uses.
+\emph{Output:} for BFS, an array $\dist$ of length $N$, where $\dist[v]$ is
+the hop distance from $s$ to $v$, or $-1$ if $v$ is unreachable; for
+reachability, a boolean array $\reach$ of length $N$, where $\reach[v]$ is
+true exactly when $v$ is reachable from $s$. Both outputs are unique, so they
+do not depend on the schedule.
+\emph{Data structures:} the CSR graph; a distance or visited array updated
+with compare-and-swap; per-task local queues; and a frontier container with
+concurrent insertion (flattened per-task buffers at first; a hash bag~[1] as
+a stretch goal).
+
+\head{Plan for the four mandatory components}
+\begin{enumerate}
+  \item \emph{Input-output specification:} as above. The inputs are road
+    networks and synthetic grids (large diameter) and social networks (small
+    diameter, as a control) from the public dataset of~[2], plus chains and
+    grids that I generate.
+  \item \emph{Checker (my own):} exact comparison with the sequential
+    baseline: $\dist$ for BFS, and $\reach$ against the baseline's reached set
+    $\{v : \dist[v] \ge 0\}$ for reachability. For BFS there is also an
+    independent $O(N+M)$ certificate check:
+    $\dist[s]=0$; every edge $(u,v)$ with $u$ reached has
+    $0 \le \dist[v] \le \dist[u]+1$; and every reached $v \ne s$ has an
+    in-edge $(u,v)$ with $u$ reached and $\dist[u] = \dist[v]-1$.
+  \item \emph{Sequential baseline (my own):} the standard queue-based BFS on
+    CSR, which is also the baseline in~[2].
+  \item \emph{Parallel implementations (all my own):} (a)~the
+    round-synchronous frontier BFS from lecture; (b)~reachability with VGC
+    local search, which outputs $\reach$ and no distances; (c)~BFS with VGC, where a local search may assign non-final
+    distances that have to be relaxed later. The open-source code of~[2]
+    serves only as an external point of comparison.
+\end{enumerate}
+
+\head{Evaluation}
+I will report running time against the sequential baseline and self-speedup
+on 1 to 64 threads, the number of rounds, and the number of edge visits (the
+extra work caused by revisits). For reachability, [1] already reports that
+performance is not sensitive to $\tau$ between $2^6$ and $2^{12}$ on almost
+all graphs, so my study of $\tau$ focuses on BFS: how does $\tau$ shift the
+balance between fewer rounds and the extra edge visits from re-relaxing
+distances? I would also like to use scheduler augmentation~[4] (a fork of
+ParlayLib) to profile work, span, and task granularity, if that is acceptable.
+
+\head{Timeline}
+\begin{itemize}
+  \item \emph{Checkpoint goal (Nov 30):} graph loader and generators, the
+    sequential baseline, the checker, and the frontier BFS~(a) all working;
+    first measurements on road, grid, and social graphs that reproduce the
+    slowdown on large-diameter inputs; a correct prototype of VGC
+    reachability~(b).
+  \item \emph{Final goals (Dec 14):} VGC reachability and BFS that aim to
+    beat the sequential baseline on the large road and grid inputs, with an
+    analysis of the cause for every input where they do not; the study of
+    $\tau$ in BFS and the profiling results. Stretch goals are a hash-bag frontier
+    and a simple adaptive rule for $\tau$. If exact BFS with VGC proves too hard, I
+    will fall back to reachability and deepen the analysis.
+\end{itemize}
+
+\head{Tools and resources}
+C++17 (GCC) with ParlayLib, on the Courant crunchy servers (32 cores,
+64 threads, 256\,GB).
+
+{\footnotesize
+\head{References}
+\begin{enumerate}[label={[\arabic*]}, leftmargin=2.2em, itemsep=0pt]
+  \item Letong Wang, Xiaojun Dong, Yan Gu, and Yihan Sun. Parallel Strong
+    Connectivity Based on Faster Reachability. SIGMOD 2023.
+  \item Xiaojun Dong, Yan Gu, Yihan Sun, and Letong Wang. PASGAL: Parallel And
+    Scalable Graph Algorithm Library. SPAA 2024.
+  \item Sam Westrick, Matthew Fluet, Mike Rainey, and Umut A. Acar. Automatic
+    Parallelism Management. POPL 2024.
+  \item Sam Westrick, Darshan Dinesh Kumar, and Seong-Heon Jung. Scheduler
+    Augmentation: A Lightweight, Customizable, Low-Cost Profiling Technique
+    for Fork-Join Parallel Programs. SPAA 2026.
+\end{enumerate}
+}
+
+\end{document}
