@@ -1,0 +1,79 @@
+# Requirements:
+#   CMake version 3.25+
+#
+# Build:
+#   cmake -S . -B build/release
+#   cmake --build build/release -j
+#
+# Debug build with a sanitizer (thread | address | undefined):
+#   cmake -S . -B build/tsan -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=thread
+#
+# A target is only created once its source file exists, so re-run the first
+# command after adding apps/bench.cpp, apps/gen.cpp, or tests/test_small.cpp.
+
+cmake_minimum_required(VERSION 3.25)
+project(vgc_bfs LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type(Debug Release)" FORCE)
+endif()
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# ---- ParlayLib (git submodule) ---------------------------------------------
+
+set(PARLAY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/parlaylib")
+if(NOT EXISTS "${PARLAY_DIR}/CMakeLists.txt")
+  message(FATAL_ERROR
+    "ParlayLib not found at ${PARLAY_DIR}. "
+    "Run: git submodule update --init --recursive")
+endif()
+add_subdirectory("${PARLAY_DIR}" EXCLUDE_FROM_ALL SYSTEM)
+
+# ---- Options shared by every target ----------------------------------------
+
+option(VGC_NATIVE "Compile with -march=native" ON)
+set(VGC_SANITIZE "" CACHE STRING "Sanitizer to enable: thread, address, or undefined")
+
+add_library(vgc_options INTERFACE)
+target_include_directories(vgc_options INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(vgc_options INTERFACE parlay)
+target_compile_options(vgc_options INTERFACE -Wall -Wextra)
+
+if(VGC_NATIVE)
+  target_compile_options(vgc_options INTERFACE -march=native)
+endif()
+
+if(VGC_SANITIZE)
+  target_compile_options(vgc_options INTERFACE
+    -fsanitize=${VGC_SANITIZE} -fno-omit-frame-pointer -g -O1)
+  target_link_options(vgc_options INTERFACE -fsanitize=${VGC_SANITIZE})
+  message(STATUS "Sanitizer: ${VGC_SANITIZE}")
+endif()
+
+# ---- Targets ---------------------------------------------------------------
+
+enable_testing()
+
+# vgc_add_executable(<name> <source>): adds the target if the source exists
+function(vgc_add_executable name source)
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
+    message(STATUS "Skipping target '${name}': ${source} does not exist yet")
+    return()
+  endif()
+
+  add_executable(${name} "${source}")
+  target_link_libraries(${name} PRIVATE vgc_options)
+
+  if(name MATCHES "^test_")
+    add_test(NAME ${name} COMMAND ${name})
+  endif()
+endfunction()
+
+vgc_add_executable(bench apps/bench.cpp)
+vgc_add_executable(gen apps/gen.cpp)
+vgc_add_executable(test_small tests/test_small.cpp)
