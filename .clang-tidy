@@ -71,6 +71,8 @@ Checks:
   # Flags exit() in die(), strerror() on error paths and system()/readdir() in
   # test drivers; none of them runs inside parallel code, which it cannot tell.
   - '-concurrency-mt-unsafe'
+  # Wants an explicit underlying type on every enum, even two-value ones.
+  - '-performance-enum-size'
 
   # Not enabled because they fight the project's deliberate style; listed so
   # that nobody turns them back on with a wildcard:

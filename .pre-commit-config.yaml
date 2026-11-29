@@ -1,4 +1,4 @@
-# One-time setup: pre-commit install  (or: uvx pre-commit install)
+# One-time setup: uv tool install pre-commit && pre-commit install
 # Check everything: pre-commit run --all-files
 # CI runs the same hooks. clang-tidy is not a hook; see scripts/lint.sh.
 exclude: ^external/
@@ -24,3 +24,12 @@ repos:
     hooks:
       - id: clang-format
         types_or: [c, c++]
+
+  - repo: local
+    hooks:
+      # Graph data is rejected by path, whatever its size.
+      - id: no-graph-data
+        name: no graph data (data/, *.bin)
+        language: fail
+        entry: graph data must not be committed
+        files: (^data/|\.bin$)

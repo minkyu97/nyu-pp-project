@@ -30,15 +30,22 @@ it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 C++ code follows `.clang-format` (LLVM style, clang-format 18).
 `.pre-commit-config.yaml` runs clang-format 18.1.8 and basic file checks
 (trailing whitespace, final newline, line endings, YAML, merge conflicts,
-files over 500 KB). One-time setup per clone:
+files over 500 KB, graph data under `data/` or named `*.bin`). One-time setup
+per clone:
 
-    pre-commit install            # or: uvx pre-commit install
+    uv tool install pre-commit && pre-commit install
+    # or: pip install pre-commit && pre-commit install
 
 To check every file: `pre-commit run --all-files`.
 
+`.clang-format-ignore` keeps clang-format away from `external/` and `build/`,
+but formatting through stdin (`clang-format --assume-filename=...`, as some
+editors do) ignores it, so such an editor can still reformat files under
+`external/`.
+
 ### Lint
 
-    scripts/lint.sh [build-dir]   # default build dir: build/lint
+    scripts/lint.sh               # configures and uses build/lint
 
 Runs clang-tidy 18 with the checks in `.clang-tidy` on every `.cpp` and `.h`
 under `apps/`, `src/` and `tests/`, and fails on any finding. It uses
