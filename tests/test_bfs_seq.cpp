@@ -12,6 +12,7 @@
 #include <cstring>
 #include <random>
 #include <string>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <utility>
@@ -53,6 +54,7 @@ static parlay::sequence<dist_t> bfs(const graph &g, vertex_id s) {
 }
 
 static int failures = 0;
+static int skips = 0;
 static std::string self_path;
 
 #define EXPECT(cond)                                                           \
@@ -99,8 +101,8 @@ static edge_list symmetric(const edge_list &es) {
 static bool check(const parlay::sequence<dist_t> &got, const dists &want,
                   const std::string &what) {
   if (got.size() != want.size()) {
-    fprintf(stderr, "FAIL %s %s: dist has length %zu, expected %zu\n",
-            fn->name, what.c_str(), got.size(), want.size());
+    fprintf(stderr, "FAIL %s %s: dist has length %zu, expected %zu\n", fn->name,
+            what.c_str(), got.size(), want.size());
     failures++;
     return false;
   }
@@ -152,8 +154,8 @@ static void test_dag_two_paths() {
   edge_list tail = {{1, 2}, {2, 3}, {3, 4}, {6, 4}, {4, 5}};
   dists want = {0, 1, 2, 3, 2, 3, 1};
   for (bool long_first : {true, false}) {
-    edge_list es = long_first ? edge_list{{0, 1}, {0, 6}}
-                              : edge_list{{0, 6}, {0, 1}};
+    edge_list es =
+        long_first ? edge_list{{0, 1}, {0, 6}} : edge_list{{0, 6}, {0, 1}};
     es.insert(es.end(), tail.begin(), tail.end());
     expect_bfs(7, es, 0, want, long_first ? "dag long first" : "dag short");
   }
@@ -225,8 +227,7 @@ static void test_long_path() {
   graph h = from_edges(n, symmetric(es));
   for (size_t v = 0; v < n; v++)
     want[v] = static_cast<dist_t>(v < mid ? mid - v : v - mid);
-  check(bfs(h, static_cast<vertex_id>(mid)), want,
-        "undirected path from mid");
+  check(bfs(h, static_cast<vertex_id>(mid)), want, "undirected path from mid");
 }
 
 static void test_grid() {
@@ -255,8 +256,8 @@ static void test_grid() {
     return want;
   };
   check(bfs(g, id(0, 0)), manhattan(0, 0), "grid from corner");
-  check(bfs(g, id(rows - 1, cols - 1)),
-        manhattan(rows - 1, cols - 1), "grid from far corner");
+  check(bfs(g, id(rows - 1, cols - 1)), manhattan(rows - 1, cols - 1),
+        "grid from far corner");
   check(bfs(g, id(123, 45)), manhattan(123, 45), "grid interior");
 
   // Directed edges only go down and right, so the corner still reaches
@@ -301,8 +302,8 @@ static void cross_check(size_t n, const edge_list &es, vertex_id s,
 static edge_list random_edges(std::mt19937_64 &rng, size_t n, size_t m) {
   edge_list es;
   for (size_t i = 0; i < m; i++)
-    es.push_back({static_cast<vertex_id>(rng() % n),
-                  static_cast<vertex_id>(rng() % n)});
+    es.push_back(
+        {static_cast<vertex_id>(rng() % n), static_cast<vertex_id>(rng() % n)});
   return es;
 }
 
@@ -398,12 +399,34 @@ static void test_hubs() {
   EXPECT(reached > 100000 && missed > 100000);
 }
 
+// True if a private anonymous mapping of the given size can be created.
+// Without MAP_NORESERVE it goes through the same overcommit accounting as a
+// heap allocation of that size, which with vm.overcommit_memory = 0 fails
+// (bad_alloc, or an AddressSanitizer abort) above RAM + swap.
+static bool can_reserve(size_t bytes) {
+  void *p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (p == MAP_FAILED)
+    return false;
+  munmap(p, bytes);
+  return true;
+}
+
 static void test_huge_m() {
   // m > 2^32, with the edges that matter at indices >= 2^32. Vertex 0 owns
   // edges [0, 2^32) but is unreachable from the source, so the 16 GiB of
   // fresh uninitialized memory is never touched; edges[0] is set only so
   // that a truncated 32-bit edge index reads a valid vertex.
   const edge_id big = edge_id(1) << 32;
+  const size_t bytes = (big + 2) * sizeof(vertex_id);
+  // 1 MiB of slack for the allocator's own header.
+  if (!can_reserve(bytes + (size_t(1) << 20))) {
+    printf("SKIP huge-m: cannot reserve %zu GiB of address space (RAM + swap "
+           "or ulimit -v too small)\n",
+           bytes >> 30);
+    skips++;
+    return;
+  }
   graph g;
   g.n = 4;
   g.m = big + 2;
@@ -412,7 +435,8 @@ static void test_huge_m() {
   g.edges[0] = 0;
   g.edges[big] = 2;
   g.edges[big + 1] = 3;
-  check(bfs(g, 1), {-1, 0, 1, 2}, "m > 2^32");
+  bool ok = check(bfs(g, 1), {-1, 0, 1, 2}, "m > 2^32");
+  printf("RAN huge-m: m = 2^32 + 2, %s\n", ok ? "passed" : "FAILED");
 }
 
 static std::string quote(const std::string &s) { return "'" + s + "'"; }
@@ -527,6 +551,6 @@ int main(int argc, char **argv) {
     fprintf(stderr, "%d check(s) failed\n", failures);
     return 1;
   }
-  printf("all bfs_seq.h tests passed\n");
+  printf("all bfs_seq.h tests passed (%d case(s) skipped)\n", skips);
   return 0;
 }

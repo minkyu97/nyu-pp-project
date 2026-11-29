@@ -89,8 +89,7 @@ inline parlay::sequence<dist_t> bfs_seq(const graph &g, vertex_id s) {
 // skipped while the queue is shorter than its distance. The edge loop
 // prefetches the dist entries of the remaining neighbors edge_ahead edges
 // ahead.
-inline parlay::sequence<dist_t> bfs_seq_prefetch(const graph &g,
-                                                 vertex_id s) {
+inline parlay::sequence<dist_t> bfs_seq_prefetch(const graph &g, vertex_id s) {
   using detail::edge_ahead;
   using detail::prefetch;
   constexpr size_t far = 2 * detail::queue_ahead, mid = detail::queue_ahead,
