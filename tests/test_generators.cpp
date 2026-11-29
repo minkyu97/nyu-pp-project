@@ -285,13 +285,14 @@ static void test_arithmetic() {
   struct shape {
     size_t rows, cols;
   };
-  const shape shapes[] = {
-      {65535, 65537},  {65537, 65535},          {65536, 65536},
-      {1, max_n},      {max_n, 1},              {1, max_n + 1},
-      {max_n + 1, 1},  {2, 2147483647},         {2147483647, 2},
-      {2, 2147483648}, {40000, 40000},          {0, SIZE_MAX},
-      {SIZE_MAX, 0},   {max_n + 1, max_n + 1}, {SIZE_MAX, 2},
-      {SIZE_MAX, SIZE_MAX}};
+  const shape shapes[] = {{65535, 65537},  {65537, 65535},
+                          {65536, 65536},  {1, max_n},
+                          {max_n, 1},      {1, max_n + 1},
+                          {max_n + 1, 1},  {2, 2147483647},
+                          {2147483647, 2}, {2, 2147483648},
+                          {40000, 40000},  {0, SIZE_MAX},
+                          {SIZE_MAX, 0},   {max_n + 1, max_n + 1},
+                          {SIZE_MAX, 2},   {SIZE_MAX, SIZE_MAX}};
   for (const shape &s : shapes) {
     size_t rows = s.rows, cols = s.cols;
     bool fits = u128(rows) * cols <= max_n;
@@ -305,8 +306,8 @@ static void test_arithmetic() {
       u128 m = ref_edges(rows, cols, d);
       uint64_t got = vgc::detail::grid_edges(rows, cols, d);
       if (got != m)
-        fail(what, "grid_edges = " + std::to_string(got) + ", expected " +
-                       str128(m));
+        fail(what,
+             "grid_edges = " + std::to_string(got) + ", expected " + str128(m));
       u128 last_deg = d ? 0 : u128(rows > 1) + u128(cols > 1);
       EXPECT(ref_offset(rows - 1, cols - 1, rows, cols, d) + last_deg == m);
 
@@ -487,15 +488,14 @@ static void test_gen_cli() {
               "missing value for -cols");
   EXPECT(count_entries(dir) == 0);
 
-  int st = system((cmd + " -type grid -rows 3 -cols 4 --directed -o g.bin" +
-                   " > /dev/null")
-                      .c_str());
+  int st = system(
+      (cmd + " -type grid -rows 3 -cols 4 --directed -o g.bin" + " > /dev/null")
+          .c_str());
   EXPECT(WIFEXITED(st) && WEXITSTATUS(st) == 0);
   if (count_entries(dir) == 1) {
     graph g = vgc::read_bin(dir + "/g.bin");
     graph want = vgc::grid(3, 4, true);
-    EXPECT(g.n == want.n && g.offsets == want.offsets &&
-           g.edges == want.edges);
+    EXPECT(g.n == want.n && g.offsets == want.offsets && g.edges == want.edges);
   } else {
     fail("gen", "expected exactly g.bin in " + dir);
   }

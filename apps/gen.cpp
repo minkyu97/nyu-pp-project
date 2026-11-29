@@ -37,8 +37,7 @@ static void check_args(const std::vector<std::string> &keys) {
       continue;
     if (!is_key(a[i], keys))
       fail("unknown option '" + a[i] + "'");
-    if (i + 1 == a.size() || a[i + 1] == "--directed" ||
-        is_key(a[i + 1], all))
+    if (i + 1 == a.size() || a[i + 1] == "--directed" || is_key(a[i + 1], all))
       fail("missing value for " + a[i]);
     i++;
   }
