@@ -104,8 +104,8 @@ static std::string random_bytes(size_t len) {
 }
 
 static bool same_graph(const graph &a, const graph &b, const char *what) {
-  bool ok = a.n == b.n && a.m == b.m && a.offsets == b.offsets &&
-            a.edges == b.edges;
+  bool ok =
+      a.n == b.n && a.m == b.m && a.offsets == b.offsets && a.edges == b.edges;
   if (!ok)
     fprintf(stderr, "FAIL %s: graphs differ (n %zu vs %zu, m %zu vs %zu)\n",
             what, a.n, b.n, a.m, b.m);
@@ -271,8 +271,7 @@ static void test_parallel_io_chunks() {
   EXPECT(vgc::detail::parallel_io(pwrite, fd, src.data(), len, off, chunk) ==
          0);
   std::string dst(len, '\0');
-  EXPECT(vgc::detail::parallel_io(pread, fd, dst.data(), len, off, chunk) ==
-         0);
+  EXPECT(vgc::detail::parallel_io(pread, fd, dst.data(), len, off, chunk) == 0);
   close(fd);
   std::string file = read_file(path);
   EXPECT(file.size() == off + len && file.compare(off, len, src) == 0);
@@ -334,7 +333,8 @@ static void test_graph_error() {
   std::vector<vertex_id> edges = {1, 2, 3, 0, 1};
   EXPECT(vgc::graph_error(make_graph(4, offs, edges)).empty());
 
-  auto err = [&](size_t n, std::vector<edge_id> o, std::vector<vertex_id> e) {
+  auto err = [&](size_t n, const std::vector<edge_id> &o,
+                 const std::vector<vertex_id> &e) {
     return vgc::graph_error(make_graph(n, o, e));
   };
   EXPECT(has(err(4, {0, 2, 3, 5}, edges), "offsets has length 4"));
@@ -349,8 +349,8 @@ static void test_graph_error() {
 
   // With several bad entries, the first one is reported.
   EXPECT(has(err(4, offs, {1, 9, 3, 7, 1}), "edges[1] = 9"));
-  EXPECT(has(err(5, {0, 3, 2, 4, 1, 5}, {0, 1, 2, 3, 4}),
-             "decrease at index 2"));
+  EXPECT(
+      has(err(5, {0, 3, 2, 4, 1, 5}, {0, 1, 2, 3, 4}), "decrease at index 2"));
 
   // Same on a large graph, where the parallel search spans many blocks.
   graph r = random_graph(size_t(1) << 20, 8, 7);
@@ -358,8 +358,8 @@ static void test_graph_error() {
   r.edges[e3] = static_cast<vertex_id>(r.n);
   r.edges[e2] = static_cast<vertex_id>(r.n + 1);
   r.edges[e1] = static_cast<vertex_id>(r.n + 2);
-  EXPECT(has(vgc::graph_error(r), "edges[" + std::to_string(e1) +
-                                      "] = " + std::to_string(r.n + 2)));
+  EXPECT(has(vgc::graph_error(r),
+             "edges[" + std::to_string(e1) + "] = " + std::to_string(r.n + 2)));
   size_t v1 = r.n / 4, v2 = 3 * r.n / 4;
   r.offsets[v2] = r.offsets[v2 + 1] + 1;
   r.offsets[v1] = r.offsets[v1 + 1] + 1;

@@ -1,0 +1,26 @@
+# One-time setup: pre-commit install  (or: uvx pre-commit install)
+# Check everything: pre-commit run --all-files
+# CI runs the same hooks. clang-tidy is not a hook; see scripts/lint.sh.
+exclude: ^external/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-merge-conflict
+      # Graph data never goes into git. --enforce-all also checks files that
+      # are already tracked when run with --all-files (as in CI).
+      - id: check-added-large-files
+        args: [--maxkb=500, --enforce-all]
+
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v18.1.8
+    hooks:
+      - id: clang-format
+        types_or: [c, c++]

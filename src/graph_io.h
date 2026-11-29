@@ -82,8 +82,7 @@ inline std::string graph_error(const graph &g) {
     return "offsets has length " + s(g.offsets.size()) +
            ", expected n + 1 = " + s(g.n + 1);
   if (g.edges.size() != g.m)
-    return "edges has length " + s(g.edges.size()) + ", expected m = " +
-           s(g.m);
+    return "edges has length " + s(g.edges.size()) + ", expected m = " + s(g.m);
   if (g.offsets[0] != 0)
     return "offsets[0] = " + s(g.offsets[0]) + ", expected 0";
   if (g.offsets[g.n] != g.m)
@@ -139,8 +138,8 @@ inline graph read_bin(const std::string &path, bool check = true) {
   uint64_t expect = detail::file_bytes(n, m);
   if (h[2] != expect)
     die(path + ": header sizes = " + s(h[2]) +
-        ", expected 24 + 8 * (n + 1) + 4 * m = " + s(expect) + " (n = " +
-        s(n) + ", m = " + s(m) + ")");
+        ", expected 24 + 8 * (n + 1) + 4 * m = " + s(expect) + " (n = " + s(n) +
+        ", m = " + s(m) + ")");
   if (bytes != expect)
     die(path + ": file size is " + s(bytes) + " bytes, header says " +
         s(expect) + (bytes < expect ? " (truncated)" : " (trailing data)"));
@@ -151,9 +150,9 @@ inline graph read_bin(const std::string &path, bool check = true) {
   g.offsets = parlay::sequence<edge_id>::uninitialized(n + 1);
   g.edges = parlay::sequence<vertex_id>::uninitialized(m);
   uint64_t off_bytes = (n + 1) * sizeof(edge_id);
-  int e = detail::parallel_io(pread, fd,
-                              reinterpret_cast<char *>(g.offsets.data()),
-                              off_bytes, detail::header_bytes);
+  int e =
+      detail::parallel_io(pread, fd, reinterpret_cast<char *>(g.offsets.data()),
+                          off_bytes, detail::header_bytes);
   if (e == 0)
     e = detail::parallel_io(pread, fd, reinterpret_cast<char *>(g.edges.data()),
                             m * sizeof(vertex_id),
@@ -191,10 +190,9 @@ inline void write_bin(const graph &g, const std::string &path) {
                             reinterpret_cast<const char *>(g.offsets.data()),
                             off_bytes, detail::header_bytes);
   if (e == 0)
-    e = detail::parallel_io(pwrite, fd,
-                            reinterpret_cast<const char *>(g.edges.data()),
-                            g.m * sizeof(vertex_id),
-                            detail::header_bytes + off_bytes);
+    e = detail::parallel_io(
+        pwrite, fd, reinterpret_cast<const char *>(g.edges.data()),
+        g.m * sizeof(vertex_id), detail::header_bytes + off_bytes);
   if (close(fd) != 0 && e == 0)
     e = errno;
   if (e == 0 && std::rename(tmp.c_str(), path.c_str()) != 0)
