@@ -52,6 +52,8 @@ if(VGC_SANITIZE)
   target_compile_options(vgc_options INTERFACE
     -fsanitize=${VGC_SANITIZE} -fno-omit-frame-pointer -g -O1)
   target_link_options(vgc_options INTERFACE -fsanitize=${VGC_SANITIZE})
+  # Exact-size allocations, so the sanitizer sees overruns of parlay sequences.
+  target_compile_definitions(vgc_options INTERFACE PARLAY_USE_STD_ALLOC)
   message(STATUS "Sanitizer: ${VGC_SANITIZE}")
 endif()
 
@@ -78,3 +80,4 @@ vgc_add_executable(bench apps/bench.cpp)
 vgc_add_executable(gen apps/gen.cpp)
 vgc_add_executable(test_small tests/test_small.cpp)
 vgc_add_executable(test_graph_io tests/test_graph_io.cpp)
+vgc_add_executable(test_bfs_seq tests/test_bfs_seq.cpp)
