@@ -29,6 +29,24 @@ the sanitizer sees overruns past their end.
 Other options: `-DVGC_WERROR=ON` turns compiler warnings into errors (CI uses
 it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
+### Writing tests
+
+A test is a program `tests/test_<name>.cpp` using `tests/testing.h` (and
+`tests/graph_testing.h` for graphs), registered by one line in `CMakeLists.txt`,
+`vgc_add_executable(test_<name> tests/test_<name>.cpp)`:
+
+    #include "testing.h"
+
+    static void test_sum() { EXPECT(1 + 1 == 2); } // if not: FAIL file:line
+
+    int main() {
+      test_sum();
+      return vgc::testing::finish(); // summary line; exit status 1 on failure
+    }
+
+Code that calls `exit()` runs in a child: `run_child(self_path(), args)`
+re-runs the test binary and `expect_died` checks its exit status and message.
+
 ### Synthetic graphs
 
 `gen` writes a chain or grid graph in `.bin` format:

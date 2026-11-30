@@ -13,8 +13,6 @@
 #include <random>
 #include <string>
 #include <sys/mman.h>
-#include <sys/wait.h>
-#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -24,11 +22,18 @@
 #include "bfs_seq.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "testing.h"
 
 using vgc::Dist;
 using vgc::EdgeId;
 using vgc::Graph;
 using vgc::VertexId;
+using vgc::testing::expect_died;
+using vgc::testing::fail;
+using vgc::testing::finish;
+using vgc::testing::run_child;
+using vgc::testing::self_path;
+using vgc::testing::skip;
 
 using EdgeList = std::vector<std::pair<VertexId, VertexId>>;
 using Dists = std::vector<Dist>;
@@ -52,18 +57,6 @@ static const Function* fn = &FUNCTIONS[0];
 static parlay::sequence<Dist> bfs(const Graph& g, VertexId s) {
   return fn->run(g, s);
 }
-
-static int failures = 0;
-static int skips = 0;
-static std::string self_path;
-
-#define EXPECT(cond)                                                           \
-  do {                                                                         \
-    if (!(cond)) {                                                             \
-      fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-      failures++;                                                              \
-    }                                                                          \
-  } while (0)
 
 // CSR graph with the edges of es; each vertex keeps its out-edges in the
 // order they appear in es.
@@ -100,20 +93,13 @@ static EdgeList symmetric(const EdgeList& es) {
 // Reports the first mismatch, if any.
 static bool check(const parlay::sequence<Dist>& got, const Dists& want,
                   const std::string& what) {
-  if (got.size() != want.size()) {
-    fprintf(stderr, "FAIL %s %s: dist has length %zu, expected %zu\n", fn->name,
-            what.c_str(), got.size(), want.size());
-    failures++;
-    return false;
-  }
-  for (size_t v = 0; v < want.size(); v++) {
-    if (got[v] != want[v]) {
-      fprintf(stderr, "FAIL %s %s: dist[%zu] = %d, expected %d\n", fn->name,
-              what.c_str(), v, got[v], want[v]);
-      failures++;
-      return false;
-    }
-  }
+  if (got.size() != want.size())
+    return fail("%s %s: dist has length %zu, expected %zu", fn->name,
+                what.c_str(), got.size(), want.size());
+  for (size_t v = 0; v < want.size(); v++)
+    if (got[v] != want[v])
+      return fail("%s %s: dist[%zu] = %d, expected %d", fn->name, what.c_str(),
+                  v, got[v], want[v]);
   return true;
 }
 
@@ -421,10 +407,9 @@ static void test_huge_m() {
   const size_t bytes = (big + 2) * sizeof(VertexId);
   // 1 MiB of slack for the allocator's own header.
   if (!can_reserve(bytes + (size_t(1) << 20))) {
-    printf("SKIP huge-m: cannot reserve %zu GiB of address space (RAM + swap "
-           "or ulimit -v too small)\n",
-           bytes >> 30);
-    skips++;
+    skip("huge-m: cannot reserve %zu GiB of address space (RAM + swap or "
+         "ulimit -v too small)",
+         bytes >> 30);
     return;
   }
   Graph g;
@@ -439,44 +424,23 @@ static void test_huge_m() {
   printf("RAN huge-m: m = 2^32 + 2, %s\n", ok ? "passed" : "FAILED");
 }
 
-static std::string quote(const std::string& s) { return "'" + s + "'"; }
-
 // Runs `self args` and expects exit status 1 with an "ERROR: " message
 // containing want.
-static void expect_fail(const std::string& args, const std::string& want) {
-  std::string cmd = "timeout 20 " + quote(self_path) + " " + args + " 2>&1";
-  FILE* p = popen(cmd.c_str(), "r");
-  if (!p) {
-    fprintf(stderr, "FAIL %s: popen failed\n", args.c_str());
-    failures++;
-    return;
-  }
-  std::string out;
-  char buf[4096];
-  size_t k;
-  while ((k = fread(buf, 1, sizeof(buf), p)) > 0)
-    out.append(buf, k);
-  int st = pclose(p);
-  int code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-  bool ok = code == 1 && out.rfind("ERROR: ", 0) == 0 &&
-            out.find(want) != std::string::npos;
-  if (!out.empty() && out.back() == '\n')
-    out.pop_back();
-  printf("  %-39s exit %d: %s\n", args.c_str(), code, out.c_str());
-  if (!ok) {
-    fprintf(stderr, "FAIL %s: expected exit 1 and a message with \"%s\"\n",
-            args.c_str(), want.c_str());
-    failures++;
-  }
+static void expect_fail(const std::vector<std::string>& args,
+                        const std::string& want) {
+  std::string shown;
+  for (const std::string& a : args)
+    shown += (shown.empty() ? "" : " ") + a;
+  expect_died(run_child(self_path(), args), shown, 39, want);
 }
 
 static void test_bad_source() {
   std::string f = fn->name;
-  expect_fail("--source " + f + " 5 5", f + ": source 5 is not < n = 5");
-  expect_fail("--source " + f + " 5 4294967295",
+  expect_fail({"--source", f, "5", "5"}, f + ": source 5 is not < n = 5");
+  expect_fail({"--source", f, "5", "4294967295"},
               f + ": source 4294967295 is not < n = 5");
-  expect_fail("--source " + f + " 0 0", f + ": source 0 is not < n = 0");
-  expect_fail("--too-many " + f, f + ": n = 2147483648 is too large for Dist");
+  expect_fail({"--source", f, "0", "0"}, f + ": source 0 is not < n = 0");
+  expect_fail({"--too-many", f}, f + ": n = 2147483648 is too large for Dist");
 }
 
 static const Function* find_function(const char* name) {
@@ -518,14 +482,6 @@ int main(int argc, char** argv) {
     fprintf(stderr, "unknown arguments\n");
     return 2;
   }
-  char exe[4096];
-  ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-  if (len <= 0) {
-    fprintf(stderr, "setup failed: cannot read /proc/self/exe\n");
-    return 2;
-  }
-  exe[len] = '\0';
-  self_path = exe;
 
   for (const Function& f : FUNCTIONS) {
     fn = &f;
@@ -545,11 +501,5 @@ int main(int argc, char** argv) {
     printf("expected failures:\n");
     test_bad_source();
   }
-
-  if (failures > 0) {
-    fprintf(stderr, "%d check(s) failed\n", failures);
-    return 1;
-  }
-  printf("all bfs_seq.h tests passed (%d case(s) skipped)\n", skips);
-  return 0;
+  return finish();
 }

@@ -4,32 +4,25 @@
 // die re-invoke this binary as `test_benchmark <mode> <args...>`: the mode
 // stands in for the program name, so benchmark::init sees exactly <args...>.
 // A mode ending in "+usage" calls set_usage(USAGE) first.
-#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <memory>
 #include <string>
-#include <sys/wait.h>
 #include <thread>
-#include <unistd.h>
 #include <vector>
 
 #include "benchmark.h"
+#include "testing.h"
 
-static int failures = 0;
-static std::string self_path;
-
-#define EXPECT(cond)                                                           \
-  do {                                                                         \
-    if (!(cond)) {                                                             \
-      fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-      failures++;                                                              \
-    }                                                                          \
-  } while (0)
+using vgc::testing::expect_died;
+using vgc::testing::fail;
+using vgc::testing::finish;
+using vgc::testing::run_child;
+using vgc::testing::self_path;
+using vgc::testing::Stdout;
 
 // The options of the imaginary tool that the check_args cases validate.
 static const std::vector<std::string> VALUE_KEYS = {"type", "n", "rows", "o"};
@@ -76,54 +69,38 @@ static bool child(const std::string& mode) {
   return true;
 }
 
-// Runs `test_benchmark mode args`; returns its exit status (-1 if it did not
-// exit normally) and its stderr in err.
-static int run_child(const std::string& mode,
-                     const std::vector<std::string>& args, std::string& err,
-                     std::string& shown) {
-  std::string cmd = "timeout 20 '" + self_path + "' " + mode;
+// Arguments that run this binary as `test_benchmark mode args`; shown is set
+// to that command line as printed.
+static std::vector<std::string> child_args(const std::string& mode,
+                                           const std::vector<std::string>& args,
+                                           std::string& shown) {
+  std::vector<std::string> out = {mode};
   shown = mode;
   for (const auto& a : args) {
-    cmd += " '" + a + "'";
+    out.push_back(a);
     shown += " " + (a.empty() ? "''" : a);
   }
-  FILE* p = popen((cmd + " 2>&1 >/dev/null").c_str(), "r");
-  if (!p)
-    return -1;
-  err.clear();
-  char buf[4096];
-  size_t k;
-  while ((k = fread(buf, 1, sizeof(buf), p)) > 0)
-    err.append(buf, k);
-  int st = pclose(p);
-  return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+  return out;
 }
 
-// Expects exit status 1 with an "ERROR: " message containing want.
+// Expects exit status 1 with an "ERROR: " message containing want. Only run()
+// prints to stdout (threads, warmup, ...) before it can die.
 static void expect_die(const std::string& mode,
                        const std::vector<std::string>& args,
                        const std::string& want) {
-  std::string err, shown;
-  int code = run_child(mode, args, err, shown);
-  printf("  %-44s exit %d: %s\n", shown.c_str(), code,
-         err.substr(0, err.find('\n')).c_str());
-  if (code != 1 || err.rfind("ERROR: ", 0) != 0 ||
-      err.find(want) == std::string::npos) {
-    fprintf(stderr, "FAIL %s: expected exit 1 and a message with \"%s\"\n",
-            shown.c_str(), want.c_str());
-    failures++;
-  }
+  std::string shown;
+  auto c = run_child(self_path(), child_args(mode, args, shown));
+  bool run = mode == "run" || mode == "run+usage";
+  expect_died(c, shown, 44, want, run ? Stdout::Allowed : Stdout::MustBeEmpty);
 }
 
 static void expect_ok(const std::string& mode,
                       const std::vector<std::string>& args) {
-  std::string err, shown;
-  int code = run_child(mode, args, err, shown);
-  if (code != 0 || !err.empty()) {
-    fprintf(stderr, "FAIL %s: expected exit 0, got %d: %s\n", shown.c_str(),
-            code, err.c_str());
-    failures++;
-  }
+  std::string shown;
+  auto c = run_child(self_path(), child_args(mode, args, shown));
+  if (c.status != 0 || !c.err.empty())
+    fail("%s: expected exit 0, got %d: %s", shown.c_str(), c.status,
+         c.err.c_str());
 }
 
 static void test_option_name() {
@@ -364,15 +341,6 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  char exe[4096];
-  ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-  if (len <= 0) {
-    fprintf(stderr, "setup failed: %s\n", strerror(errno));
-    return 2;
-  }
-  exe[len] = '\0';
-  self_path = exe;
-
   test_option_name();
   test_parse();
   test_flags();
@@ -383,11 +351,5 @@ int main(int argc, char** argv) {
   test_check_args();
   test_run_errors();
   test_usage();
-
-  if (failures > 0) {
-    fprintf(stderr, "%d check(s) failed\n", failures);
-    return 1;
-  }
-  printf("all benchmark tests passed\n");
-  return 0;
+  return finish();
 }
