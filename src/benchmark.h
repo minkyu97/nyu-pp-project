@@ -249,6 +249,9 @@ auto run(F f) -> std::remove_cv_t<std::invoke_result_t<F&>> {
       std::printf("time %.6fs\n", t);
     }
     print_status(times);
+    // Unreachable: repeat >= 1, so the last timed call stored a result.
+    if (!res)
+      die("run: internal error: no result");
     return std::move(*res);
   }
 }
