@@ -23,25 +23,31 @@ static size_t need_size(const std::string& key) {
   return benchmark::parse<size_t>(key, 0);
 }
 
+// Dies if the option key, which does not belong to --type type, was given.
+static void reject(const std::string& key, const std::string& type) {
+  if (benchmark::find_value(key))
+    benchmark::usage_error(benchmark::option_name(key) +
+                           " is not valid with --type " + type);
+}
+
 int main(int argc, char** argv) {
   benchmark::init(argc, argv);
   benchmark::set_usage(usage);
-  // --type is a value key for both types, so it can be read before the check.
-  // The other type's options are reserved: rejected without a "did you mean"
-  // and never taken as a value (-o --rows).
+  // Every option of gen is checked here; which of them go together depends on
+  // --type and is checked below.
+  benchmark::check_args({"type", "n", "rows", "cols", "o"}, {"directed"});
   std::string type = benchmark::parse<std::string>("type", "");
   bool directed = benchmark::has_flag("directed");
   size_t n = 0, rows = 0, cols = 0;
   if (type == "chain") {
-    benchmark::check_args({"type", "n", "o"}, {"directed"}, {"rows", "cols"});
+    reject("rows", type);
+    reject("cols", type);
     n = need_size("n");
   } else if (type == "grid") {
-    benchmark::check_args({"type", "rows", "cols", "o"}, {"directed"}, {"n"});
+    reject("n", type);
     rows = need_size("rows");
     cols = need_size("cols");
   } else {
-    // A bad command line (-type chain) is reported before the missing --type.
-    benchmark::check_args({"type", "n", "rows", "cols", "o"}, {"directed"});
     benchmark::usage_error(type.empty() ? "missing --type"
                                         : "unknown --type '" + type + "'");
   }

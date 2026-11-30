@@ -34,7 +34,6 @@ static std::string self_path;
 // The options of the imaginary tool that the check_args cases validate.
 static const std::vector<std::string> value_keys = {"type", "n", "rows", "o"};
 static const std::vector<std::string> flag_keys = {"directed", "v"};
-static const std::vector<std::string> reserved_keys = {"cols", "m"};
 static const std::string usage = "usage: tool [--directed]";
 
 // Replaces the process-wide argument vector, as if this program had been run
@@ -53,20 +52,12 @@ static void set_args(std::vector<std::string> args) {
 static bool child(const std::string& mode) {
   if (mode == "check" || mode == "check-no-init") {
     benchmark::check_args(value_keys, flag_keys);
-  } else if (mode == "check-reserved") {
-    benchmark::check_args(value_keys, flag_keys, reserved_keys);
   } else if (mode == "check-overlap") {
     benchmark::check_args({"n", "o"}, {"v", "o"});
-  } else if (mode == "check-overlap-reserved") {
-    benchmark::check_args({"n", "o"}, {"v"}, {"o"});
-  } else if (mode == "check-overlap-reserved-flag") {
-    benchmark::check_args({"n"}, {"v"}, {"v"});
   } else if (mode == "check-empty-key") {
     benchmark::check_args({"n", ""}, {});
   } else if (mode == "check-dash-key") {
     benchmark::check_args({"-n"}, {});
-  } else if (mode == "check-dash-reserved") {
-    benchmark::check_args({"n"}, {}, {"-rows"});
   } else if (mode == "option-name-empty") {
     printf("%s\n", benchmark::option_name("").c_str());
   } else if (mode == "option-name-dash") {
@@ -231,9 +222,19 @@ static void test_check_args() {
   expect_ok("check", {"--type", "grid", "--rows", "3", "-n", "5", "-o", "x",
                       "--directed", "-v"});
   expect_ok("check", {"-v", "--directed", "-v", "-n", "1", "-n", "2"});
-  // Values that start with '-' but do not name a key.
+  // Values that start with '-' but are not exactly an option: any other
+  // spelling of a key is a value too.
   expect_ok("check", {"-n", "-5", "-o", "-x", "--type", "--grid"});
   expect_ok("check", {"-o", "-"});
+  expect_ok("check", {"-o", "-rows"});
+  expect_ok("check", {"-o", "-directed"});
+  expect_ok("check", {"-o", "--n"});
+  expect_ok("check", {"-o", "---type"});
+  expect_ok("check", {"--type", "--v"});
+  set_args({"-o", "-rows", "--type", "--v"});
+  benchmark::check_args(value_keys, flag_keys);
+  EXPECT(benchmark::parse<std::string>("o", "") == "-rows");
+  EXPECT(benchmark::parse<std::string>("type", "") == "--v");
 
   expect_die("check", {"--bogus"}, "unknown option '--bogus'\n");
   expect_die("check", {"-q"}, "unknown option '-q'\n");
@@ -243,44 +244,24 @@ static void test_check_args() {
   expect_die("check", {"-n", "5", "stray"}, "unexpected argument 'stray'\n");
   expect_die("check", {"--directed", "5"}, "unexpected argument '5'\n");
   expect_die("check", {""}, "unexpected argument ''\n");
+  // Another spelling of a key is unknown, with no hint.
+  expect_die("check", {"-rows", "5"}, "unknown option '-rows'\n");
+  expect_die("check", {"--n", "5"}, "unknown option '--n'\n");
+  expect_die("check", {"-directed"}, "unknown option '-directed'\n");
+  expect_die("check", {"--v"}, "unknown option '--v'\n");
+  expect_die("check", {"---type", "a"}, "unknown option '---type'\n");
+  expect_die("check", {"rows", "5"}, "unexpected argument 'rows'\n");
 
+  // The exact spelling of an option is never a value.
   expect_die("check", {"-n", "5", "-o"}, "missing value for -o\n");
   expect_die("check", {"--rows"}, "missing value for --rows\n");
   expect_die("check", {"-o", "--directed"}, "missing value for -o\n");
+  expect_die("check", {"-o", "-v"}, "missing value for -o\n");
+  expect_die("check", {"-o", "-n"}, "missing value for -o\n");
+  expect_die("check", {"-o", "--type"}, "missing value for -o\n");
   expect_die("check", {"-n", "-o", "x"}, "missing value for -n\n");
   expect_die("check", {"--rows", "-v"}, "missing value for --rows\n");
   expect_die("check", {"--type", "--rows", "3"}, "missing value for --type\n");
-  // A key in the wrong spelling is not a value either.
-  expect_die("check", {"-o", "-rows"}, "missing value for -o\n");
-  expect_die("check", {"-o", "-directed"}, "missing value for -o\n");
-  expect_die("check", {"-o", "--n"}, "missing value for -o\n");
-  expect_die("check", {"-o", "---type"}, "missing value for -o\n");
-  expect_die("check", {"--type", "--v"}, "missing value for --type\n");
-
-  expect_die("check", {"-rows", "5"},
-             "unknown option '-rows' (did you mean '--rows'?)");
-  expect_die("check", {"--n", "5"},
-             "unknown option '--n' (did you mean '-n'?)");
-  expect_die("check", {"-directed"},
-             "unknown option '-directed' (did you mean '--directed'?)");
-  expect_die("check", {"--v"}, "unknown option '--v' (did you mean '-v'?)");
-  expect_die("check", {"---type", "a"},
-             "unknown option '---type' (did you mean '--type'?)");
-  expect_die("check", {"rows", "5"},
-             "unexpected argument 'rows' (did you mean '--rows'?)");
-
-  // Reserved keys: rejected in any spelling, never suggested, never a value.
-  expect_ok("check-reserved", {"--type", "a", "-n", "1", "-o", "cols"});
-  expect_die("check-reserved", {"--cols", "3"}, "unknown option '--cols'\n");
-  expect_die("check-reserved", {"-cols", "3"}, "unknown option '-cols'\n");
-  expect_die("check-reserved", {"-m", "3"}, "unknown option '-m'\n");
-  expect_die("check-reserved", {"--m", "3"}, "unknown option '--m'\n");
-  expect_die("check-reserved", {"cols"}, "unexpected argument 'cols'\n");
-  expect_die("check-reserved", {"-o", "--cols"}, "missing value for -o\n");
-  expect_die("check-reserved", {"-o", "-cols"}, "missing value for -o\n");
-  expect_die("check-reserved", {"-n", "--m"}, "missing value for -n\n");
-  expect_die("check-reserved", {"-rows", "5"},
-             "unknown option '-rows' (did you mean '--rows'?)");
 
   expect_die("check+usage", {"--bogus"},
              "unknown option '--bogus'\n" + usage + "\n");
@@ -288,13 +269,8 @@ static void test_check_args() {
              "check_args: benchmark::init(argc, argv) was not called");
   expect_die("check-overlap", {},
              "check_args: 'o' is both a value key and a flag key");
-  expect_die("check-overlap-reserved", {},
-             "check_args: 'o' is both reserved and a value or flag key");
-  expect_die("check-overlap-reserved-flag", {},
-             "check_args: 'v' is both reserved and a value or flag key");
   expect_die("check-empty-key", {}, "option_name: bad key ''");
   expect_die("check-dash-key", {}, "option_name: bad key '-n'");
-  expect_die("check-dash-reserved", {}, "option_name: bad key '-rows'");
   expect_die("option-name-empty", {}, "option_name: bad key ''");
   expect_die("option-name-dash", {}, "option_name: bad key '-'");
 }

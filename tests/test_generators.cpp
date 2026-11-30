@@ -496,25 +496,24 @@ static void test_gen_cli() {
   }
   std::string dir = tmp;
   std::string cmd = "cd '" + dir + "' && timeout 20 '" + gen + "'";
-  // An option, in any spelling, is never a value.
+  // The exact spelling of an option of gen is never a value.
   expect_fail(cmd, "--type chain -n 3 -o --directed", "missing value for -o");
-  expect_fail(cmd, "--type chain -n 3 -o -directed", "missing value for -o");
+  expect_fail(cmd, "--type chain -n 3 -o -n", "missing value for -o");
   expect_fail(cmd, "--type chain -n -o a.bin", "missing value for -n");
-  expect_fail(cmd, "--type chain -n 3 -o --n", "missing value for -o");
-  expect_fail(cmd, "--type chain -n 3 -o -type", "missing value for -o");
   expect_fail(cmd, "--type chain -n 3 -o --rows", "missing value for -o");
-  expect_fail(cmd, "--type chain -n 3 -o -rows", "missing value for -o");
   expect_fail(cmd, "--type grid --rows 2 --cols -o a.bin",
               "missing value for --cols");
-  // Options of the other type are rejected, with no hint.
-  expect_fail(cmd, "--type chain -n 3 --rows 2 -o a.bin",
-              "unknown option '--rows'\n");
+  // Any other spelling of a key is an unknown option.
   expect_fail(cmd, "--type chain -n 3 -rows 2 -o a.bin",
               "unknown option '-rows'\n");
+  expect_fail(cmd, "-type chain -n 3 -o a.bin", "unknown option '-type'\n");
+  // Valid options that do not go with --type.
+  expect_fail(cmd, "--type chain -n 3 --rows 2 -o a.bin",
+              "--rows is not valid with --type chain\nusage: gen");
+  expect_fail(cmd, "--type chain -n 3 --cols 2 -o a.bin",
+              "--cols is not valid with --type chain\n");
   expect_fail(cmd, "--type grid --rows 2 --cols 2 -n 3 -o a.bin",
-              "unknown option '-n'\n");
-  expect_fail(cmd, "-type chain -n 3 -o a.bin",
-              "unknown option '-type' (did you mean '--type'?)");
+              "-n is not valid with --type grid\n");
   expect_fail(cmd, "--type grid --rows 2 -o a.bin", "missing --cols\n");
   expect_fail(cmd, "-n 3 -o a.bin", "missing --type\n");
   expect_fail(cmd, "--type ring -o a.bin", "unknown --type 'ring'\n");
@@ -527,7 +526,9 @@ static void test_gen_cli() {
   expect_gen(cmd, dir, "--type chain -n 5 --directed", "c.bin",
              vgc::chain(5, true));
   expect_gen(cmd, dir, "--type chain -n 5", "s.bin", vgc::chain(5));
-  EXPECT(count_entries(dir) == 3);
+  // Not exactly an option of gen, so -rows is the output file name.
+  expect_gen(cmd, dir, "--type chain -n 3", "-rows", vgc::chain(3));
+  EXPECT(count_entries(dir) == 4);
   if (system(("rm -rf '" + dir + "'").c_str()) != 0)
     fprintf(stderr, "warning: could not remove %s\n", dir.c_str());
 }

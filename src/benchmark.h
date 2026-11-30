@@ -84,16 +84,13 @@ inline bool has_flag(const std::string& name) {
 }
 
 // Dies unless every argument is a flag in flag_keys or an option in value_keys
-// followed by its value. Keys are bare ("n", "rows"); see option_name. A value
-// may start with '-' (-n -5, -o -x) unless it names a key once all its leading
-// hyphens are removed (-o --directed, -o -rows): that is a missing value.
-// reserved_keys are options not valid in this call, e.g. those of another mode
-// of the tool: never accepted, never suggested, and never taken as a value.
-// Call after init(); a tool that calls run() includes run_value_keys in
-// value_keys.
+// followed by its value. Keys are bare ("n", "rows") and must be spelled as
+// option_name says; any other spelling is an unknown option. A value may start
+// with '-' (-n -5, -o -x) but may not be exactly one of these options
+// (-o --directed): that is a missing value. Call after init(); a tool that
+// calls run() includes run_value_keys in value_keys.
 inline void check_args(const std::vector<std::string>& value_keys,
-                       const std::vector<std::string>& flag_keys,
-                       const std::vector<std::string>& reserved_keys = {}) {
+                       const std::vector<std::string>& flag_keys) {
   if (!init_called)
     die("check_args: benchmark::init(argc, argv) was not called");
   auto has = [](const std::vector<std::string>& v, const std::string& s) {
@@ -107,42 +104,19 @@ inline void check_args(const std::vector<std::string>& value_keys,
       die("check_args: '" + k + "' is both a value key and a flag key");
     flags.push_back(option_name(k));
   }
-  for (const auto& k : reserved_keys) {
-    if (has(value_keys, k) || has(flag_keys, k))
-      die("check_args: '" + k + "' is both reserved and a value or flag key");
-    option_name(k); // dies if k is not a bare key
-  }
-
-  // bare("---rows") == "rows"
-  auto bare = [](const std::string& s) {
-    return s.substr(std::min(s.find_first_not_of('-'), s.size()));
-  };
-  auto is_key = [&](const std::string& k) {
-    return has(value_keys, k) || has(flag_keys, k);
-  };
-  auto is_option = [&](const std::string& s) {
-    return !s.empty() && s[0] == '-' &&
-           (is_key(bare(s)) || has(reserved_keys, bare(s)));
-  };
 
   const auto& a = args_storage();
   for (size_t i = 0; i < a.size(); i++) {
     if (has(flags, a[i]))
       continue;
-    if (has(values, a[i])) {
-      if (i + 1 == a.size() || is_option(a[i + 1]))
-        usage_error("missing value for " + a[i]);
-      i++;
-      continue;
+    if (!has(values, a[i])) {
+      bool positional = a[i].empty() || a[i][0] != '-';
+      usage_error((positional ? "unexpected argument '" : "unknown option '") +
+                  a[i] + "'");
     }
-    std::string msg = a[i].empty() || a[i][0] != '-' ? "unexpected argument"
-                                                     : "unknown option";
-    msg += " '" + a[i] + "'";
-    // Name the right spelling of a known key (-rows, --n, rows), never of a
-    // reserved one.
-    if (is_key(bare(a[i])))
-      msg += " (did you mean '" + option_name(bare(a[i])) + "'?)";
-    usage_error(msg);
+    if (i + 1 == a.size() || has(values, a[i + 1]) || has(flags, a[i + 1]))
+      usage_error("missing value for " + a[i]);
+    i++;
   }
 }
 
