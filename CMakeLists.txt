@@ -81,5 +81,7 @@ endfunction()
 
 vgc_add_executable(bench apps/bench.cpp)
 vgc_add_executable(gen apps/gen.cpp)
+vgc_add_executable(test_generators tests/test_generators.cpp)
+vgc_add_executable(test_benchmark tests/test_benchmark.cpp)
 vgc_add_executable(test_small tests/test_small.cpp)
 vgc_add_executable(test_graph_io tests/test_graph_io.cpp)

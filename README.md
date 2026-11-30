@@ -25,6 +25,13 @@ Sanitizer build (`address`, `undefined` or `thread`):
 Other options: `-DVGC_WERROR=ON` turns compiler warnings into errors (CI uses
 it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
+### Synthetic graphs
+
+`gen` writes a chain or grid graph in `.bin` format:
+
+    build/release/gen --type chain -n <n> [--directed] -o <out.bin>
+    build/release/gen --type grid --rows <rows> --cols <cols> [--directed] -o <out.bin>
+
 ### Formatting and pre-commit
 
 C++ code follows `.clang-format` (LLVM style with `int* p` and `const T& x`,

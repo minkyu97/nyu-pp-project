@@ -42,13 +42,36 @@ inline void init(int argc, char** argv) {
   std::exit(1);
 }
 
+inline std::string& usage_storage() {
+  static std::string storage;
+  return storage;
+}
+
+// Text that usage_error() appends to its message, e.g. a tool's usage lines.
+inline void set_usage(const std::string& text) { usage_storage() = text; }
+
+// For a bad command line: dies with msg and the usage text, if any was set.
+[[noreturn]] inline void usage_error(const std::string& msg) {
+  const std::string& u = usage_storage();
+  die(u.empty() ? msg : msg + "\n" + u);
+}
+
+// How an option is spelled on the command line: one hyphen for a
+// single-character key (-n 5, -v), two for a longer one (--rows 1000,
+// --directed), whether or not it takes a value. Keys are bare: "n", "rows".
+inline std::string option_name(const std::string& key) {
+  if (key.empty() || key[0] == '-')
+    die("option_name: bad key '" + key + "'; keys are bare, like n or rows");
+  return (key.size() == 1 ? "-" : "--") + key;
+}
+
 inline std::optional<std::string> find_value(const std::string& key) {
   const auto& a = args_storage();
-  const std::string k = "-" + key;
+  const std::string k = option_name(key);
   for (size_t i = a.size(); i-- > 0;) {
     if (a[i] == k) {
       if (i + 1 >= a.size())
-        die("missing value for " + k);
+        usage_error("missing value for " + k);
       return a[i + 1];
     }
   }
@@ -57,7 +80,44 @@ inline std::optional<std::string> find_value(const std::string& key) {
 
 inline bool has_flag(const std::string& name) {
   const auto& a = args_storage();
-  return std::find(a.begin(), a.end(), "--" + name) != a.end();
+  return std::find(a.begin(), a.end(), option_name(name)) != a.end();
+}
+
+// Dies unless every argument is a flag in flag_keys or an option in value_keys
+// followed by its value. Keys are bare ("n", "rows") and must be spelled as
+// option_name says; any other spelling is an unknown option. A value may start
+// with '-' (-n -5, -o -x) but may not be exactly one of these options
+// (-o --directed): that is a missing value. Call after init(); a tool that
+// calls run() includes run_value_keys in value_keys.
+inline void check_args(const std::vector<std::string>& value_keys,
+                       const std::vector<std::string>& flag_keys) {
+  if (!init_called)
+    die("check_args: benchmark::init(argc, argv) was not called");
+  auto has = [](const std::vector<std::string>& v, const std::string& s) {
+    return std::find(v.begin(), v.end(), s) != v.end();
+  };
+  std::vector<std::string> values, flags;
+  for (const auto& k : value_keys)
+    values.push_back(option_name(k));
+  for (const auto& k : flag_keys) {
+    if (has(value_keys, k))
+      die("check_args: '" + k + "' is both a value key and a flag key");
+    flags.push_back(option_name(k));
+  }
+
+  const auto& a = args_storage();
+  for (size_t i = 0; i < a.size(); i++) {
+    if (has(flags, a[i]))
+      continue;
+    if (!has(values, a[i])) {
+      bool positional = a[i].empty() || a[i][0] != '-';
+      usage_error((positional ? "unexpected argument '" : "unknown option '") +
+                  a[i] + "'");
+    }
+    if (i + 1 == a.size() || has(values, a[i + 1]) || has(flags, a[i + 1]))
+      usage_error("missing value for " + a[i]);
+    i++;
+  }
 }
 
 template <typename T> struct identity {
@@ -77,7 +137,7 @@ T parse(const std::string& key, typename identity<T>::type dflt) {
     T x{};
     auto [p, ec] = std::from_chars(v->data(), v->data() + v->size(), x);
     if (ec != std::errc{} || p != v->data() + v->size())
-      die("-" + key + ": invalid value '" + *v + "'");
+      usage_error(option_name(key) + ": invalid value '" + *v + "'");
     return x;
   } else {
     static_assert(dependent_false<T>, "parse<T>: unsupported type");
@@ -120,6 +180,10 @@ template <typename F> double time_call(F& f) {
 
 // ---------------- run -------------------
 
+// The options run() reads. A tool that calls run() and check_args() passes
+// these along with its own value keys.
+inline const std::vector<std::string> run_value_keys = {"warmup", "repeat"};
+
 inline void print_status(const std::vector<double>& times) {
   const size_t n = times.size();
   if (n == 0)
@@ -150,9 +214,9 @@ auto run(F f) -> std::remove_cv_t<std::invoke_result_t<F&>> {
   const double warmup = parse<double>("warmup", 0.0);
   const int repeat = parse<int>("repeat", 1);
   if (!std::isfinite(warmup) || warmup < 0)
-    die("-warmup must be finite and >= 0");
+    usage_error(option_name("warmup") + " must be finite and >= 0");
   if (repeat < 1)
-    die("-repeat must be at least 1");
+    usage_error(option_name("repeat") + " must be at least 1");
   std::printf("warmup %.6f\n", warmup);
   std::printf("repeat %d\n", repeat);
 
