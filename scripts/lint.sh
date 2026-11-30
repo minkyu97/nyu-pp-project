@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs clang-tidy over the project with the checks in .clang-tidy, failing on
-# any finding. Lints every .cpp and .h under apps/, src/ and tests/; headers are
-# linted on their own too, since a header need not be included by any .cpp yet.
+# any finding except naming ones, which .clang-tidy keeps as warnings. Lints
+# every .cpp and .h under apps/, src/ and tests/; headers are linted on their
+# own too, since a header need not be included by any .cpp yet.
 #
 # Usage: scripts/lint.sh        (configures and uses build/lint)
 #

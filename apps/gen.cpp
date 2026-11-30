@@ -55,11 +55,11 @@ int main(int argc, char** argv) {
   if (out.empty())
     benchmark::usage_error("missing -o");
 
-  auto t0 = benchmark::clock::now();
-  vgc::graph g = type == "chain" ? vgc::chain(n, directed)
+  auto t0 = benchmark::Clock::now();
+  vgc::Graph g = type == "chain" ? vgc::chain(n, directed)
                                  : vgc::grid(rows, cols, directed);
   double gen_time = benchmark::seconds_since(t0);
-  t0 = benchmark::clock::now();
+  t0 = benchmark::Clock::now();
   vgc::write_bin(g, out);
   double write_time = benchmark::seconds_since(t0);
 

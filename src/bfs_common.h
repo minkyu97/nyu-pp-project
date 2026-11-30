@@ -5,7 +5,7 @@
 
 namespace vgc {
 
-using dist_t = int32_t;
-inline constexpr dist_t unreached = -1;
+using Dist = int32_t;
+inline constexpr Dist UNREACHED = -1;
 
 } // namespace vgc

@@ -8,25 +8,25 @@
 
 namespace vgc {
 
-using vertex_id = uint32_t;
-using edge_id = uint64_t;
+using VertexId = uint32_t;
+using EdgeId = uint64_t;
 
 // Directed graph in CSR form: the out-neighbors of v are
 // edges[offsets[v] .. offsets[v + 1]). Move-only; use clone() to copy.
-struct graph {
+struct Graph {
   size_t n = 0;
   size_t m = 0;
-  parlay::sequence<edge_id> offsets = {0};
-  parlay::sequence<vertex_id> edges;
+  parlay::sequence<EdgeId> offsets = {0};
+  parlay::sequence<VertexId> edges;
 
-  graph() = default;
-  graph(const graph&) = delete;
-  graph& operator=(const graph&) = delete;
-  graph(graph&&) noexcept = default;
-  graph& operator=(graph&&) noexcept = default;
+  Graph() = default;
+  Graph(const Graph&) = delete;
+  Graph& operator=(const Graph&) = delete;
+  Graph(Graph&&) noexcept = default;
+  Graph& operator=(Graph&&) noexcept = default;
 
-  graph clone() const {
-    graph g;
+  Graph clone() const {
+    Graph g;
     g.n = n;
     g.m = m;
     g.offsets = offsets;
@@ -34,9 +34,9 @@ struct graph {
     return g;
   }
 
-  edge_id degree(vertex_id v) const { return offsets[v + 1] - offsets[v]; }
+  EdgeId degree(VertexId v) const { return offsets[v + 1] - offsets[v]; }
 
-  auto neighbors(vertex_id v) const {
+  auto neighbors(VertexId v) const {
     return edges.cut(offsets[v], offsets[v + 1]);
   }
 };

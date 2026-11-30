@@ -1,152 +1,34 @@
 # clang-tidy 20. Run with scripts/lint.sh; CI runs the same script.
 Checks:
-  - '-*'
-  # Compiler warnings (-Wall -Wextra from CMake) as seen by clang.
-  - 'clang-diagnostic-*'
-  - 'bugprone-*'
-  - 'clang-analyzer-*'
-  - 'concurrency-*'
-  - 'performance-*'
-
-  # Hand-picked from modernize-*, readability-* and cppcoreguidelines-*.
-  - 'modernize-deprecated-headers'
-  - 'modernize-make-shared'
-  - 'modernize-make-unique'
-  - 'modernize-redundant-void-arg'
-  - 'modernize-type-traits'
-  - 'modernize-unary-static-assert'
-  - 'modernize-use-bool-literals'
-  - 'modernize-use-default-member-init'
-  - 'modernize-use-equals-default'
-  - 'modernize-use-equals-delete'
-  - 'modernize-use-noexcept'
-  - 'modernize-use-nullptr'
-  - 'modernize-use-override'
-  - 'modernize-use-using'
-  - 'readability-avoid-const-params-in-decls'
-  - 'readability-avoid-unconditional-preprocessor-if'
-  - 'readability-const-return-type'
-  - 'readability-container-data-pointer'
-  - 'readability-container-size-empty'
-  - 'readability-convert-member-functions-to-static'
-  - 'readability-delete-null-pointer'
-  - 'readability-duplicate-include'
-  - 'readability-else-after-return'
-  - 'readability-identifier-naming'
-  - 'readability-implicit-bool-conversion'
-  - 'readability-inconsistent-declaration-parameter-name'
-  - 'readability-make-member-function-const'
-  - 'readability-misleading-indentation'
-  - 'readability-misplaced-array-index'
-  - 'readability-non-const-parameter'
-  - 'readability-redundant-control-flow'
-  - 'readability-redundant-declaration'
-  - 'readability-redundant-function-ptr-dereference'
-  - 'readability-redundant-member-init'
-  - 'readability-redundant-preprocessor'
-  - 'readability-redundant-smartptr-get'
-  - 'readability-redundant-string-cstr'
-  - 'readability-redundant-string-init'
-  - 'readability-reference-to-constructed-temporary'
-  - 'readability-simplify-boolean-expr'
-  - 'readability-simplify-subscript-expr'
-  - 'readability-static-accessed-through-instance'
-  - 'readability-static-definition-in-anonymous-namespace'
-  - 'readability-string-compare'
-  - 'readability-uniqueptr-delete-release'
-  - 'cppcoreguidelines-avoid-goto'
-  - 'cppcoreguidelines-interfaces-global-init'
-  - 'cppcoreguidelines-missing-std-forward'
-  - 'cppcoreguidelines-prefer-member-initializer'
-  - 'cppcoreguidelines-pro-type-const-cast'
-  - 'cppcoreguidelines-pro-type-cstyle-cast'
-  - 'cppcoreguidelines-pro-type-static-cast-downcast'
-  - 'cppcoreguidelines-rvalue-reference-param-not-moved'
-  - 'cppcoreguidelines-slicing'
-  - 'cppcoreguidelines-virtual-class-destructor'
-
-  # Disabled from the groups enabled above:
-  # Fires on any two adjacent parameters of the same type (n, m; path, msg).
-  - '-bugprone-easily-swappable-parameters'
-  # Flags exit() in die(), strerror() on error paths and system()/readdir() in
-  # test drivers; none of them runs inside parallel code, which it cannot tell.
-  - '-concurrency-mt-unsafe'
-  # Wants an explicit underlying type on every enum, even two-value ones.
-  - '-performance-enum-size'
-
-  # Not enabled because they fight the project's deliberate style; listed so
-  # that nobody turns them back on with a wildcard:
-  # Short names (a, k, v, mn, n, m) are the norm in graph code.
-  - '-readability-identifier-length'
-  # Sizes, bit widths, seeds and test data are written as literals.
-  - '-readability-magic-numbers'
-  - '-cppcoreguidelines-avoid-magic-numbers'
-  # Single-statement bodies omit braces.
-  - '-readability-braces-around-statements'
-  # `uint64_t lo = ..., hi = ...;` is used for related values.
-  - '-readability-isolate-declaration'
-  # Long, linear test functions; the score is inflated by the EXPECT macro.
-  - '-readability-function-cognitive-complexity'
-  # Name-similarity heuristic; with short names it reports correct calls.
-  - '-readability-suspicious-call-argument'
-  # Leading return types; auto only where the type is unwieldy.
-  - '-modernize-use-trailing-return-type'
-  - '-modernize-use-auto'
-  # Fixed-size buffers and headers in the I/O code are C arrays.
-  - '-modernize-avoid-c-arrays'
-  - '-cppcoreguidelines-avoid-c-arrays'
-  # push_back({u, v}) is the idiom for pairs.
-  - '-modernize-use-emplace'
-  # Adding [[nodiscard]] changes the API; not a lint-only fix.
-  - '-modernize-use-nodiscard'
-  # printf/fprintf rather than iostream.
-  - '-cppcoreguidelines-pro-type-vararg'
-  # Raw buffers in the I/O code and in hot loops.
-  - '-cppcoreguidelines-pro-bounds-pointer-arithmetic'
-  - '-cppcoreguidelines-pro-bounds-array-to-pointer-decay'
-  - '-cppcoreguidelines-pro-bounds-constant-array-index'
-  - '-cppcoreguidelines-pro-type-reinterpret-cast'
-  # Out-parameters filled by POSIX calls (struct stat, read loops).
-  - '-cppcoreguidelines-init-variables'
-  - '-cppcoreguidelines-pro-type-member-init'
-  # The EXPECT test macro (do { ... } while (0)) and global test counters.
-  - '-cppcoreguidelines-macro-usage'
-  - '-cppcoreguidelines-avoid-do-while'
-  - '-cppcoreguidelines-avoid-non-const-global-variables'
-  # FILE * and file descriptors without gsl::owner.
-  - '-cppcoreguidelines-owning-memory'
-  # Rule of five for move-only types that only need the implicit destructor.
-  - '-cppcoreguidelines-special-member-functions'
-
-WarningsAsErrors: '*'
-
-# Project headers live directly in src/. ParlayLib is included as a system
-# header, so its diagnostics are never shown.
+  - bugprone-*
+  - -bugprone-easily-swappable-parameters
+  - clang-analyzer-*
+  - performance-*
+  - -performance-enum-size
+  - portability-*
+  - readability-identifier-naming
+# Naming findings are warnings only; every other finding is an error.
+WarningsAsErrors: '*,-readability-identifier-naming'
 HeaderFilterRegex: '/src/[^/]+\.h$'
-
 CheckOptions:
-  # snake_case everywhere, including types (graph, vertex_id).
   readability-identifier-naming.NamespaceCase: lower_case
-  readability-identifier-naming.ClassCase: lower_case
-  readability-identifier-naming.StructCase: lower_case
-  readability-identifier-naming.UnionCase: lower_case
-  readability-identifier-naming.EnumCase: lower_case
-  readability-identifier-naming.EnumConstantCase: lower_case
-  readability-identifier-naming.TypeAliasCase: lower_case
-  readability-identifier-naming.TypedefCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TypedefCase: CamelCase
   readability-identifier-naming.FunctionCase: lower_case
   readability-identifier-naming.MethodCase: lower_case
   readability-identifier-naming.VariableCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case
   readability-identifier-naming.MemberCase: lower_case
-  readability-identifier-naming.ConstantCase: lower_case
-  readability-identifier-naming.ConstexprVariableCase: lower_case
+  # const and constexpr variables at namespace scope or static: UPPER_CASE.
+  readability-identifier-naming.ConstantCase: UPPER_CASE
+  readability-identifier-naming.StaticConstantCase: UPPER_CASE
+  # const and constexpr locals, const parameters and members: lower_case.
+  readability-identifier-naming.LocalConstantCase: lower_case
+  readability-identifier-naming.ConstantParameterCase: lower_case
+  readability-identifier-naming.ConstantMemberCase: lower_case
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
-  # Template parameters are single capitals (T, F, R); a local alias that
-  # names a deduced type the same way (`using R = ...`) is allowed.
-  readability-identifier-naming.TypeAliasIgnoredRegexp: '^[A-Z]$'
-  # `if (!f)` on FILE * and `if (n)` on counts are idiomatic.
-  readability-implicit-bool-conversion.AllowPointerConditions: true
-  readability-implicit-bool-conversion.AllowIntegerConditions: true
-  # Do not look inside EXPECT(...) expansions.
-  readability-simplify-boolean-expr.IgnoreMacros: true

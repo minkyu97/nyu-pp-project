@@ -3,7 +3,7 @@
 // Tests for the command-line parser and run() in benchmark.h. Cases that must
 // die re-invoke this binary as `test_benchmark <mode> <args...>`: the mode
 // stands in for the program name, so benchmark::init sees exactly <args...>.
-// A mode ending in "+usage" calls set_usage(usage) first.
+// A mode ending in "+usage" calls set_usage(USAGE) first.
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -32,9 +32,9 @@ static std::string self_path;
   } while (0)
 
 // The options of the imaginary tool that the check_args cases validate.
-static const std::vector<std::string> value_keys = {"type", "n", "rows", "o"};
-static const std::vector<std::string> flag_keys = {"directed", "v"};
-static const std::string usage = "usage: tool [--directed]";
+static const std::vector<std::string> VALUE_KEYS = {"type", "n", "rows", "o"};
+static const std::vector<std::string> FLAG_KEYS = {"directed", "v"};
+static const std::string USAGE = "usage: tool [--directed]";
 
 // Replaces the process-wide argument vector, as if this program had been run
 // with args.
@@ -51,7 +51,7 @@ static void set_args(std::vector<std::string> args) {
 // if mode is unknown.
 static bool child(const std::string& mode) {
   if (mode == "check" || mode == "check-no-init") {
-    benchmark::check_args(value_keys, flag_keys);
+    benchmark::check_args(VALUE_KEYS, FLAG_KEYS);
   } else if (mode == "check-overlap") {
     benchmark::check_args({"n", "o"}, {"v", "o"});
   } else if (mode == "check-empty-key") {
@@ -214,7 +214,7 @@ static void test_invalid_numbers() {
 
 static void test_check_args() {
   set_args({"--type", "grid", "-n", "-5", "--directed"});
-  benchmark::check_args(value_keys, flag_keys);
+  benchmark::check_args(VALUE_KEYS, FLAG_KEYS);
   set_args({});
   benchmark::check_args({}, {});
 
@@ -232,7 +232,7 @@ static void test_check_args() {
   expect_ok("check", {"-o", "---type"});
   expect_ok("check", {"--type", "--v"});
   set_args({"-o", "-rows", "--type", "--v"});
-  benchmark::check_args(value_keys, flag_keys);
+  benchmark::check_args(VALUE_KEYS, FLAG_KEYS);
   EXPECT(benchmark::parse<std::string>("o", "") == "-rows");
   EXPECT(benchmark::parse<std::string>("type", "") == "--v");
 
@@ -264,7 +264,7 @@ static void test_check_args() {
   expect_die("check", {"--type", "--rows", "3"}, "missing value for --type\n");
 
   expect_die("check+usage", {"--bogus"},
-             "unknown option '--bogus'\n" + usage + "\n");
+             "unknown option '--bogus'\n" + USAGE + "\n");
   expect_die("check-no-init", {},
              "check_args: benchmark::init(argc, argv) was not called");
   expect_die("check-overlap", {},
@@ -312,10 +312,10 @@ static void test_run() {
   benchmark::run(count);
   EXPECT(calls == 1);
 
-  // A tool that uses run() and check_args() passes run_value_keys.
+  // A tool that uses run() and check_args() passes RUN_VALUE_KEYS.
   std::vector<std::string> keys = {"n"};
-  keys.insert(keys.end(), benchmark::run_value_keys.begin(),
-              benchmark::run_value_keys.end());
+  keys.insert(keys.end(), benchmark::RUN_VALUE_KEYS.begin(),
+              benchmark::RUN_VALUE_KEYS.end());
   set_args({"-n", "1", "--repeat", "2", "--warmup", "0"});
   benchmark::check_args(keys, {});
   calls = 0;
@@ -338,12 +338,12 @@ static void test_run_errors() {
 // Errors in the command line end with the usage text, if one was set.
 static void test_usage() {
   expect_die("int-n+usage", {"-n", "abc"},
-             "-n: invalid value 'abc'\n" + usage + "\n");
-  expect_die("int-n+usage", {"-n"}, "missing value for -n\n" + usage + "\n");
+             "-n: invalid value 'abc'\n" + USAGE + "\n");
+  expect_die("int-n+usage", {"-n"}, "missing value for -n\n" + USAGE + "\n");
   expect_die("run+usage", {"--repeat", "0"},
-             "--repeat must be at least 1\n" + usage + "\n");
+             "--repeat must be at least 1\n" + USAGE + "\n");
   expect_die("run+usage", {"--warmup", "nan"},
-             "--warmup must be finite and >= 0\n" + usage + "\n");
+             "--warmup must be finite and >= 0\n" + USAGE + "\n");
 }
 
 int main(int argc, char** argv) {
@@ -353,7 +353,7 @@ int main(int argc, char** argv) {
     if (mode.size() > suffix.size() &&
         mode.compare(mode.size() - suffix.size(), suffix.size(), suffix) == 0) {
       mode.resize(mode.size() - suffix.size());
-      benchmark::set_usage(usage);
+      benchmark::set_usage(USAGE);
     }
     if (mode != "run-no-init" && mode != "check-no-init")
       benchmark::init(argc - 1, argv + 1);
