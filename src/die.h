@@ -7,7 +7,7 @@
 
 namespace vgc {
 
-[[noreturn]] inline void die(const std::string &msg) {
+[[noreturn]] inline void die(const std::string& msg) {
   fprintf(stderr, "ERROR: %s\n", msg.c_str());
   std::exit(1);
 }

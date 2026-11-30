@@ -1,0 +1,4 @@
+# Never format vendored code or build trees. `**` works in clang-format 20;
+# clang-format 18 treats it as `*`, which stops at the first directory level.
+external/**
+build/**

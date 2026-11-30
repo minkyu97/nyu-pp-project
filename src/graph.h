@@ -20,10 +20,10 @@ struct graph {
   parlay::sequence<vertex_id> edges;
 
   graph() = default;
-  graph(const graph &) = delete;
-  graph &operator=(const graph &) = delete;
-  graph(graph &&) noexcept = default;
-  graph &operator=(graph &&) noexcept = default;
+  graph(const graph&) = delete;
+  graph& operator=(const graph&) = delete;
+  graph(graph&&) noexcept = default;
+  graph& operator=(graph&&) noexcept = default;
 
   graph clone() const {
     graph g;

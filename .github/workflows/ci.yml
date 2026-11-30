@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR runs; a started run on main is never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: pre-commit hooks (clang-format and file hygiene)
+        run: pipx run pre-commit run --all-files --show-diff-on-failure
+
+  build-test:
+    name: build-test (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # ThreadSanitizer is not here yet: GCC's -Wtsan warnings from ParlayLib
+        # would fail the -Werror build.
+        include:
+          - name: release
+            cmake-flags: -DCMAKE_BUILD_TYPE=Release
+          - name: asan
+            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=address
+          - name: ubsan
+            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=undefined
+    env:
+      # Make UBSan findings fail the test instead of only printing them.
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Runner resources
+        run: |
+          nproc
+          free -h
+          echo "vm.overcommit_memory = $(cat /proc/sys/vm/overcommit_memory)"
+      - name: Configure
+        run: cmake -S . -B build -DVGC_WERROR=ON ${{ matrix.cmake-flags }}
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      # The image only ships clang-tidy 16-18; noble-updates has 20.1.2, the
+      # same package a local Ubuntu 24.04 install gets. lint.sh finds it.
+      - name: Install clang-tidy 20
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-tidy-20
+      - name: clang-tidy
+        run: scripts/lint.sh
