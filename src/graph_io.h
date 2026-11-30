@@ -31,10 +31,10 @@ static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__,
 
 namespace detail {
 
-constexpr uint64_t header_bytes = 3 * sizeof(uint64_t);
+constexpr uint64_t HEADER_BYTES = 3 * sizeof(uint64_t);
 
 inline uint64_t file_bytes(uint64_t n, uint64_t m) {
-  return header_bytes + (n + 1) * sizeof(edge_id) + m * sizeof(vertex_id);
+  return HEADER_BYTES + (n + 1) * sizeof(EdgeId) + m * sizeof(VertexId);
 }
 
 // Smallest i < n with bad(i), or n if there is none.
@@ -74,7 +74,7 @@ int parallel_io(F io, int fd, C* buf, uint64_t len, uint64_t off,
 
 // Returns a description of the first problem found in g, or "" if g is a
 // valid CSR graph. The O(n + m) checks run in parallel.
-inline std::string graph_error(const graph& g) {
+inline std::string graph_error(const Graph& g) {
   auto s = [](uint64_t x) { return std::to_string(x); };
   if (g.n > UINT32_MAX)
     return "n = " + s(g.n) + " exceeds the 32-bit vertex id range";
@@ -105,7 +105,7 @@ inline std::string graph_error(const graph& g) {
   return "";
 }
 
-inline void validate(const graph& g) {
+inline void validate(const Graph& g) {
   std::string err = graph_error(g);
   if (!err.empty())
     die("invalid graph: " + err);
@@ -113,7 +113,7 @@ inline void validate(const graph& g) {
 
 // Reads a .bin file. The header and file size are always checked; check =
 // false skips the O(n + m) graph_error() pass.
-inline graph read_bin(const std::string& path, bool check = true) {
+inline Graph read_bin(const std::string& path, bool check = true) {
   auto s = [](uint64_t x) { return std::to_string(x); };
   // O_NONBLOCK keeps open() from blocking on a FIFO; S_ISREG then rejects it.
   int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -123,7 +123,7 @@ inline graph read_bin(const std::string& path, bool check = true) {
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode))
     die(path + ": not a regular file");
   uint64_t bytes = static_cast<uint64_t>(st.st_size);
-  if (bytes < detail::header_bytes)
+  if (bytes < detail::HEADER_BYTES)
     die(path + ": file has " + s(bytes) + " bytes, too small for the header");
 
   uint64_t h[3];
@@ -133,7 +133,7 @@ inline graph read_bin(const std::string& path, bool check = true) {
   uint64_t n = h[0], m = h[1];
   if (n > UINT32_MAX)
     die(path + ": n = " + s(n) + " exceeds the 32-bit vertex id range");
-  if (m > (UINT64_MAX - detail::file_bytes(n, 0)) / sizeof(vertex_id))
+  if (m > (UINT64_MAX - detail::file_bytes(n, 0)) / sizeof(VertexId))
     die(path + ": m = " + s(m) + " is too large");
   uint64_t expect = detail::file_bytes(n, m);
   if (h[2] != expect)
@@ -144,19 +144,19 @@ inline graph read_bin(const std::string& path, bool check = true) {
     die(path + ": file size is " + s(bytes) + " bytes, header says " +
         s(expect) + (bytes < expect ? " (truncated)" : " (trailing data)"));
 
-  graph g;
+  Graph g;
   g.n = n;
   g.m = m;
-  g.offsets = parlay::sequence<edge_id>::uninitialized(n + 1);
-  g.edges = parlay::sequence<vertex_id>::uninitialized(m);
-  uint64_t off_bytes = (n + 1) * sizeof(edge_id);
+  g.offsets = parlay::sequence<EdgeId>::uninitialized(n + 1);
+  g.edges = parlay::sequence<VertexId>::uninitialized(m);
+  uint64_t off_bytes = (n + 1) * sizeof(EdgeId);
   int e =
       detail::parallel_io(pread, fd, reinterpret_cast<char*>(g.offsets.data()),
-                          off_bytes, detail::header_bytes);
+                          off_bytes, detail::HEADER_BYTES);
   if (e == 0)
     e = detail::parallel_io(pread, fd, reinterpret_cast<char*>(g.edges.data()),
-                            m * sizeof(vertex_id),
-                            detail::header_bytes + off_bytes);
+                            m * sizeof(VertexId),
+                            detail::HEADER_BYTES + off_bytes);
   close(fd);
   if (e != 0)
     die(path + ": read failed: " + strerror(e));
@@ -172,7 +172,7 @@ inline graph read_bin(const std::string& path, bool check = true) {
 // Writes g in .bin format to path + ".tmp", then renames it over path, so a
 // failed or killed write never leaves a partial file at path. Dies if g is not
 // valid.
-inline void write_bin(const graph& g, const std::string& path) {
+inline void write_bin(const Graph& g, const std::string& path) {
   std::string err = graph_error(g);
   if (!err.empty())
     die("cannot write " + path + ": invalid graph: " + err);
@@ -182,17 +182,17 @@ inline void write_bin(const graph& g, const std::string& path) {
     die("cannot create " + tmp + ": " + strerror(errno));
 
   uint64_t h[3] = {g.n, g.m, detail::file_bytes(g.n, g.m)};
-  uint64_t off_bytes = (g.n + 1) * sizeof(edge_id);
+  uint64_t off_bytes = (g.n + 1) * sizeof(EdgeId);
   int e = detail::parallel_io(pwrite, fd, reinterpret_cast<const char*>(h),
                               sizeof(h), 0);
   if (e == 0)
     e = detail::parallel_io(pwrite, fd,
                             reinterpret_cast<const char*>(g.offsets.data()),
-                            off_bytes, detail::header_bytes);
+                            off_bytes, detail::HEADER_BYTES);
   if (e == 0)
     e = detail::parallel_io(
         pwrite, fd, reinterpret_cast<const char*>(g.edges.data()),
-        g.m * sizeof(vertex_id), detail::header_bytes + off_bytes);
+        g.m * sizeof(VertexId), detail::HEADER_BYTES + off_bytes);
   if (close(fd) != 0 && e == 0)
     e = errno;
   if (e == 0 && std::rename(tmp.c_str(), path.c_str()) != 0)

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs clang-tidy over the project with the checks in .clang-tidy, failing on
-# any finding. Lints every .cpp and .h under apps/, src/ and tests/; headers are
-# linted on their own too, since a header need not be included by any .cpp yet.
+# any finding except naming ones, which .clang-tidy keeps as warnings. Lints
+# every .cpp and .h under apps/, src/ and tests/; headers are linted on their
+# own too, since a header need not be included by any .cpp yet.
 #
 # Usage: scripts/lint.sh        (configures and uses build/lint)
 #
@@ -45,13 +46,19 @@ mapfile -d '' files < <(
   find "${dirs[@]}" \( -name '*.cpp' -o -name '*.h' \) -print0 | sort -z
 )
 
-# clang-tidy falls back to its default checks if .clang-tidy does not parse,
-# so treat anything it prints while loading the config (for a header) as fatal.
+# Every run reads $root/.clang-tidy explicitly. Otherwise clang-tidy takes the
+# header filter from the config it finds starting at the parent of the working
+# directory, so run from the repo root it would drop findings in src/ headers
+# that only show up through a .cpp (templates instantiated by tests).
+config=(--config-file="$root/.clang-tidy")
+
+# Treat anything clang-tidy prints while loading the config as fatal.
 probe=${files[0]}
 for f in "${files[@]}"; do
   if [[ $f == *.h ]]; then probe=$f && break; fi
 done
-if ! config_errors=$("${tidy[@]}" --dump-config "$probe" -- 2>&1 >/dev/null); then
+if ! config_errors=$("${tidy[@]}" "${config[@]}" --dump-config "$probe" -- \
+  2>&1 >/dev/null); then
   config_errors=${config_errors:-"clang-tidy --dump-config failed"}
 fi
 if [[ -n $config_errors ]]; then
@@ -86,15 +93,16 @@ max_jobs=$(nproc)
 for i in "${!files[@]}"; do
   while (($(jobs -rp | wc -l) >= max_jobs)); do wait -n; done
   {
-    "${tidy[@]}" -p "$build" --quiet "${extra[@]}" "${files[i]}" \
-      >"$tmp/$i.log" 2>&1 || touch "$tmp/failed"
+    "${tidy[@]}" "${config[@]}" -p "$build" --quiet "${extra[@]}" \
+      "${files[i]}" >"$tmp/$i.log" 2>&1 || touch "$tmp/failed"
   } &
 done
 wait
 
-# A finding in a header shows up once per file that includes it: print each
-# diagnostic block (a warning/error line plus its notes) once, and drop the
-# "N warnings generated." counts that --quiet does not suppress.
+# A finding in a header can show up in the header's own run and again in every
+# file that includes it: print each diagnostic block (a warning/error line plus
+# its notes) once, and drop the "N warnings generated." counts that --quiet
+# does not suppress.
 for i in "${!files[@]}"; do cat "$tmp/$i.log"; done | awk '
   function flush() {
     if (block != "" && !(block in seen)) { seen[block] = 1; printf "%s", block }

@@ -20,10 +20,10 @@
 #include "graph.h"
 #include "graph_io.h"
 
-using vgc::graph;
-using vgc::vertex_id;
-using adj_list = std::vector<std::vector<vertex_id>>;
-using u128 = unsigned __int128;
+using vgc::Graph;
+using vgc::VertexId;
+using AdjList = std::vector<std::vector<VertexId>>;
+using U128 = unsigned __int128;
 
 static int failures = 0;
 static std::string self_path;
@@ -45,7 +45,7 @@ static std::string grid_name(size_t rows, size_t cols, bool directed) {
          (directed ? " directed" : "");
 }
 
-static std::string str(const std::vector<vertex_id>& l) {
+static std::string str(const std::vector<VertexId>& l) {
   std::string s = "{";
   for (size_t i = 0; i < l.size(); i++)
     s += (i ? ", " : "") + std::to_string(l[i]);
@@ -60,13 +60,13 @@ static bool fail(const std::string& what, const std::string& msg) {
 
 // graph_error() is empty, and every neighbor list is strictly increasing,
 // free of self-loops, and (if directed) only goes to larger ids.
-static bool well_formed(const graph& g, bool directed,
+static bool well_formed(const Graph& g, bool directed,
                         const std::string& what) {
   std::string err = vgc::graph_error(g);
   if (!err.empty())
     return fail(what, "graph_error: " + err);
   for (size_t v = 0; v < g.n; v++) {
-    auto nb = g.neighbors(static_cast<vertex_id>(v));
+    auto nb = g.neighbors(static_cast<VertexId>(v));
     for (size_t i = 0; i < nb.size(); i++)
       if (nb[i] == v || (i > 0 && nb[i - 1] >= nb[i]) ||
           (directed && nb[i] < v))
@@ -76,16 +76,16 @@ static bool well_formed(const graph& g, bool directed,
   return true;
 }
 
-static adj_list to_adj(const graph& g) {
-  adj_list a(g.n);
+static AdjList to_adj(const Graph& g) {
+  AdjList a(g.n);
   for (size_t v = 0; v < g.n; v++) {
-    auto nb = g.neighbors(static_cast<vertex_id>(v));
+    auto nb = g.neighbors(static_cast<VertexId>(v));
     a[v].assign(nb.begin(), nb.end());
   }
   return a;
 }
 
-static void expect_adj(const graph& g, bool directed, const adj_list& want,
+static void expect_adj(const Graph& g, bool directed, const AdjList& want,
                        const std::string& what) {
   if (!well_formed(g, directed, what))
     return;
@@ -94,7 +94,7 @@ static void expect_adj(const graph& g, bool directed, const adj_list& want,
                    std::to_string(want.size()));
     return;
   }
-  adj_list got = to_adj(g);
+  AdjList got = to_adj(g);
   for (size_t v = 0; v < g.n; v++)
     if (got[v] != want[v]) {
       fail(what, "N(" + std::to_string(v) + ") = " + str(got[v]) +
@@ -105,12 +105,12 @@ static void expect_adj(const graph& g, bool directed, const adj_list& want,
 
 // Sequential reference built from the edge rule alone: (r, c) -> (r, c + 1)
 // and (r, c) -> (r + 1, c), plus the reverse edges unless directed.
-static adj_list reference_grid(size_t rows, size_t cols, bool directed) {
-  adj_list a(rows * cols);
+static AdjList reference_grid(size_t rows, size_t cols, bool directed) {
+  AdjList a(rows * cols);
   auto link = [&](size_t u, size_t v) {
-    a[u].push_back(static_cast<vertex_id>(v));
+    a[u].push_back(static_cast<VertexId>(v));
     if (!directed)
-      a[v].push_back(static_cast<vertex_id>(u));
+      a[v].push_back(static_cast<VertexId>(u));
   };
   for (size_t r = 0; r < rows; r++)
     for (size_t c = 0; c < cols; c++) {
@@ -131,7 +131,7 @@ static size_t grid_m(size_t rows, size_t cols, bool directed) {
   return (directed ? 1 : 2) * (rows * (cols - 1) + cols * (rows - 1));
 }
 
-static std::string str128(u128 x) {
+static std::string str128(U128 x) {
   std::string s;
   do {
     s.insert(s.begin(), static_cast<char>('0' + static_cast<int>(x % 10)));
@@ -142,24 +142,24 @@ static std::string str128(u128 x) {
 
 // rows * (cols - 1) horizontal and cols * (rows - 1) vertical edges, stored
 // once if directed and twice if symmetric. rows, cols >= 1.
-static u128 ref_edges(u128 rows, u128 cols, bool directed) {
-  return u128(directed ? 1 : 2) * (rows * (cols - 1) + cols * (rows - 1));
+static U128 ref_edges(U128 rows, U128 cols, bool directed) {
+  return U128(directed ? 1 : 2) * (rows * (cols - 1) + cols * (rows - 1));
 }
 
 // Offset of vertex v = r * cols + c, counting each edge once per endpoint
 // before v (only its smaller endpoint if directed).
-static u128 ref_offset(u128 r, u128 c, u128 rows, u128 cols, bool directed) {
-  u128 v = r * cols + c;
+static U128 ref_offset(U128 r, U128 c, U128 rows, U128 cols, bool directed) {
+  U128 v = r * cols + c;
   // Vertical edges are u - (u + cols) for u < (rows - 1) * cols.
-  auto vert = [&](u128 x) { return std::min(x, (rows - 1) * cols); };
-  u128 left = r * (cols - 1) + c;
-  u128 right = r * (cols - 1) + (c > 0 ? c - 1 : 0);
-  u128 up = vert(v);
-  u128 down = vert(v >= cols ? v - cols : 0);
+  auto vert = [&](U128 x) { return std::min(x, (rows - 1) * cols); };
+  U128 left = r * (cols - 1) + c;
+  U128 right = r * (cols - 1) + (c > 0 ? c - 1 : 0);
+  U128 up = vert(v);
+  U128 down = vert(v >= cols ? v - cols : 0);
   return directed ? left + up : left + right + up + down;
 }
 
-static void expect_size(const graph& g, size_t n, size_t m,
+static void expect_size(const Graph& g, size_t n, size_t m,
                         const std::string& what) {
   if (g.n != n || g.m != m)
     fail(what, "n = " + std::to_string(g.n) + ", m = " + std::to_string(g.m) +
@@ -168,9 +168,9 @@ static void expect_size(const graph& g, size_t n, size_t m,
 }
 
 // u in N(v) iff v in N(u), given sorted neighbor lists.
-static void expect_symmetric(const graph& g, const std::string& what) {
+static void expect_symmetric(const Graph& g, const std::string& what) {
   for (size_t v = 0; v < g.n; v++)
-    for (vertex_id u : g.neighbors(static_cast<vertex_id>(v))) {
+    for (VertexId u : g.neighbors(static_cast<VertexId>(v))) {
       auto nb = g.neighbors(u);
       if (!std::binary_search(nb.begin(), nb.end(), v)) {
         fail(what, "edge " + std::to_string(v) + " -> " + std::to_string(u) +
@@ -181,12 +181,12 @@ static void expect_symmetric(const graph& g, const std::string& what) {
 }
 
 // Largest BFS distance from vertex 0; fails if some vertex is unreachable.
-static size_t eccentricity0(const graph& g, const std::string& what) {
+static size_t eccentricity0(const Graph& g, const std::string& what) {
   std::vector<size_t> dist(g.n, SIZE_MAX);
-  std::vector<vertex_id> queue = {0};
+  std::vector<VertexId> queue = {0};
   dist[0] = 0;
   for (size_t i = 0; i < queue.size(); i++)
-    for (vertex_id u : g.neighbors(queue[i]))
+    for (VertexId u : g.neighbors(queue[i]))
       if (dist[u] == SIZE_MAX) {
         dist[u] = dist[queue[i]] + 1;
         queue.push_back(u);
@@ -200,8 +200,8 @@ static size_t eccentricity0(const graph& g, const std::string& what) {
 static void test_small() {
   for (bool d : {false, true}) {
     expect_adj(vgc::chain(0, d), d, {}, chain_name(0, d));
-    expect_adj(vgc::chain(1, d), d, adj_list(1), chain_name(1, d));
-    expect_adj(vgc::grid(1, 1, d), d, adj_list(1), grid_name(1, 1, d));
+    expect_adj(vgc::chain(1, d), d, AdjList(1), chain_name(1, d));
+    expect_adj(vgc::grid(1, 1, d), d, AdjList(1), grid_name(1, 1, d));
     expect_adj(vgc::grid(0, 0, d), d, {}, grid_name(0, 0, d));
     expect_adj(vgc::grid(0, 7, d), d, {}, grid_name(0, 7, d));
     expect_adj(vgc::grid(7, 0, d), d, {}, grid_name(7, 0, d));
@@ -215,8 +215,8 @@ static void test_small() {
              "chain 5 directed");
 
   // 1 x 4 and 4 x 1 are both the path 0 - 1 - 2 - 3.
-  adj_list path4 = {{1}, {0, 2}, {1, 3}, {2}};
-  adj_list path4_dir = {{1}, {2}, {3}, {}};
+  AdjList path4 = {{1}, {0, 2}, {1, 3}, {2}};
+  AdjList path4_dir = {{1}, {2}, {3}, {}};
   expect_adj(vgc::grid(1, 4), false, path4, "grid 1x4");
   expect_adj(vgc::grid(1, 4, true), true, path4_dir, "grid 1x4 directed");
   expect_adj(vgc::grid(4, 1), false, path4, "grid 4x1");
@@ -253,14 +253,14 @@ static void test_small() {
 static void test_formulas() {
   for (bool d : {false, true}) {
     for (size_t n = 0; n <= 40; n++) {
-      graph g = vgc::chain(n, d);
+      Graph g = vgc::chain(n, d);
       std::string what = chain_name(n, d);
       expect_size(g, n, n == 0 ? 0 : (d ? 1 : 2) * (n - 1), what);
       expect_adj(g, d, reference_grid(1, n, d), what);
     }
     for (size_t rows = 0; rows <= 9; rows++)
       for (size_t cols = 0; cols <= 9; cols++) {
-        graph g = vgc::grid(rows, cols, d);
+        Graph g = vgc::grid(rows, cols, d);
         std::string what = grid_name(rows, cols, d);
         expect_size(g, rows * cols, grid_m(rows, cols, d), what);
         expect_adj(g, d, reference_grid(rows, cols, d), what);
@@ -282,10 +282,10 @@ static void test_formulas() {
 // against the 128-bit reference.
 static void test_arithmetic() {
   const size_t max_n = UINT32_MAX;
-  struct shape {
+  struct Shape {
     size_t rows, cols;
   };
-  const shape shapes[] = {{65535, 65537},  {65537, 65535},
+  const Shape shapes[] = {{65535, 65537},  {65537, 65535},
                           {65536, 65536},  {1, max_n},
                           {max_n, 1},      {1, max_n + 1},
                           {max_n + 1, 1},  {2, 2147483647},
@@ -293,9 +293,9 @@ static void test_arithmetic() {
                           {40000, 40000},  {0, SIZE_MAX},
                           {SIZE_MAX, 0},   {max_n + 1, max_n + 1},
                           {SIZE_MAX, 2},   {SIZE_MAX, SIZE_MAX}};
-  for (const shape& s : shapes) {
+  for (const Shape& s : shapes) {
     size_t rows = s.rows, cols = s.cols;
-    bool fits = u128(rows) * cols <= max_n;
+    bool fits = U128(rows) * cols <= max_n;
     if (vgc::detail::grid_fits(rows, cols) != fits)
       fail(grid_name(rows, cols, false),
            std::string("grid_fits should be ") + (fits ? "true" : "false"));
@@ -303,12 +303,12 @@ static void test_arithmetic() {
       continue;
     for (bool d : {false, true}) {
       std::string what = grid_name(rows, cols, d);
-      u128 m = ref_edges(rows, cols, d);
+      U128 m = ref_edges(rows, cols, d);
       uint64_t got = vgc::detail::grid_edges(rows, cols, d);
       if (got != m)
         fail(what,
              "grid_edges = " + std::to_string(got) + ", expected " + str128(m));
-      u128 last_deg = d ? 0 : u128(rows > 1) + u128(cols > 1);
+      U128 last_deg = d ? 0 : U128(rows > 1) + U128(cols > 1);
       EXPECT(ref_offset(rows - 1, cols - 1, rows, cols, d) + last_deg == m);
 
       // First and last vertex, both sides of row boundaries, and middles.
@@ -319,7 +319,7 @@ static void test_arithmetic() {
         for (size_t c : cs) {
           if (r >= rows || c >= cols)
             continue;
-          u128 want = ref_offset(r, c, rows, cols, d);
+          U128 want = ref_offset(r, c, rows, cols, d);
           got = vgc::detail::grid_offset(r, c, rows, cols, d);
           if (got != want)
             fail(what, "grid_offset(" + std::to_string(r) + ", " +
@@ -331,13 +331,13 @@ static void test_arithmetic() {
 }
 
 static void test_mid() {
-  struct shape {
+  struct Shape {
     size_t rows, cols;
   };
-  for (shape s : {shape{37, 53}, shape{128, 128}, shape{1, 1000},
-                  shape{1000, 1}, shape{2, 500}, shape{500, 2}}) {
-    graph sym = vgc::grid(s.rows, s.cols);
-    graph dir = vgc::grid(s.rows, s.cols, true);
+  for (Shape s : {Shape{37, 53}, Shape{128, 128}, Shape{1, 1000},
+                  Shape{1000, 1}, Shape{2, 500}, Shape{500, 2}}) {
+    Graph sym = vgc::grid(s.rows, s.cols);
+    Graph dir = vgc::grid(s.rows, s.cols, true);
     std::string ws = grid_name(s.rows, s.cols, false);
     std::string wd = grid_name(s.rows, s.cols, true);
     expect_adj(sym, false, reference_grid(s.rows, s.cols, false), ws);
@@ -345,10 +345,10 @@ static void test_mid() {
     expect_symmetric(sym, ws);
 
     // The directed grid is the symmetric one restricted to u -> v with u < v.
-    adj_list up = to_adj(sym);
+    AdjList up = to_adj(sym);
     for (size_t v = 0; v < up.size(); v++)
       up[v].erase(std::remove_if(up[v].begin(), up[v].end(),
-                                 [&](vertex_id u) { return u < v; }),
+                                 [&](VertexId u) { return u < v; }),
                   up[v].end());
     expect_adj(dir, true, up, wd + " vs filtered symmetric");
 
@@ -363,7 +363,7 @@ static void test_mid() {
 static void test_large() {
   const size_t rows = 2000, cols = 3000, n = rows * cols;
   for (bool d : {false, true}) {
-    graph g = vgc::grid(rows, cols, d);
+    Graph g = vgc::grid(rows, cols, d);
     std::string what = grid_name(rows, cols, d);
     expect_size(g, n, grid_m(rows, cols, d), what);
     well_formed(g, d, what);
@@ -372,7 +372,7 @@ static void test_large() {
 
     std::vector<size_t> hist(5);
     for (size_t v = 0; v < g.n; v++)
-      hist[std::min<size_t>(4, g.degree(static_cast<vertex_id>(v)))]++;
+      hist[std::min<size_t>(4, g.degree(static_cast<VertexId>(v)))]++;
     size_t border = 2 * (rows - 2) + 2 * (cols - 2);
     std::vector<size_t> want =
         d ? std::vector<size_t>{1, rows + cols - 2, (rows - 1) * (cols - 1), 0,
@@ -388,16 +388,16 @@ static void test_large() {
   // Every neighbor list of a long chain, checked against i - 1 and i + 1.
   const size_t len = 5000000;
   for (bool d : {false, true}) {
-    graph g = vgc::chain(len, d);
+    Graph g = vgc::chain(len, d);
     std::string what = chain_name(len, d);
     expect_size(g, len, (d ? 1 : 2) * (len - 1), what);
     for (size_t v = 0; v < len; v++) {
-      std::vector<vertex_id> want;
+      std::vector<VertexId> want;
       if (!d && v > 0)
-        want.push_back(static_cast<vertex_id>(v - 1));
+        want.push_back(static_cast<VertexId>(v - 1));
       if (v + 1 < len)
-        want.push_back(static_cast<vertex_id>(v + 1));
-      auto nb = g.neighbors(static_cast<vertex_id>(v));
+        want.push_back(static_cast<VertexId>(v + 1));
+      auto nb = g.neighbors(static_cast<VertexId>(v));
       if (!std::equal(nb.begin(), nb.end(), want.begin(), want.end())) {
         fail(what, "wrong N(" + std::to_string(v) + ")");
         break;
@@ -413,9 +413,9 @@ static void test_round_trip() {
     return;
   }
   std::string path = std::string(dir) + "/grid.bin";
-  graph g = vgc::grid(300, 200);
+  Graph g = vgc::grid(300, 200);
   vgc::write_bin(g, path);
-  graph h = vgc::read_bin(path);
+  Graph h = vgc::read_bin(path);
   EXPECT(h.n == g.n && h.m == g.m);
   EXPECT(h.offsets == g.offsets && h.edges == g.edges);
   EXPECT(unlink(path.c_str()) == 0 && rmdir(dir) == 0);
@@ -473,14 +473,14 @@ static size_t count_entries(const std::string& path) {
 // Runs `cmd args -o file` in dir and expects it to write want.
 static void expect_gen(const std::string& cmd, const std::string& dir,
                        const std::string& args, const std::string& file,
-                       const graph& want) {
+                       const Graph& want) {
   int st = system((cmd + " " + args + " -o " + file + " > /dev/null").c_str());
   std::string path = dir + "/" + file;
   if (!WIFEXITED(st) || WEXITSTATUS(st) != 0 || access(path.c_str(), F_OK)) {
     fail("gen " + args, "did not write " + file);
     return;
   }
-  graph g = vgc::read_bin(path);
+  Graph g = vgc::read_bin(path);
   if (g.n != want.n || g.offsets != want.offsets || g.edges != want.edges)
     fail("gen " + args, "wrote a different graph than the generator");
 }
@@ -535,12 +535,12 @@ static void test_gen_cli() {
 
 int main(int argc, char** argv) {
   if (argc == 3 && strcmp(argv[1], "--chain") == 0) {
-    graph g = vgc::chain(strtoull(argv[2], nullptr, 10));
+    Graph g = vgc::chain(strtoull(argv[2], nullptr, 10));
     printf("accepted: n = %zu, m = %zu\n", g.n, g.m);
     return 0;
   }
   if (argc == 4 && strcmp(argv[1], "--grid") == 0) {
-    graph g = vgc::grid(strtoull(argv[2], nullptr, 10),
+    Graph g = vgc::grid(strtoull(argv[2], nullptr, 10),
                         strtoull(argv[3], nullptr, 10));
     printf("accepted: n = %zu, m = %zu\n", g.n, g.m);
     return 0;

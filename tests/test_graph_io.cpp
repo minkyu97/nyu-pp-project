@@ -26,16 +26,16 @@
 #include "graph.h"
 #include "graph_io.h"
 
-using vgc::edge_id;
-using vgc::graph;
-using vgc::vertex_id;
+using vgc::EdgeId;
+using vgc::Graph;
+using vgc::VertexId;
 
-static_assert(!std::is_copy_constructible_v<graph> &&
-                  !std::is_copy_assignable_v<graph>,
-              "graph must not be implicitly copyable");
-static_assert(std::is_nothrow_move_constructible_v<graph> &&
-                  std::is_nothrow_move_assignable_v<graph>,
-              "graph must be nothrow movable");
+static_assert(!std::is_copy_constructible_v<Graph> &&
+                  !std::is_copy_assignable_v<Graph>,
+              "Graph must not be implicitly copyable");
+static_assert(std::is_nothrow_move_constructible_v<Graph> &&
+                  std::is_nothrow_move_assignable_v<Graph>,
+              "Graph must be nothrow movable");
 
 static int failures = 0;
 static std::string tmp_dir;
@@ -64,33 +64,33 @@ static bool has(const std::string& s, const std::string& sub) {
   return ok;
 }
 
-static graph make_graph(size_t n, const std::vector<edge_id>& offs,
-                        const std::vector<vertex_id>& edges) {
-  graph g;
+static Graph make_graph(size_t n, const std::vector<EdgeId>& offs,
+                        const std::vector<VertexId>& edges) {
+  Graph g;
   g.n = n;
   g.m = edges.size();
-  g.offsets = parlay::sequence<edge_id>(offs.begin(), offs.end());
-  g.edges = parlay::sequence<vertex_id>(edges.begin(), edges.end());
+  g.offsets = parlay::sequence<EdgeId>(offs.begin(), offs.end());
+  g.edges = parlay::sequence<VertexId>(edges.begin(), edges.end());
   return g;
 }
 
 // 0 -> {1, 2, 4}, 1 -> {}, 2 -> {0}, 3 -> {3, 4}, 4 -> {1}
-static graph small_graph() {
+static Graph small_graph() {
   return make_graph(5, {0, 3, 3, 4, 6, 7}, {1, 2, 4, 0, 3, 4, 1});
 }
 
-static graph random_graph(size_t n, size_t max_deg, uint64_t seed) {
-  auto deg = parlay::tabulate(n, [&](size_t v) -> edge_id {
+static Graph random_graph(size_t n, size_t max_deg, uint64_t seed) {
+  auto deg = parlay::tabulate(n, [&](size_t v) -> EdgeId {
     return parlay::hash64(seed + v) % (max_deg + 1);
   });
   auto [offs, m] = parlay::scan(deg);
-  graph g;
+  Graph g;
   g.n = n;
   g.m = m;
   g.offsets = std::move(offs);
   g.offsets.push_back(m);
-  g.edges = parlay::tabulate(m, [&](size_t i) -> vertex_id {
-    return static_cast<vertex_id>(
+  g.edges = parlay::tabulate(m, [&](size_t i) -> VertexId {
+    return static_cast<VertexId>(
         parlay::hash64(seed ^ (i + 0x9e3779b97f4a7c15)) % n);
   });
   return g;
@@ -103,7 +103,7 @@ static std::string random_bytes(size_t len) {
   return s;
 }
 
-static bool same_graph(const graph& a, const graph& b, const char* what) {
+static bool same_graph(const Graph& a, const Graph& b, const char* what) {
   bool ok =
       a.n == b.n && a.m == b.m && a.offsets == b.offsets && a.edges == b.edges;
   if (!ok)
@@ -114,7 +114,7 @@ static bool same_graph(const graph& a, const graph& b, const char* what) {
 
 // Little-endian file image built byte by byte, independent of the host's
 // in-memory representation.
-struct image {
+struct Image {
   std::string bytes;
   void put(uint64_t x, int width) {
     for (int i = 0; i < width; i++)
@@ -129,7 +129,7 @@ static uint64_t formula(uint64_t n, uint64_t m) {
 static std::string make_image(uint64_t n, uint64_t m, uint64_t sizes,
                               const std::vector<uint64_t>& offs,
                               const std::vector<uint32_t>& edges) {
-  image im;
+  Image im;
   im.put(n, 8);
   im.put(m, 8);
   im.put(sizes, 8);
@@ -164,23 +164,23 @@ static std::string read_file(const std::string& path) {
   return out;
 }
 
-static void round_trip(const graph& g, const char* name) {
+static void round_trip(const Graph& g, const char* name) {
   std::string path = tmp_path(name);
   vgc::write_bin(g, path);
   struct stat st;
   EXPECT(stat(path.c_str(), &st) == 0 &&
          static_cast<uint64_t>(st.st_size) == formula(g.n, g.m));
   EXPECT(!exists(path + ".tmp"));
-  graph h = vgc::read_bin(path);
+  Graph h = vgc::read_bin(path);
   EXPECT(same_graph(g, h, name));
 }
 
 static void test_small() {
-  graph g = small_graph();
+  Graph g = small_graph();
   EXPECT(vgc::graph_error(g).empty());
   round_trip(g, "small.bin");
 
-  graph h = vgc::read_bin(tmp_path("small.bin"));
+  Graph h = vgc::read_bin(tmp_path("small.bin"));
   EXPECT(h.degree(0) == 3 && h.degree(1) == 0 && h.degree(3) == 2);
   auto nb = h.neighbors(3);
   EXPECT(nb.size() == 2 && nb[0] == 3 && nb[1] == 4);
@@ -188,36 +188,36 @@ static void test_small() {
 }
 
 static void test_clone() {
-  graph g = small_graph();
-  graph c = g.clone();
+  Graph g = small_graph();
+  Graph c = g.clone();
   EXPECT(same_graph(g, c, "clone"));
   c.edges[0] = 2;
   c.offsets[1] = 2;
   EXPECT(g.edges[0] == 1 && g.offsets[1] == 3);
-  graph moved = std::move(c);
+  Graph moved = std::move(c);
   EXPECT(moved.n == 5 && moved.m == 7 && moved.edges[0] == 2);
 }
 
 static void test_empty_and_isolated() {
-  graph empty = make_graph(0, {0}, {});
+  Graph empty = make_graph(0, {0}, {});
   EXPECT(vgc::graph_error(empty).empty());
   round_trip(empty, "empty.bin");
   EXPECT(read_file(tmp_path("empty.bin")).size() == 32);
 
-  EXPECT(vgc::graph_error(graph{}).empty());
-  round_trip(graph{}, "default.bin");
+  EXPECT(vgc::graph_error(Graph{}).empty());
+  round_trip(Graph{}, "default.bin");
 
-  graph no_edges = make_graph(4, {0, 0, 0, 0, 0}, {});
+  Graph no_edges = make_graph(4, {0, 0, 0, 0, 0}, {});
   round_trip(no_edges, "no_edges.bin");
 
   // Vertices 0, 2, 3 and 6 (first and last included) are isolated.
-  graph iso = make_graph(7, {0, 0, 2, 2, 2, 3, 4, 4}, {4, 5, 1, 1});
+  Graph iso = make_graph(7, {0, 0, 2, 2, 2, 3, 4, 4}, {4, 5, 1, 1});
   round_trip(iso, "isolated.bin");
 }
 
 static void test_large() {
   // Large enough that offsets and edges span several 16 MiB I/O chunks.
-  graph g = random_graph(size_t(1) << 21, 20, 42);
+  Graph g = random_graph(size_t(1) << 21, 20, 42);
   EXPECT(g.m > (size_t(1) << 23));
   round_trip(g, "large.bin");
 }
@@ -236,7 +236,7 @@ static void test_bytes() {
       0,  0, 0, 0, 1, 0, 0, 0, //
   };
   std::string bytes(reinterpret_cast<const char*>(known), sizeof(known));
-  graph expect = make_graph(3, {0, 2, 3, 4}, {1, 2, 0, 1});
+  Graph expect = make_graph(3, {0, 2, 3, 4}, {1, 2, 0, 1});
 
   write_file(tmp_path("known.bin"), bytes);
   EXPECT(same_graph(vgc::read_bin(tmp_path("known.bin")), expect, "known"));
@@ -255,7 +255,7 @@ static void test_bytes() {
   offs[n] = edges.size();
   std::string big =
       make_image(n, edges.size(), formula(n, edges.size()), offs, edges);
-  graph g = make_graph(n, offs, edges);
+  Graph g = make_graph(n, offs, edges);
   write_file(tmp_path("big_image.bin"), big);
   EXPECT(same_graph(vgc::read_bin(tmp_path("big_image.bin")), g, "big"));
   vgc::write_bin(g, tmp_path("big_out.bin"));
@@ -331,12 +331,12 @@ static void test_parallel_io_faults() {
 }
 
 static void test_graph_error() {
-  std::vector<edge_id> offs = {0, 2, 3, 3, 5};
-  std::vector<vertex_id> edges = {1, 2, 3, 0, 1};
+  std::vector<EdgeId> offs = {0, 2, 3, 3, 5};
+  std::vector<VertexId> edges = {1, 2, 3, 0, 1};
   EXPECT(vgc::graph_error(make_graph(4, offs, edges)).empty());
 
-  auto err = [&](size_t n, const std::vector<edge_id>& o,
-                 const std::vector<vertex_id>& e) {
+  auto err = [&](size_t n, const std::vector<EdgeId>& o,
+                 const std::vector<VertexId>& e) {
     return vgc::graph_error(make_graph(n, o, e));
   };
   EXPECT(has(err(4, {0, 2, 3, 5}, edges), "offsets has length 4"));
@@ -345,7 +345,7 @@ static void test_graph_error() {
   EXPECT(has(err(4, {0, 3, 2, 3, 5}, edges), "decrease at index 2"));
   EXPECT(has(err(4, offs, {1, 2, 3, 4, 1}), "edges[3] = 4 (out-edge of "
                                             "vertex 3)"));
-  graph g = make_graph(4, offs, edges);
+  Graph g = make_graph(4, offs, edges);
   g.m = 6;
   EXPECT(has(vgc::graph_error(g), "edges has length 5"));
 
@@ -355,11 +355,11 @@ static void test_graph_error() {
       has(err(5, {0, 3, 2, 4, 1, 5}, {0, 1, 2, 3, 4}), "decrease at index 2"));
 
   // Same on a large graph, where the parallel search spans many blocks.
-  graph r = random_graph(size_t(1) << 20, 8, 7);
+  Graph r = random_graph(size_t(1) << 20, 8, 7);
   size_t e1 = r.m / 3, e2 = r.m / 2, e3 = r.m - 10;
-  r.edges[e3] = static_cast<vertex_id>(r.n);
-  r.edges[e2] = static_cast<vertex_id>(r.n + 1);
-  r.edges[e1] = static_cast<vertex_id>(r.n + 2);
+  r.edges[e3] = static_cast<VertexId>(r.n);
+  r.edges[e2] = static_cast<VertexId>(r.n + 1);
+  r.edges[e1] = static_cast<VertexId>(r.n + 2);
   EXPECT(has(vgc::graph_error(r),
              "edges[" + std::to_string(e1) + "] = " + std::to_string(r.n + 2)));
   size_t v1 = r.n / 4, v2 = 3 * r.n / 4;
@@ -412,13 +412,13 @@ static void test_reject() {
   std::string good = make_image(4, 5, size, offs, edges);
   EXPECT(good.size() == size);
 
-  struct bad_case {
+  struct BadCase {
     const char* name;
     std::string bytes;
     std::string want;
   };
   const uint64_t big_n = uint64_t(1) << 32, big_m = uint64_t(1) << 62;
-  std::vector<bad_case> cases = {
+  std::vector<BadCase> cases = {
       {"truncated", good.substr(0, good.size() - 3), "(truncated)"},
       {"short-header", good.substr(0, 16), "too small for the header"},
       {"trailing", good + std::string(4, '\0'), "(trailing data)"},
@@ -449,7 +449,7 @@ static void test_reject() {
   expect_reject("fifo", fifo, "not a regular file");
 
   // check = false skips the O(n + m) pass but keeps the size checks.
-  graph g = vgc::read_bin(tmp_path("bad_non-monotone.bin"), false);
+  Graph g = vgc::read_bin(tmp_path("bad_non-monotone.bin"), false);
   EXPECT(g.n == 4 && g.m == 5 && g.offsets[1] == 3);
 }
 
@@ -480,7 +480,7 @@ static void remove_tmp_dir() {
 
 int main(int argc, char** argv) {
   if (argc == 3 && strcmp(argv[1], "--read") == 0) {
-    graph g = vgc::read_bin(argv[2]);
+    Graph g = vgc::read_bin(argv[2]);
     printf("accepted: n = %zu, m = %zu\n", g.n, g.m);
     return 0;
   }

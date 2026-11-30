@@ -62,7 +62,8 @@ reformats files under `external/` in ParlayLib's own style.
     scripts/lint.sh               # configures and uses build/lint
 
 Runs clang-tidy 20 with the checks in `.clang-tidy` on every `.cpp` and `.h`
-under `apps/`, `src/` and `tests/`, and fails on any finding. It uses
+under `apps/`, `src/` and `tests/`, and fails on any finding except naming
+(`readability-identifier-naming`), which is only printed as a warning. It uses
 `$CLANG_TIDY` if set, else `clang-tidy-20` or `clang-tidy` from `PATH` if it is
 version 20, else `uvx --from clang-tidy==20.1.0 clang-tidy`. On Ubuntu 24.04,
 `sudo apt install clang-tidy-20` gives the same 20.1.2 build CI uses.

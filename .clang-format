@@ -1,7 +1,7 @@
 # clang-format 20 (pinned in .pre-commit-config.yaml).
 BasedOnStyle: LLVM
 
-# `int* p`, `const graph& g`, `T&& x`.
+# `int* p`, `const Graph& g`, `T&& x`.
 PointerAlignment: Left
 ReferenceAlignment: Left
 

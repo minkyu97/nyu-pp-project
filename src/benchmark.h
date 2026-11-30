@@ -88,7 +88,7 @@ inline bool has_flag(const std::string& name) {
 // option_name says; any other spelling is an unknown option. A value may start
 // with '-' (-n -5, -o -x) but may not be exactly one of these options
 // (-o --directed): that is a missing value. Call after init(); a tool that
-// calls run() includes run_value_keys in value_keys.
+// calls run() includes RUN_VALUE_KEYS in value_keys.
 inline void check_args(const std::vector<std::string>& value_keys,
                        const std::vector<std::string>& flag_keys) {
   if (!init_called)
@@ -120,14 +120,14 @@ inline void check_args(const std::vector<std::string>& value_keys,
   }
 }
 
-template <typename T> struct identity {
-  using type = T;
+template <typename T> struct Identity {
+  using Type = T;
 };
 
-template <typename T> inline constexpr bool dependent_false = false;
+template <typename T> inline constexpr bool DEPENDENT_FALSE = false;
 
 template <typename T>
-T parse(const std::string& key, typename identity<T>::type dflt) {
+T parse(const std::string& key, typename Identity<T>::Type dflt) {
   auto v = find_value(key);
   if (!v)
     return dflt;
@@ -140,16 +140,16 @@ T parse(const std::string& key, typename identity<T>::type dflt) {
       usage_error(option_name(key) + ": invalid value '" + *v + "'");
     return x;
   } else {
-    static_assert(dependent_false<T>, "parse<T>: unsupported type");
+    static_assert(DEPENDENT_FALSE<T>, "parse<T>: unsupported type");
   }
 }
 
 // ---------------- timer -------------------
 
-using clock = std::chrono::steady_clock;
+using Clock = std::chrono::steady_clock;
 
-inline double seconds_since(clock::time_point t0) {
-  return std::chrono::duration<double>(clock::now() - t0).count();
+inline double seconds_since(Clock::time_point t0) {
+  return std::chrono::duration<double>(Clock::now() - t0).count();
 }
 
 template <typename T> inline void do_not_optimize(T& x) {
@@ -162,7 +162,7 @@ template <typename T> inline void do_not_optimize(T& x) {
 
 template <typename F, typename R>
 double time_call(F& f, std::optional<R>* out) {
-  auto t0 = clock::now();
+  auto t0 = Clock::now();
   R r = f();
   do_not_optimize(r);
   double t = seconds_since(t0);
@@ -173,7 +173,7 @@ double time_call(F& f, std::optional<R>* out) {
 
 template <typename F> double time_call(F& f) {
   static_assert(std::is_void_v<std::invoke_result_t<F&>>);
-  auto t0 = clock::now();
+  auto t0 = Clock::now();
   f();
   return seconds_since(t0);
 }
@@ -182,7 +182,7 @@ template <typename F> double time_call(F& f) {
 
 // The options run() reads. A tool that calls run() and check_args() passes
 // these along with its own value keys.
-inline const std::vector<std::string> run_value_keys = {"warmup", "repeat"};
+inline const std::vector<std::string> RUN_VALUE_KEYS = {"warmup", "repeat"};
 
 inline void print_status(const std::vector<double>& times) {
   const size_t n = times.size();
@@ -222,7 +222,7 @@ auto run(F f) -> std::remove_cv_t<std::invoke_result_t<F&>> {
 
   if (warmup > 0) {
     std::printf("====== WARMUP ======\n");
-    const auto w0 = clock::now();
+    const auto w0 = Clock::now();
     while (seconds_since(w0) < warmup) {
       double t;
       if constexpr (std::is_void_v<R>)
@@ -249,6 +249,9 @@ auto run(F f) -> std::remove_cv_t<std::invoke_result_t<F&>> {
       std::printf("time %.6fs\n", t);
     }
     print_status(times);
+    // Unreachable: repeat >= 1, so the last timed call stored a result.
+    if (!res)
+      die("run: internal error: no result");
     return std::move(*res);
   }
 }
