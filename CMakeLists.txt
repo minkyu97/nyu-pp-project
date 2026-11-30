@@ -37,6 +37,7 @@ add_subdirectory("${PARLAY_DIR}" EXCLUDE_FROM_ALL SYSTEM)
 # ---- Options shared by every target ----------------------------------------
 
 option(VGC_NATIVE "Compile with -march=native" ON)
+option(VGC_WERROR "Treat compiler warnings as errors (used by CI)" OFF)
 set(VGC_SANITIZE "" CACHE STRING "Sanitizer to enable: thread, address, or undefined")
 
 add_library(vgc_options INTERFACE)
@@ -46,6 +47,10 @@ target_compile_options(vgc_options INTERFACE -Wall -Wextra)
 
 if(VGC_NATIVE)
   target_compile_options(vgc_options INTERFACE -march=native)
+endif()
+
+if(VGC_WERROR)
+  target_compile_options(vgc_options INTERFACE -Werror)
 endif()
 
 if(VGC_SANITIZE)
