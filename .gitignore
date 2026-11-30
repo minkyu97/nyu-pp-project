@@ -2,3 +2,5 @@ build/
 .vscode/
 .nvim.lua
 .cache/
+data/
+*.bin
