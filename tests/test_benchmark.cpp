@@ -22,6 +22,7 @@ using vgc::testing::fail;
 using vgc::testing::finish;
 using vgc::testing::run_child;
 using vgc::testing::self_path;
+using vgc::testing::Stdout;
 
 // The options of the imaginary tool that the check_args cases validate.
 static const std::vector<std::string> VALUE_KEYS = {"type", "n", "rows", "o"};
@@ -82,13 +83,15 @@ static std::vector<std::string> child_args(const std::string& mode,
   return out;
 }
 
-// Expects exit status 1 with an "ERROR: " message containing want.
+// Expects exit status 1 with an "ERROR: " message containing want. Only run()
+// prints to stdout (threads, warmup, ...) before it can die.
 static void expect_die(const std::string& mode,
                        const std::vector<std::string>& args,
                        const std::string& want) {
   std::string shown;
   auto c = run_child(self_path(), child_args(mode, args, shown));
-  expect_died(c, shown, 44, want);
+  bool run = mode == "run" || mode == "run+usage";
+  expect_died(c, shown, 44, want, run ? Stdout::Allowed : Stdout::MustBeEmpty);
 }
 
 static void expect_ok(const std::string& mode,

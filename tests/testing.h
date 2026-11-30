@@ -16,10 +16,10 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <poll.h>
-#include <spawn.h>
 #include <string>
 #include <sys/wait.h>
 #include <system_error>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -56,9 +56,31 @@ inline std::string self_name() {
 
 inline int failures = 0;
 inline int skips = 0;
+inline bool finished = false;
+inline std::string tmp_dir_path; // empty until tmp_dir() makes the directory
 
-inline void print_line(FILE* f, const char* prefix, const char* fmt,
-                       va_list ap) {
+inline void remove_tmp_dir() {
+  std::error_code ec;
+  if (!tmp_dir_path.empty())
+    std::filesystem::remove_all(tmp_dir_path, ec);
+}
+
+// Registered at the first failure: a test that ends without calling finish()
+// must not exit with status 0. Exits through _exit(), which skips the other
+// exit handlers, so it removes the temporary directory itself.
+inline void exit_unless_finished() {
+  if (finished)
+    return;
+  fflush(stdout);
+  fprintf(stderr, "%s: %d check(s) failed and finish() was not called\n",
+          self_name().c_str(), failures);
+  remove_tmp_dir();
+  fflush(nullptr);
+  _exit(1);
+}
+
+[[gnu::format(printf, 3, 0)]] inline void
+print_line(FILE* f, const char* prefix, const char* fmt, va_list ap) {
   fflush(stdout); // keeps a FAIL line after the output that led to it
   fputs(prefix, f);
   vfprintf(f, fmt, ap);
@@ -74,7 +96,8 @@ inline void print_line(FILE* f, const char* prefix, const char* fmt,
   va_start(ap, fmt);
   detail::print_line(stderr, "FAIL ", fmt, ap);
   va_end(ap);
-  detail::failures++;
+  if (detail::failures++ == 0)
+    std::atexit(detail::exit_unless_finished);
   return false;
 }
 
@@ -90,6 +113,7 @@ inline void print_line(FILE* f, const char* prefix, const char* fmt,
 // Prints the summary line and returns the exit status for main: 1 if a check
 // failed, else 0.
 inline int finish() {
+  detail::finished = true;
   std::string name = detail::self_name();
   if (detail::failures > 0) {
     fflush(stdout);
@@ -106,7 +130,7 @@ inline int finish() {
 // removed with its contents when the program ends by returning from main or
 // through exit(), also when the code under test calls exit().
 inline const std::string& tmp_dir() {
-  static const std::string TMP_DIR = [] {
+  if (detail::tmp_dir_path.empty()) {
     std::error_code ec;
     auto base = std::filesystem::temp_directory_path(ec);
     std::string dir = (base / (detail::self_name() + ".XXXXXX")).string();
@@ -115,16 +139,10 @@ inline const std::string& tmp_dir() {
               ec ? ec.message().c_str() : strerror(errno));
       std::exit(2);
     }
-    return dir;
-  }();
-  // Registered once TMP_DIR is constructed, so it runs before TMP_DIR is
-  // destroyed.
-  [[maybe_unused]] static const bool REMOVE_AT_EXIT =
-      std::atexit([] {
-        std::error_code ec;
-        std::filesystem::remove_all(TMP_DIR, ec);
-      }) == 0;
-  return TMP_DIR;
+    detail::tmp_dir_path = dir;
+    std::atexit(detail::remove_tmp_dir);
+  }
+  return detail::tmp_dir_path;
 }
 
 inline std::string tmp_path(const std::string& name) {
@@ -133,7 +151,7 @@ inline std::string tmp_path(const std::string& name) {
 
 // How a child process ended and what it wrote.
 struct Child {
-  int status = -1; // exit status, or -1 if it did not exit normally
+  int status = -1; // exit status; -1 if it did not start or exit normally
   std::string out;
   std::string err;
 };
@@ -141,68 +159,99 @@ struct Child {
 inline constexpr int CHILD_TIMEOUT_SECONDS = 20;
 
 // Runs the program at path with args, in directory dir unless it is empty,
-// and waits for it, killing it after CHILD_TIMEOUT_SECONDS. No shell is
-// involved: path is not looked up in PATH and args are passed as they are.
+// and waits for it, killing it after timeout_seconds. No shell is involved:
+// path is not looked up in PATH and args are passed as they are. Why a child
+// did not start, did not exit normally, or was killed is printed to stderr.
 inline Child run_child(const std::string& path,
                        const std::vector<std::string>& args,
-                       const std::string& dir = "") {
+                       const std::string& dir = "",
+                       int timeout_seconds = CHILD_TIMEOUT_SECONDS) {
   std::vector<char*> argv = {const_cast<char*>(path.c_str())};
   for (const std::string& a : args)
     argv.push_back(const_cast<char*>(a.c_str()));
   argv.push_back(nullptr);
 
-  int out[2], err[2];
-  if (pipe2(out, O_CLOEXEC) != 0 || pipe2(err, O_CLOEXEC) != 0) {
+  // The child's stdout and stderr, and the step at which it failed to start.
+  int out[2], err[2], setup[2];
+  if (pipe2(out, O_CLOEXEC) != 0 || pipe2(err, O_CLOEXEC) != 0 ||
+      pipe2(setup, O_CLOEXEC) != 0) {
     fprintf(stderr, "setup failed: pipe: %s\n", strerror(errno));
     std::exit(2);
   }
-  posix_spawn_file_actions_t actions;
-  posix_spawn_file_actions_init(&actions);
-  posix_spawn_file_actions_adddup2(&actions, out[1], STDOUT_FILENO);
-  posix_spawn_file_actions_adddup2(&actions, err[1], STDERR_FILENO);
-  if (!dir.empty())
-    posix_spawn_file_actions_addchdir_np(&actions, dir.c_str());
-  pid_t pid = 0;
-  int e =
-      posix_spawn(&pid, path.c_str(), &actions, nullptr, argv.data(), environ);
-  posix_spawn_file_actions_destroy(&actions);
+  pid_t pid = fork();
+  if (pid == 0) {
+    // Only async-signal-safe calls from here on: the parent has threads.
+    int step = 0;
+    if (dup2(out[1], STDOUT_FILENO) < 0 || dup2(err[1], STDERR_FILENO) < 0)
+      step = 1;
+    else if (!dir.empty() && chdir(dir.c_str()) != 0)
+      step = 2;
+    else if (execv(path.c_str(), argv.data()) != 0)
+      step = 3;
+    int msg[2] = {step, errno};
+    [[maybe_unused]] ssize_t k = write(setup[1], msg, sizeof(msg));
+    _exit(127);
+  }
+  int msg[2] = {0, errno}; // the step that failed (0: fork) and its errno
   close(out[1]);
   close(err[1]);
+  close(setup[1]);
+  ssize_t k = 0; // > 0 if the child reported a failure; 0 once it ran execv
+  if (pid > 0) {
+    do
+      k = read(setup[0], msg, sizeof(msg));
+    while (k < 0 && errno == EINTR);
+  }
+  close(setup[0]);
 
   Child c;
-  if (e != 0) {
-    fflush(stdout);
-    fprintf(stderr, "  cannot run %s: %s\n", path.c_str(), strerror(e));
+  if (pid < 0 || k > 0) {
+    if (pid > 0)
+      waitpid(pid, nullptr, 0);
     close(out[0]);
     close(err[0]);
+    fflush(stdout);
+    if (msg[0] == 2)
+      fprintf(stderr, "  cannot chdir to %s: %s\n", dir.c_str(),
+              strerror(msg[1]));
+    else
+      fprintf(stderr, "  cannot %s %s: %s\n",
+              msg[0] == 0   ? "fork for"
+              : msg[0] == 1 ? "redirect"
+                            : "run",
+              path.c_str(), strerror(msg[1]));
     return c;
   }
+
+  // Read both pipes until the child closes them, then wait for it to exit,
+  // all before the deadline.
+  auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(timeout_seconds);
+  auto ms_left = [&] {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               deadline - std::chrono::steady_clock::now())
+        .count();
+  };
+  bool timed_out = false;
   pollfd fds[] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}};
   std::string* dst[] = {&c.out, &c.err};
-  auto deadline = std::chrono::steady_clock::now() +
-                  std::chrono::seconds(CHILD_TIMEOUT_SECONDS);
-  while (fds[0].fd >= 0 || fds[1].fd >= 0) {
-    auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    deadline - std::chrono::steady_clock::now())
-                    .count();
+  while (!timed_out && (fds[0].fd >= 0 || fds[1].fd >= 0)) {
+    auto left = ms_left();
     int r = left > 0 ? poll(fds, 2, static_cast<int>(left)) : 0;
     if (r < 0 && errno == EINTR)
       continue;
     if (r <= 0) {
-      fflush(stdout);
-      fprintf(stderr, "  %s: killed after %d s\n", path.c_str(),
-              CHILD_TIMEOUT_SECONDS);
-      kill(pid, SIGKILL);
+      timed_out = true;
       break;
     }
     for (int i = 0; i < 2; i++) {
       if (fds[i].revents == 0)
         continue;
       char buf[4096];
-      ssize_t k = read(fds[i].fd, buf, sizeof(buf));
-      if (k > 0) {
-        dst[i]->append(buf, static_cast<size_t>(k));
-      } else if (k == 0 || errno != EINTR) {
+      ssize_t n = read(fds[i].fd, buf, sizeof(buf));
+      if (n > 0) {
+        dst[i]->append(buf, static_cast<size_t>(n));
+      } else if (n == 0 || errno != EINTR) {
         close(fds[i].fd);
         fds[i].fd = -1;
       }
@@ -212,26 +261,51 @@ inline Child run_child(const std::string& path,
     if (f.fd >= 0)
       close(f.fd);
   int st = 0;
-  pid_t w;
-  do
-    w = waitpid(pid, &st, 0);
-  while (w < 0 && errno == EINTR);
+  pid_t w = 0;
+  while (!timed_out) {
+    w = waitpid(pid, &st, WNOHANG);
+    if (w == pid || (w < 0 && errno != EINTR))
+      break;
+    if (ms_left() <= 0)
+      timed_out = true;
+    else
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  fflush(stdout);
+  if (timed_out) {
+    kill(pid, SIGKILL);
+    do
+      w = waitpid(pid, &st, 0);
+    while (w < 0 && errno == EINTR);
+    fprintf(stderr, "  %s: killed after %d s\n", path.c_str(), timeout_seconds);
+    return c;
+  }
+  if (w == pid && WIFSIGNALED(st))
+    fprintf(stderr, "  %s: killed by signal %d (%s)\n", path.c_str(),
+            WTERMSIG(st), strsignal(WTERMSIG(st)));
   c.status = w == pid && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
   return c;
 }
 
-// Expects c to have died through die(): exit status 1 and a stderr that starts
-// with "ERROR: " and contains want. Prints "  <label> exit <status>: <first
-// line of stderr>" with label padded to label_width; on failure also all that
-// the child wrote.
+// What expect_died accepts on the child's stdout.
+enum class Stdout { MustBeEmpty, Allowed };
+
+// Expects c to have died through die(): exit status 1, a stderr that starts
+// with "ERROR: " and contains want, and, unless stdout_rule is Allowed,
+// nothing on stdout. Prints "  <label> exit <status>: <first line of
+// stderr>" with label padded to label_width; on failure also all that the
+// child wrote.
 inline void expect_died(const Child& c, const std::string& label,
-                        int label_width, const std::string& want) {
+                        int label_width, const std::string& want,
+                        Stdout stdout_rule = Stdout::MustBeEmpty) {
   printf("  %-*s exit %d: %s\n", label_width, label.c_str(), c.status,
          c.err.substr(0, c.err.find('\n')).c_str());
-  if (c.status == 1 && c.err.rfind("ERROR: ", 0) == 0 &&
+  bool quiet = stdout_rule == Stdout::Allowed || c.out.empty();
+  if (c.status == 1 && quiet && c.err.rfind("ERROR: ", 0) == 0 &&
       c.err.find(want) != std::string::npos)
     return;
-  fail("%s: expected exit 1 and a message with \"%s\"", label.c_str(),
+  fail("%s: expected exit 1%s and a message with \"%s\"", label.c_str(),
+       stdout_rule == Stdout::Allowed ? "" : ", nothing on stdout",
        want.c_str());
   auto dump = [](const char* name, const std::string& text) {
     if (!text.empty())
