@@ -42,9 +42,9 @@ Real graphs come from the dataset of the PASGAL paper,
 https://pasgal-bs.cs.ucr.edu/bin/, already in the `.bin` format above.
 `scripts/download_data.sh` (bash and curl) fetches a named set:
 
-    scripts/download_data.sh [small|checkpoint|all] [dir]
+    scripts/download_data.sh [small|checkpoint|all] [data_dir]
 
-into `dir`, else `$VGC_DATA_DIR`, else `data/`. `data/` and `*.bin` are
+into `data_dir`, else `$VGC_DATA_DIR`, else `data/`. `data/` and `*.bin` are
 gitignored, and a pre-commit hook rejects them. The script prints the set's
 total size and the free disk space before it starts. It skips files whose size
 already matches the server's, resumes interrupted downloads (`<name>.part`),
