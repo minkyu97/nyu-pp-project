@@ -37,8 +37,8 @@ using dists = std::vector<dist_t>;
 static_assert(vgc::unreached == -1);
 
 struct function {
-  const char *name;
-  parlay::sequence<dist_t> (*run)(const graph &, vertex_id);
+  const char* name;
+  parlay::sequence<dist_t> (*run)(const graph&, vertex_id);
 };
 
 static const function functions[] = {
@@ -47,9 +47,9 @@ static const function functions[] = {
 };
 
 // The function under test.
-static const function *fn = &functions[0];
+static const function* fn = &functions[0];
 
-static parlay::sequence<dist_t> bfs(const graph &g, vertex_id s) {
+static parlay::sequence<dist_t> bfs(const graph& g, vertex_id s) {
   return fn->run(g, s);
 }
 
@@ -67,7 +67,7 @@ static std::string self_path;
 
 // CSR graph with the edges of es; each vertex keeps its out-edges in the
 // order they appear in es.
-static graph from_edges(size_t n, const edge_list &es) {
+static graph from_edges(size_t n, const edge_list& es) {
   graph g;
   g.n = n;
   g.m = es.size();
@@ -88,7 +88,7 @@ static graph from_edges(size_t n, const edge_list &es) {
   return g;
 }
 
-static edge_list symmetric(const edge_list &es) {
+static edge_list symmetric(const edge_list& es) {
   edge_list out;
   for (auto [u, v] : es) {
     out.push_back({u, v});
@@ -98,8 +98,8 @@ static edge_list symmetric(const edge_list &es) {
 }
 
 // Reports the first mismatch, if any.
-static bool check(const parlay::sequence<dist_t> &got, const dists &want,
-                  const std::string &what) {
+static bool check(const parlay::sequence<dist_t>& got, const dists& want,
+                  const std::string& what) {
   if (got.size() != want.size()) {
     fprintf(stderr, "FAIL %s %s: dist has length %zu, expected %zu\n", fn->name,
             what.c_str(), got.size(), want.size());
@@ -117,8 +117,8 @@ static bool check(const parlay::sequence<dist_t> &got, const dists &want,
   return true;
 }
 
-static void expect_bfs(size_t n, const edge_list &es, vertex_id s,
-                       const dists &want, const std::string &what) {
+static void expect_bfs(size_t n, const edge_list& es, vertex_id s,
+                       const dists& want, const std::string& what) {
   check(bfs(from_edges(n, es), s), want,
         what + " (s = " + std::to_string(s) + ")");
 }
@@ -274,7 +274,7 @@ static void test_grid() {
 }
 
 // Deliberately naive reference: relax every edge until nothing changes.
-static dists reference(size_t n, const edge_list &es, vertex_id s) {
+static dists reference(size_t n, const edge_list& es, vertex_id s) {
   dists d(n, -1);
   d[s] = 0;
   for (bool changed = true; changed;) {
@@ -289,9 +289,9 @@ static dists reference(size_t n, const edge_list &es, vertex_id s) {
   return d;
 }
 
-static void cross_check(size_t n, const edge_list &es, vertex_id s,
-                        const std::string &what, size_t &reached,
-                        size_t &missed) {
+static void cross_check(size_t n, const edge_list& es, vertex_id s,
+                        const std::string& what, size_t& reached,
+                        size_t& missed) {
   dists want = reference(n, es, s);
   if (!check(bfs(from_edges(n, es), s), want, what))
     fprintf(stderr, "  n = %zu, m = %zu, s = %u\n", n, es.size(), s);
@@ -299,7 +299,7 @@ static void cross_check(size_t n, const edge_list &es, vertex_id s,
     (x < 0 ? missed : reached)++;
 }
 
-static edge_list random_edges(std::mt19937_64 &rng, size_t n, size_t m) {
+static edge_list random_edges(std::mt19937_64& rng, size_t n, size_t m) {
   edge_list es;
   for (size_t i = 0; i < m; i++)
     es.push_back(
@@ -381,7 +381,7 @@ static void test_hubs() {
     size_t n = 400 + rng() % 3600;
     edge_list es = random_edges(rng, n, n / 2);
     std::vector<vertex_id> hubs(1 + rng() % 4);
-    for (vertex_id &h : hubs) {
+    for (vertex_id& h : hubs) {
       h = static_cast<vertex_id>(rng() % n);
       for (size_t i = 0, deg = n / 5 + rng() % (n / 10); i < deg; i++)
         es.push_back({h, static_cast<vertex_id>(rng() % n)});
@@ -404,7 +404,7 @@ static void test_hubs() {
 // heap allocation of that size, which with vm.overcommit_memory = 0 fails
 // (bad_alloc, or an AddressSanitizer abort) above RAM + swap.
 static bool can_reserve(size_t bytes) {
-  void *p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
+  void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED)
     return false;
@@ -439,13 +439,13 @@ static void test_huge_m() {
   printf("RAN huge-m: m = 2^32 + 2, %s\n", ok ? "passed" : "FAILED");
 }
 
-static std::string quote(const std::string &s) { return "'" + s + "'"; }
+static std::string quote(const std::string& s) { return "'" + s + "'"; }
 
 // Runs `self args` and expects exit status 1 with an "ERROR: " message
 // containing want.
-static void expect_fail(const std::string &args, const std::string &want) {
+static void expect_fail(const std::string& args, const std::string& want) {
   std::string cmd = "timeout 20 " + quote(self_path) + " " + args + " 2>&1";
-  FILE *p = popen(cmd.c_str(), "r");
+  FILE* p = popen(cmd.c_str(), "r");
   if (!p) {
     fprintf(stderr, "FAIL %s: popen failed\n", args.c_str());
     failures++;
@@ -480,15 +480,15 @@ static void test_bad_source() {
               f + ": n = 2147483648 is too large for dist_t");
 }
 
-static const function *find_function(const char *name) {
-  for (const function &f : functions)
+static const function* find_function(const char* name) {
+  for (const function& f : functions)
     if (strcmp(f.name, name) == 0)
       return &f;
   fprintf(stderr, "unknown function %s\n", name);
   std::exit(2);
 }
 
-static void run_child(int argc, char **argv) {
+static void run_child(int argc, char** argv) {
   if (argc == 5 && strcmp(argv[1], "--source") == 0) {
     fn = find_function(argv[2]);
     size_t n = strtoull(argv[3], nullptr, 10);
@@ -513,7 +513,7 @@ static void run_child(int argc, char **argv) {
   }
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
   if (argc > 1) {
     run_child(argc, argv);
     fprintf(stderr, "unknown arguments\n");
@@ -528,7 +528,7 @@ int main(int argc, char **argv) {
   exe[len] = '\0';
   self_path = exe;
 
-  for (const function &f : functions) {
+  for (const function& f : functions) {
     fn = &f;
     printf("== %s\n", fn->name);
     test_small_directed();

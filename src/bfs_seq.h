@@ -21,7 +21,7 @@ namespace detail {
 inline constexpr size_t queue_ahead = 12; // queue entries
 inline constexpr edge_id edge_ahead = 16; // edges
 
-inline void prefetch(const void *p) {
+inline void prefetch(const void* p) {
 #if defined(__GNUC__) || defined(__clang__)
   __builtin_prefetch(p);
 #else
@@ -37,7 +37,7 @@ struct bfs_arrays {
 // Checks the arguments of a BFS from s and returns its arrays: dist is
 // unreached except dist[s] = 0, and the queue has room for n vertices and
 // holds s at the front.
-inline bfs_arrays bfs_init(const graph &g, vertex_id s, const char *who) {
+inline bfs_arrays bfs_init(const graph& g, vertex_id s, const char* who) {
   if (s >= g.n)
     die(std::string(who) + ": source " + std::to_string(s) +
         " is not < n = " + std::to_string(g.n));
@@ -59,12 +59,12 @@ inline bfs_arrays bfs_init(const graph &g, vertex_id s, const char *who) {
 // Single-threaded queue-based BFS from s; the baseline for every parallel
 // variant. Returns dist of length g.n: dist[v] is the number of hops on a
 // shortest path from s to v, or unreached.
-inline parlay::sequence<dist_t> bfs_seq(const graph &g, vertex_id s) {
+inline parlay::sequence<dist_t> bfs_seq(const graph& g, vertex_id s) {
   detail::bfs_arrays a = detail::bfs_init(g, s, "bfs_seq");
-  const edge_id *off = g.offsets.data();
-  const vertex_id *adj = g.edges.data();
-  dist_t *d = a.dist.data();
-  vertex_id *q = a.queue.data();
+  const edge_id* off = g.offsets.data();
+  const vertex_id* adj = g.edges.data();
+  dist_t* d = a.dist.data();
+  vertex_id* q = a.queue.data();
 
   for (size_t head = 0, tail = 1; head < tail;) {
     vertex_id u = q[head++];
@@ -89,16 +89,16 @@ inline parlay::sequence<dist_t> bfs_seq(const graph &g, vertex_id s) {
 // skipped while the queue is shorter than its distance. The edge loop
 // prefetches the dist entries of the remaining neighbors edge_ahead edges
 // ahead.
-inline parlay::sequence<dist_t> bfs_seq_prefetch(const graph &g, vertex_id s) {
+inline parlay::sequence<dist_t> bfs_seq_prefetch(const graph& g, vertex_id s) {
   using detail::edge_ahead;
   using detail::prefetch;
   constexpr size_t far = 2 * detail::queue_ahead, mid = detail::queue_ahead,
                    near = detail::queue_ahead / 2;
   detail::bfs_arrays a = detail::bfs_init(g, s, "bfs_seq_prefetch");
-  const edge_id *off = g.offsets.data();
-  const vertex_id *adj = g.edges.data();
-  dist_t *d = a.dist.data();
-  vertex_id *q = a.queue.data();
+  const edge_id* off = g.offsets.data();
+  const vertex_id* adj = g.edges.data();
+  dist_t* d = a.dist.data();
+  vertex_id* q = a.queue.data();
 
   for (size_t head = 0, tail = 1; head < tail; head++) {
     if (head + far < tail)
