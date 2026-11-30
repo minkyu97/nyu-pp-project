@@ -15,23 +15,23 @@
 #include "graph.h"
 #include "graph_io.h"
 
-static const char *usage =
+static const char* usage =
     "usage: gen -type chain -n <n> [--directed] -o <out.bin>\n"
     "       gen -type grid -rows <rows> -cols <cols> [--directed] -o <out.bin>";
 
-[[noreturn]] static void fail(const std::string &msg) {
+[[noreturn]] static void fail(const std::string& msg) {
   vgc::die(msg + "\n" + usage);
 }
 
 // Dies unless every argument is --directed or "-key value" with key in keys,
 // where value is not itself an option of gen.
-static void check_args(const std::vector<std::string> &keys) {
+static void check_args(const std::vector<std::string>& keys) {
   const std::vector<std::string> all = {"type", "n", "rows", "cols", "o"};
-  auto is_key = [](const std::string &s, const std::vector<std::string> &ks) {
+  auto is_key = [](const std::string& s, const std::vector<std::string>& ks) {
     return s.size() >= 2 && s[0] == '-' &&
            std::find(ks.begin(), ks.end(), s.substr(1)) != ks.end();
   };
-  const auto &a = benchmark::args_storage();
+  const auto& a = benchmark::args_storage();
   for (size_t i = 0; i < a.size(); i++) {
     if (a[i] == "--directed")
       continue;
@@ -43,13 +43,13 @@ static void check_args(const std::vector<std::string> &keys) {
   }
 }
 
-static size_t need_size(const std::string &key) {
+static size_t need_size(const std::string& key) {
   if (!benchmark::find_value(key))
     fail("missing -" + key);
   return benchmark::parse<size_t>(key, 0);
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
   benchmark::init(argc, argv);
   std::string type = benchmark::parse<std::string>("type", "");
   bool directed = benchmark::has_flag("directed");

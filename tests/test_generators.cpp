@@ -45,14 +45,14 @@ static std::string grid_name(size_t rows, size_t cols, bool directed) {
          (directed ? " directed" : "");
 }
 
-static std::string str(const std::vector<vertex_id> &l) {
+static std::string str(const std::vector<vertex_id>& l) {
   std::string s = "{";
   for (size_t i = 0; i < l.size(); i++)
     s += (i ? ", " : "") + std::to_string(l[i]);
   return s + "}";
 }
 
-static bool fail(const std::string &what, const std::string &msg) {
+static bool fail(const std::string& what, const std::string& msg) {
   fprintf(stderr, "FAIL %s: %s\n", what.c_str(), msg.c_str());
   failures++;
   return false;
@@ -60,8 +60,8 @@ static bool fail(const std::string &what, const std::string &msg) {
 
 // graph_error() is empty, and every neighbor list is strictly increasing,
 // free of self-loops, and (if directed) only goes to larger ids.
-static bool well_formed(const graph &g, bool directed,
-                        const std::string &what) {
+static bool well_formed(const graph& g, bool directed,
+                        const std::string& what) {
   std::string err = vgc::graph_error(g);
   if (!err.empty())
     return fail(what, "graph_error: " + err);
@@ -76,7 +76,7 @@ static bool well_formed(const graph &g, bool directed,
   return true;
 }
 
-static adj_list to_adj(const graph &g) {
+static adj_list to_adj(const graph& g) {
   adj_list a(g.n);
   for (size_t v = 0; v < g.n; v++) {
     auto nb = g.neighbors(static_cast<vertex_id>(v));
@@ -85,8 +85,8 @@ static adj_list to_adj(const graph &g) {
   return a;
 }
 
-static void expect_adj(const graph &g, bool directed, const adj_list &want,
-                       const std::string &what) {
+static void expect_adj(const graph& g, bool directed, const adj_list& want,
+                       const std::string& what) {
   if (!well_formed(g, directed, what))
     return;
   if (g.n != want.size()) {
@@ -120,7 +120,7 @@ static adj_list reference_grid(size_t rows, size_t cols, bool directed) {
       if (r + 1 < rows)
         link(v, v + cols);
     }
-  for (auto &l : a)
+  for (auto& l : a)
     std::sort(l.begin(), l.end());
   return a;
 }
@@ -159,8 +159,8 @@ static u128 ref_offset(u128 r, u128 c, u128 rows, u128 cols, bool directed) {
   return directed ? left + up : left + right + up + down;
 }
 
-static void expect_size(const graph &g, size_t n, size_t m,
-                        const std::string &what) {
+static void expect_size(const graph& g, size_t n, size_t m,
+                        const std::string& what) {
   if (g.n != n || g.m != m)
     fail(what, "n = " + std::to_string(g.n) + ", m = " + std::to_string(g.m) +
                    ", expected n = " + std::to_string(n) +
@@ -168,7 +168,7 @@ static void expect_size(const graph &g, size_t n, size_t m,
 }
 
 // u in N(v) iff v in N(u), given sorted neighbor lists.
-static void expect_symmetric(const graph &g, const std::string &what) {
+static void expect_symmetric(const graph& g, const std::string& what) {
   for (size_t v = 0; v < g.n; v++)
     for (vertex_id u : g.neighbors(static_cast<vertex_id>(v))) {
       auto nb = g.neighbors(u);
@@ -181,7 +181,7 @@ static void expect_symmetric(const graph &g, const std::string &what) {
 }
 
 // Largest BFS distance from vertex 0; fails if some vertex is unreachable.
-static size_t eccentricity0(const graph &g, const std::string &what) {
+static size_t eccentricity0(const graph& g, const std::string& what) {
   std::vector<size_t> dist(g.n, SIZE_MAX);
   std::vector<vertex_id> queue = {0};
   dist[0] = 0;
@@ -293,7 +293,7 @@ static void test_arithmetic() {
                           {40000, 40000},  {0, SIZE_MAX},
                           {SIZE_MAX, 0},   {max_n + 1, max_n + 1},
                           {SIZE_MAX, 2},   {SIZE_MAX, SIZE_MAX}};
-  for (const shape &s : shapes) {
+  for (const shape& s : shapes) {
     size_t rows = s.rows, cols = s.cols;
     bool fits = u128(rows) * cols <= max_n;
     if (vgc::detail::grid_fits(rows, cols) != fits)
@@ -423,9 +423,9 @@ static void test_round_trip() {
 
 // Runs `cmd args` through the shell and expects exit status 1 with an
 // "ERROR: " message containing want.
-static void expect_fail(const std::string &cmd, const std::string &args,
-                        const std::string &want) {
-  FILE *p = popen((cmd + " " + args + " 2>&1").c_str(), "r");
+static void expect_fail(const std::string& cmd, const std::string& args,
+                        const std::string& want) {
+  FILE* p = popen((cmd + " " + args + " 2>&1").c_str(), "r");
   if (!p) {
     fail(args, "popen failed");
     return;
@@ -458,12 +458,12 @@ static void test_reject() {
               "exceed");
 }
 
-static size_t count_entries(const std::string &path) {
-  DIR *dir = opendir(path.c_str());
+static size_t count_entries(const std::string& path) {
+  DIR* dir = opendir(path.c_str());
   if (!dir)
     return SIZE_MAX;
   size_t k = 0;
-  while (dirent *e = readdir(dir))
+  while (dirent* e = readdir(dir))
     if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0)
       k++;
   closedir(dir);
@@ -503,7 +503,7 @@ static void test_gen_cli() {
     fprintf(stderr, "warning: could not remove %s\n", dir.c_str());
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
   if (argc == 3 && strcmp(argv[1], "--chain") == 0) {
     graph g = vgc::chain(strtoull(argv[2], nullptr, 10));
     printf("accepted: n = %zu, m = %zu\n", g.n, g.m);
