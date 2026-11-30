@@ -2,9 +2,11 @@
 //
 // Runs the bench program from this binary's directory on small graphs written
 // to the temporary directory, and checks its `key value` output against a
-// reference BFS and source rule computed here, its argument errors, and that
-// a wrong answer (the test-only implementation test-wrong-answer) fails the
-// check. Children run with PARLAY_NUM_THREADS=1 unless a case sets it.
+// reference BFS and source rule computed here, and its argument errors. The
+// test-only implementations of bench (TEST_IMPLS in apps/bench.cpp) check that
+// a wrong answer in any timed run fails the check, and that wrong-length
+// output and bad statistic keys end the run. Children run with
+// PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -356,6 +358,32 @@ static void test_errors() {
 }
 
 // A wrong answer must fail the check: exit 1 with the checker's message.
+// What test-wrong-answer returns for a BFS from s: the right distances with 1
+// added to that of the largest reached vertex, which is stored in v.
+static parlay::sequence<Dist> wrong_dist(const Expected& e, size_t& v) {
+  auto wrong = parlay::sequence<Dist>(e.dist.begin(), e.dist.end());
+  v = wrong.size() - 1;
+  while (wrong[v] == UNREACHED)
+    v--;
+  wrong[v]++;
+  return wrong;
+}
+
+// Expects bench args to fail the check of timed run k with message msg.
+static void expect_check_failed(const std::vector<std::string>& args, int k,
+                                const std::string& msg) {
+  auto child = run_child(BENCH, args);
+  expect_died(child, show(args), 52,
+              "ERROR: check failed: timed run " + std::to_string(k) + ": " +
+                  msg,
+              Stdout::Allowed);
+  Lines out = parse(child.out);
+  EXPECT(value(out, "check") == "failed");
+  EXPECT(count(out, "time") == static_cast<size_t>(k));
+  EXPECT(count(out, "check_time") == 0 && count(out, "average") == 0);
+}
+
+// A wrong answer must fail the check: exit 1 with the checker's message.
 static void test_wrong_answer(const std::vector<Case>& cs) {
   for (const Case& c : cs) {
     if (c.name != "chain" && c.name != "components")
@@ -363,37 +391,99 @@ static void test_wrong_answer(const std::vector<Case>& cs) {
     std::string path = tmp_path(c.name + ".bin");
     for (VertexId s :
          {max_degree_vertex(c.g), c.sources.back(), c.sources[1]}) {
-      // test-wrong-answer adds 1 to the distance of the largest reached
-      // vertex.
-      Expected e = expected(c.g, s);
-      auto wrong = parlay::sequence<Dist>(e.dist.begin(), e.dist.end());
-      size_t v = wrong.size() - 1;
-      while (wrong[v] == UNREACHED)
-        v--;
-      wrong[v]++;
+      size_t v = 0;
+      parlay::sequence<Dist> wrong = wrong_dist(expected(c.g, s), v);
       std::string msg = vgc::bfs_error(c.g, s, wrong);
       EXPECT(!msg.empty());
-
-      std::vector<std::string> args = {
-          "-i", path, "--impl", "test-wrong-answer", "-s", std::to_string(s)};
-      auto child = run_child(BENCH, args);
-      expect_died(child, show(args), 52, "ERROR: check failed: " + msg,
-                  Stdout::Allowed);
-      Lines out = parse(child.out);
-      EXPECT(value(out, "check") == "failed");
-      EXPECT(count(out, "check_time") == 0);
-      // The statistic it reports, between the timing and the result lines.
-      EXPECT(value(out, "wrong_vertex") == std::to_string(v));
-      std::vector<std::string> k = keys(out);
-      auto at = std::find(k.begin(), k.end(), "wrong_vertex");
-      EXPECT(at != k.begin() && at != k.end() && at[-1] == "std" &&
-             at + 1 != k.end() && at[1] == "reached");
+      expect_check_failed({"-i", path, "--impl", "test-wrong-answer", "-s",
+                           std::to_string(s), "--repeat", "3"},
+                          1, msg);
     }
   }
-  // --no-check really skips the check.
-  Lines out = run_ok({"-i", tmp_path("chain.bin"), "--impl",
-                      "test-wrong-answer", "--no-check"});
+
+  // Unchecked, it runs to the end and prints its two statistics, in order,
+  // between the timing and the result lines.
+  std::string chain = tmp_path("chain.bin");
+  Lines out = run_ok({"-i", chain, "--impl", "test-wrong-answer", "--no-check",
+                      "--repeat", "2"});
   EXPECT(value(out, "check") == "skipped");
+  EXPECT(value(out, "wrong_vertex") == "49");
+  EXPECT(value(out, "test_zero") == "0");
+  std::vector<std::string> k = keys(out);
+  auto at = std::find(k.begin(), k.end(), "std");
+  EXPECT(k.end() - at > 3 && at[1] == "wrong_vertex" && at[2] == "test_zero" &&
+         at[3] == "reached");
+}
+
+// Every timed run is checked, not only the last: an implementation that is
+// wrong on one call fails at that call.
+static void test_wrong_once(const std::vector<Case>& cs) {
+  const Case& c = cs[0]; // chain: default source 1
+  std::string path = tmp_path(c.name + ".bin");
+  Expected e = expected(c.g, 1);
+  size_t v = 0;
+  parlay::sequence<Dist> wrong = wrong_dist(e, v);
+  auto right = parlay::sequence<Dist>(e.dist.begin(), e.dist.end());
+  const std::string first = vgc::bfs_error(c.g, 1, wrong);
+  const std::string later = "differs from timed run 1, which passed: " +
+                            vgc::dist_mismatch(wrong, right);
+  for (int call = 1; call <= 3; call++) {
+    std::string impl = "test-wrong-call-" + std::to_string(call);
+    expect_check_failed({"-i", path, "--impl", impl, "--repeat", "3"}, call,
+                        call == 1 ? first : later);
+  }
+  // A wrong call that is not timed is not seen.
+  Lines out = run_ok({"-i", path, "--impl", "test-wrong-call-2"});
+  EXPECT(value(out, "check") == "ok");
+  out = run_ok({"-i", path, "--impl", "test-wrong-call-2", "--repeat", "3",
+                "--no-check"});
+  EXPECT(value(out, "check") == "skipped" && count(out, "time") == 3);
+}
+
+// Bugs in an implementation's output or statistics end the run, also with
+// --no-check, and never print a check line.
+static void test_broken_impls() {
+  std::string chain = tmp_path("chain.bin");
+  for (bool no_check : {false, true}) {
+    std::vector<std::string> args = {"-i", chain, "--impl",
+                                     "test-short-output"};
+    if (no_check)
+      args.push_back("--no-check");
+    auto child = run_child(BENCH, args);
+    expect_died(child, show(args), 52,
+                "test-short-output returned 49 distances, expected n = 50",
+                Stdout::Allowed);
+    EXPECT(count(parse(child.out), "check") == 0);
+  }
+  const std::pair<const char*, const char*> stats[] = {
+      {"test-stat-bench-key", "statistic 'time', a key that bench prints"},
+      {"test-stat-twice", "statistic 'test_zero', more than once"},
+      {"test-stat-bad-key", "statistic 'a b', which is not a lower_case word"}};
+  for (auto [impl, want] : stats) {
+    std::vector<std::string> args = {"-i", chain, "--impl", impl};
+    auto child = run_child(BENCH, args);
+    expect_died(child, show(args), 52,
+                std::string("programming error: implementation ") + impl +
+                    " reports a " + want,
+                Stdout::Allowed);
+    EXPECT(count(parse(child.out), "check") == 0);
+  }
+}
+
+// PARLAY_NUM_THREADS must be a positive integer; ParlayLib itself would hang
+// on 0 and throw on a non-number.
+static void test_num_threads() {
+  std::string chain = tmp_path("chain.bin");
+  for (const char* bad :
+       {"0", "abc", "", "-1", "+2", "4x", " 4", "2147483648"}) {
+    setenv("PARLAY_NUM_THREADS", bad, 1);
+    std::vector<std::string> args = {"-i", chain, "--impl", "seq"};
+    auto child = run_child(BENCH, args);
+    expect_died(child, "PARLAY_NUM_THREADS='" + std::string(bad) + "'", 52,
+                "PARLAY_NUM_THREADS='" + std::string(bad) +
+                    "' is not a positive integer");
+  }
+  setenv("PARLAY_NUM_THREADS", "1", 1);
 }
 
 int main() {
@@ -415,5 +505,8 @@ int main() {
   printf("expected failures:\n");
   test_errors();
   test_wrong_answer(cs);
+  test_wrong_once(cs);
+  test_broken_impls();
+  test_num_threads();
   return finish();
 }

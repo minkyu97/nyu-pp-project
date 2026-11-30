@@ -202,10 +202,22 @@ inline void print_status(const std::vector<double>& times) {
   std::printf("std dev %.6fs\n", sd);
 }
 
-template <typename F>
-auto run(F f) -> std::remove_cv_t<std::invoke_result_t<F&>> {
+// The default second argument of run(): does nothing with a result.
+struct IgnoreResult {
+  template <typename T> void operator()(const T& /*result*/) const {}
+};
+
+// Calls f for --warmup seconds, then --repeat times under the clock, printing
+// each time and their statistics, and returns the result of the last timed
+// call. each(result) is called with the result of every timed call (not of a
+// warm-up call), in order, after the clock has stopped and before the result
+// is destroyed. A void f has no result, so it takes no each.
+template <typename F, typename G = IgnoreResult>
+auto run(F f, G each = G{}) -> std::remove_cv_t<std::invoke_result_t<F&>> {
   using R = std::remove_cv_t<std::invoke_result_t<F&>>;
   static_assert(!std::is_reference_v<R>, "run: f must return by value");
+  static_assert(!std::is_void_v<R> || std::is_same_v<G, IgnoreResult>,
+                "run: f returns void, so there is no result to pass to each");
   if (!init_called)
     die("run: benchmark::init(argc, argv) was not called");
 #ifdef BENCHMARK_HAS_PARLAY
@@ -247,6 +259,9 @@ auto run(F f) -> std::remove_cv_t<std::invoke_result_t<F&>> {
       res.reset(); // destroy the previous result outside the timed region
       t = time_call(f, &res);
       std::printf("time %.6fs\n", t);
+      if (!res) // unreachable: time_call stored a result
+        die("run: internal error: no result");
+      each(std::as_const(*res));
     }
     print_status(times);
     // Unreachable: repeat >= 1, so the last timed call stored a result.

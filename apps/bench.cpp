@@ -1,18 +1,22 @@
 // bench.cpp
 //
-// Times one BFS implementation on a graph, then checks its output and prints
-// statistics about it, one `key value` line each (keys in README.md):
+// Times one BFS implementation on a graph, checks the output of every timed
+// run and prints statistics about it, one `key value` line each (keys in
+// README.md):
 //   bench -i <graph.bin> --impl <name> [-s <source>] [--warmup <seconds>]
 //         [--repeat <n>] [--no-check]
 //   bench --list
 // Only the calls of the implementation are timed; loading, source selection,
-// statistics and the check run outside the timed region, the check after the
-// last timed run.
+// the checks and the statistics run outside the timed region.
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <functional>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -42,6 +46,15 @@ static const char* usage =
     "The number of workers is PARLAY_NUM_THREADS (default: all hardware\n"
     "threads); time sequential implementations with PARLAY_NUM_THREADS=1.";
 
+// Every key bench prints itself (with run()); an implementation's statistics
+// must use other keys. Keep in sync with the printf calls and README.md.
+static const char* const BENCH_KEYS[] = {
+    "graph",           "n",           "m",          "load_time", "source",
+    "source_degree",   "source_rule", "impl",       "warning",   "threads",
+    "warmup",          "repeat",      "warmup_run", "time",      "average",
+    "minimum",         "maximum",     "std",        "reached",   "levels",
+    "edges_traversed", "check",       "check_time"};
+
 // A statistic that an implementation reports about its run, printed as
 // `key value` after timing. A plain number, so that setting it costs nothing
 // in the timed region.
@@ -56,25 +69,9 @@ struct Impl {
   const char* description;
   bool sequential; // single-threaded: warn when it runs with several workers
   // One BFS from s. It may assign stats; those of the last timed run are
-  // printed. Keys must differ from the keys bench prints itself.
+  // printed. Keys are lower_case words, distinct, and not in BENCH_KEYS.
   parlay::sequence<Dist> (*run)(const Graph& g, VertexId s, ImplStats& stats);
-  bool test_only = false; // not in --list or in the names of an error message
 };
-
-// TEST ONLY: bfs_seq's output with one distance made wrong, to exercise the
-// failing check. 1 is added to dist[v] for the largest reached v, which is
-// then either the source (not 0) or above dist[parent] + 1. Reports v, which
-// exercises ImplStats.
-static parlay::sequence<Dist> wrong_answer(const Graph& g, VertexId s,
-                                           ImplStats& stats) {
-  parlay::sequence<Dist> dist = vgc::bfs_seq(g, s);
-  size_t v = dist.size() - 1;
-  while (dist[v] == UNREACHED)
-    v--;
-  dist[v]++;
-  stats = {{{"wrong_vertex", v}}};
-  return dist;
-}
 
 static const Impl IMPLS[] = {
     {"seq", "single-threaded queue BFS (bfs_seq), the baseline", true,
@@ -84,14 +81,66 @@ static const Impl IMPLS[] = {
      [](const Graph& g, VertexId s, ImplStats&) {
        return vgc::bfs_seq_prefetch(g, s);
      }},
-    {"test-wrong-answer", "TEST ONLY: bfs_seq with one wrong distance", true,
-     wrong_answer, true},
 };
+
+// ---- TEST ONLY: broken implementations for tests/test_bench.cpp ----
+
+// bfs_seq's output with 1 added to dist[v] for the largest reached v, which is
+// then either the source (not 0) or above dist[parent] + 1. Reports v and a
+// statistic that is 0.
+static parlay::sequence<Dist> wrong_answer(const Graph& g, VertexId s,
+                                           ImplStats& stats) {
+  parlay::sequence<Dist> dist = vgc::bfs_seq(g, s);
+  size_t v = dist.size() - 1;
+  while (dist[v] == UNREACHED)
+    v--;
+  dist[v]++;
+  stats = {{{"wrong_vertex", v}, {"test_zero", 0}}};
+  return dist;
+}
+
+// Wrong only on the k-th call of the process.
+template <int K>
+static parlay::sequence<Dist> wrong_on_call(const Graph& g, VertexId s,
+                                            ImplStats& stats) {
+  static int calls = 0;
+  return ++calls == K ? wrong_answer(g, s, stats) : vgc::bfs_seq(g, s);
+}
+
+static parlay::sequence<Dist> short_output(const Graph& g, VertexId s,
+                                           ImplStats&) {
+  parlay::sequence<Dist> dist = vgc::bfs_seq(g, s);
+  return parlay::sequence<Dist>(dist.begin(), dist.end() - 1);
+}
+
+static const Impl TEST_IMPLS[] = {
+    {"test-wrong-answer", "wrong on every call", true, wrong_answer},
+    {"test-wrong-call-1", "wrong on the 1st call only", true, wrong_on_call<1>},
+    {"test-wrong-call-2", "wrong on the 2nd call only", true, wrong_on_call<2>},
+    {"test-wrong-call-3", "wrong on the 3rd call only", true, wrong_on_call<3>},
+    {"test-short-output", "returns n - 1 distances", true, short_output},
+    {"test-stat-bench-key", "reports a statistic named time", true,
+     [](const Graph& g, VertexId s, ImplStats& stats) {
+       stats = {{{"time", 2}}};
+       return vgc::bfs_seq(g, s);
+     }},
+    {"test-stat-twice", "reports one statistic twice", true,
+     [](const Graph& g, VertexId s, ImplStats& stats) {
+       stats = {{{"test_zero", 0}, {"test_zero", 0}}};
+       return vgc::bfs_seq(g, s);
+     }},
+    {"test-stat-bad-key", "reports a statistic named 'a b'", true,
+     [](const Graph& g, VertexId s, ImplStats& stats) {
+       stats = {{{"a b", 1}}};
+       return vgc::bfs_seq(g, s);
+     }},
+};
+
+// ---- end of TEST ONLY ----
 
 static void list_impls() {
   for (const Impl& impl : IMPLS)
-    if (!impl.test_only)
-      printf("%-14s %s\n", impl.name, impl.description);
+    printf("%-14s %s\n", impl.name, impl.description);
 }
 
 static const Impl& find_impl(const std::string& name) {
@@ -99,12 +148,53 @@ static const Impl& find_impl(const std::string& name) {
   for (const Impl& impl : IMPLS) {
     if (impl.name == name)
       return impl;
-    if (!impl.test_only)
-      names += std::string(names.empty() ? "" : ", ") + impl.name;
+    names += std::string(names.empty() ? "" : ", ") + impl.name;
   }
+  for (const Impl& impl : TEST_IMPLS)
+    if (impl.name == name)
+      return impl;
   benchmark::usage_error(name.empty() ? "missing --impl (one of: " + names + ")"
                                       : "unknown --impl '" + name +
                                             "'; valid names: " + names);
+}
+
+// ParlayLib reads PARLAY_NUM_THREADS with std::stoi when it starts: 0 would
+// hang and a non-number would throw. Call before any ParlayLib call.
+static void check_num_threads() {
+  const char* env = std::getenv("PARLAY_NUM_THREADS");
+  if (!env)
+    return;
+  const std::string s = env;
+  int x = 0;
+  auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), x);
+  if (s.empty() || ec != std::errc{} || p != s.data() + s.size() || x < 1)
+    benchmark::die("PARLAY_NUM_THREADS='" + s +
+                   "' is not a positive integer; unset it for all hardware "
+                   "threads");
+}
+
+// Dies (a bug in the implementation, not in its input) unless the keys of
+// stats are lower_case words, distinct, and not in BENCH_KEYS.
+static void check_stat_keys(const Impl& impl, const ImplStats& stats) {
+  auto bad = [&](const std::string& key, const char* why) {
+    benchmark::die(std::string("programming error: implementation ") +
+                   impl.name + " reports a statistic '" + key + "', " + why);
+  };
+  for (size_t i = 0; i < stats.size(); i++) {
+    if (!stats[i].key)
+      continue;
+    std::string key = stats[i].key;
+    if (key.empty() ||
+        key.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") !=
+            std::string::npos)
+      bad(key, "which is not a lower_case word");
+    for (const char* k : BENCH_KEYS)
+      if (key == k)
+        bad(key, "a key that bench prints itself");
+    for (size_t j = 0; j < i; j++)
+      if (stats[j].key && key == stats[j].key)
+        bad(key, "more than once");
+  }
 }
 
 // The vertex of highest out-degree, the smallest id among those of equal
@@ -142,7 +232,58 @@ static ResultStats result_stats(const Graph& g,
   return r;
 }
 
+// Checks the result of every timed run, between runs: the first with
+// bfs_error, every later one against a copy of the first. The copy goes into
+// a buffer allocated before timing starts, so that each run's output goes
+// back to ParlayLib's pool and the next run reuses it rather than taking
+// fresh pages in the timed region. Wrong-length output is a bug that ends the
+// run even with check = false.
+struct Verifier {
+  const Graph& g;
+  VertexId source;
+  const Impl& impl;
+  bool check;
+  parlay::sequence<Dist> reference; // empty unless check
+  int runs = 0;                     // timed runs seen so far
+  double seconds = 0;               // time spent checking
+
+  Verifier(const Graph& g, VertexId source, const Impl& impl, bool check)
+      : g(g), source(source), impl(impl), check(check) {
+    if (check)
+      reference = parlay::sequence<Dist>::uninitialized(g.n);
+  }
+
+  void operator()(const parlay::sequence<Dist>& dist) {
+    runs++;
+    if (dist.size() != g.n)
+      benchmark::die(std::string(impl.name) + " returned " +
+                     std::to_string(dist.size()) +
+                     " distances, expected n = " + std::to_string(g.n));
+    if (!check)
+      return;
+    auto t0 = benchmark::Clock::now();
+    std::string err;
+    if (runs == 1) {
+      err = vgc::bfs_error(g, source, dist);
+      if (err.empty())
+        parlay::copy(dist, reference);
+    } else {
+      err = vgc::dist_mismatch(dist, reference);
+      if (!err.empty())
+        err = "differs from timed run 1, which passed: " + err;
+    }
+    seconds += benchmark::seconds_since(t0);
+    if (!err.empty()) {
+      printf("check failed\n");
+      fflush(stdout);
+      benchmark::die("check failed: timed run " + std::to_string(runs) + ": " +
+                     err);
+    }
+  }
+};
+
 int main(int argc, char** argv) {
+  check_num_threads();
   benchmark::init(argc, argv);
   benchmark::set_usage(usage);
   std::vector<std::string> value_keys = {"i", "impl", "s"};
@@ -188,34 +329,23 @@ int main(int argc, char** argv) {
            parlay::num_workers());
 
   ImplStats impl_stats{};
-  parlay::sequence<Dist> dist =
-      benchmark::run([&] { return impl.run(g, source, impl_stats); });
+  Verifier verify(g, source, impl, check);
+  parlay::sequence<Dist> dist = benchmark::run(
+      [&] { return impl.run(g, source, impl_stats); }, std::ref(verify));
+  check_stat_keys(impl, impl_stats);
   for (const ImplStat& st : impl_stats)
     if (st.key)
       printf("%s %llu\n", st.key, static_cast<unsigned long long>(st.value));
 
-  if (dist.size() != g.n)
-    benchmark::die(std::string(impl.name) + " returned " +
-                   std::to_string(dist.size()) +
-                   " distances, expected n = " + std::to_string(g.n));
   ResultStats r = result_stats(g, dist);
   printf("reached %zu\n", r.reached);
   printf("levels %lld\n", static_cast<long long>(r.levels));
   printf("edges_traversed %llu\n", static_cast<unsigned long long>(r.edges));
-
   if (!check) {
     printf("check skipped\n");
     return 0;
   }
-  t0 = benchmark::Clock::now();
-  std::string err = vgc::bfs_error(g, source, dist);
-  double check_time = benchmark::seconds_since(t0);
-  if (!err.empty()) {
-    printf("check failed\n");
-    fflush(stdout);
-    benchmark::die("check failed: " + err);
-  }
   printf("check ok\n");
-  printf("check_time %.6fs\n", check_time);
+  printf("check_time %.6fs\n", verify.seconds);
   return 0;
 }

@@ -153,11 +153,25 @@ prints statistics about it. It is the program behind every measurement:
 | `--no-check` | do not verify the answer (for very large runs) |
 
 The number of worker threads is set only by the environment variable
-`PARLAY_NUM_THREADS` (default: all hardware threads); there is no option for it
-and no CPU pinning. Every run with the defaults verifies the answer with
-`bfs_error` from `src/checker.h`, which does not run a BFS; a wrong answer makes
-`bench` print the checker's message on stderr and exit with status 1, so a
-script must check the exit status. Other errors also exit with status 1.
+`PARLAY_NUM_THREADS`, a positive integer (default: all hardware threads); there
+is no option for it and no CPU pinning.
+
+Unless `--no-check` is given, the output of every timed run is verified, right
+after its `time` line and outside the timed region: the first with `bfs_error`
+from `src/checker.h` (a certificate check, not a second BFS), each later one
+by comparing it with a copy of the first. A wrong answer prints `check failed`,
+then on stderr which timed run failed and the checker's message, and exits
+with status 1. A script that uses `bench` must therefore:
+
+- capture the whole output (stdout and stderr) of each run;
+- use a time only if the exit status is 0 **and** stdout has the line
+  `check ok`. `--no-check` exits with status 0 after `check skipped`: nothing
+  was verified;
+- treat a run with a `warning` line as not a valid baseline (a sequential
+  implementation timed with more than one worker).
+
+Every error (command line, file, wrong answer, a broken implementation) exits
+with status 1 and an `ERROR:` line on stderr.
 
 Output is one `key value` per line, in this order; the key is the first word.
 Times are in seconds with an `s` suffix. Apart from `time` and `warmup_run`
@@ -180,12 +194,12 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (none so far) |
+| implementation keys | statistics an implementation reports about its last timed run (none so far); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance, the source included |
 | `levels` | BFS levels: the largest distance + 1 |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
-| `check` | `ok`, `skipped` (`--no-check`) or `failed` |
-| `check_time` | time of the check; only after `check ok` |
+| `check` | `ok` (every timed run verified), `skipped` (`--no-check`) or `failed` (right after the `time` line of the failing run; exit status 1) |
+| `check_time` | total time of the checks of all timed runs; only after `check ok` |
 
 Example (roadNet-CA, symmetrized):
 
@@ -193,7 +207,7 @@ Example (roadNet-CA, symmetrized):
     graph roadNet-CA_sym.bin
     n 1965206
     m 5533214
-    load_time 0.022379s
+    load_time 0.022047s
     source 560701
     source_degree 12
     source_rule max-degree
@@ -202,33 +216,36 @@ Example (roadNet-CA, symmetrized):
     warmup 0.200000
     repeat 3
     ====== WARMUP ======
-    warmup_run 0.050534s
-    warmup_run 0.041516s
-    warmup_run 0.037928s
-    warmup_run 0.038378s
-    warmup_run 0.037772s
+    warmup_run 0.046148s
+    warmup_run 0.038296s
+    warmup_run 0.038051s
+    warmup_run 0.037808s
+    warmup_run 0.038109s
+    warmup_run 0.045017s
     ==== END WARMUP ====
-    time 0.041468s
-    time 0.039682s
-    time 0.039241s
+    time 0.039274s
+    time 0.038252s
+    time 0.037857s
 
-    average 0.040130s
-    minimum 0.039241s
-    maximum 0.041468s
-    std dev 0.001179s
+    average 0.038461s
+    minimum 0.037857s
+    maximum 0.039274s
+    std dev 0.000732s
     reached 1957027
     levels 727
     edges_traversed 5520776
     check ok
-    check_time 0.043097s
+    check_time 0.049210s
 
 Measurement rules:
 
 - Timed is exactly one call of the implementation per `time` line, including
   the allocation of its output and work arrays. Not timed: loading, choosing
-  the source, freeing the previous run's output (`benchmark::run` frees it
-  before starting the clock), the statistics, and the check, which runs once,
-  after the last timed run.
+  the source, the check of each run's output (between runs), freeing the
+  previous run's output (`benchmark::run` frees it before starting the
+  clock), and the statistics. The copy of the first output that later runs
+  are compared with lives in a buffer allocated before timing starts, so each
+  run's output still goes back to ParlayLib's pool for the next run.
 - Warm up (`--warmup 2` or more) and report the `minimum` or `average` of
   `--repeat 3` or more. The first call is slower: it takes the page faults of
   fresh output and work arrays, which ParlayLib's allocator then keeps and
