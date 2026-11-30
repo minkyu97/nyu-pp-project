@@ -156,8 +156,10 @@ static std::string read_file(const std::string &path) {
     return out;
   char buf[1 << 16];
   size_t k;
-  while ((k = fread(buf, 1, sizeof(buf), f)) > 0)
+  do { // a short read means EOF or an error; do not read past it
+    k = fread(buf, 1, sizeof(buf), f);
     out.append(buf, k);
+  } while (k == sizeof(buf));
   fclose(f);
   return out;
 }

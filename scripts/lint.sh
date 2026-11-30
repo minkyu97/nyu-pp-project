@@ -5,8 +5,9 @@
 #
 # Usage: scripts/lint.sh        (configures and uses build/lint)
 #
-# Needs clang-tidy 18. Uses $CLANG_TIDY if set, else clang-tidy-18 or
-# clang-tidy from PATH if it is version 18, else `uvx clang-tidy==18.1.8`.
+# Needs clang-tidy 20. Uses $CLANG_TIDY if set, else clang-tidy-20 or
+# clang-tidy from PATH if it is version 20, else `uvx clang-tidy==20.1.0`.
+# CI uses Ubuntu 24.04's clang-tidy-20 package (20.1.2).
 set -euo pipefail
 
 if [[ $# -ne 0 ]]; then
@@ -17,22 +18,22 @@ fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 build=$root/build/lint
 
-is_v18() { "$@" --version 2>/dev/null | grep -q 'LLVM version 18\.'; }
+is_v20() { "$@" --version 2>/dev/null | grep -q 'LLVM version 20\.'; }
 
 if [[ -n ${CLANG_TIDY:-} ]]; then
   read -r -a tidy <<<"$CLANG_TIDY"
-elif is_v18 clang-tidy-18; then
-  tidy=(clang-tidy-18)
-elif is_v18 clang-tidy; then
+elif is_v20 clang-tidy-20; then
+  tidy=(clang-tidy-20)
+elif is_v20 clang-tidy; then
   tidy=(clang-tidy)
 elif command -v uvx >/dev/null; then
-  tidy=(uvx --quiet --from clang-tidy==18.1.8 clang-tidy)
+  tidy=(uvx --quiet --from clang-tidy==20.1.0 clang-tidy)
 else
-  echo "lint.sh: clang-tidy 18 not found; set CLANG_TIDY or install uv" >&2
+  echo "lint.sh: clang-tidy 20 not found; set CLANG_TIDY or install uv" >&2
   exit 2
 fi
-if ! is_v18 "${tidy[@]}"; then
-  echo "lint.sh: '${tidy[*]}' is not clang-tidy 18" >&2
+if ! is_v20 "${tidy[@]}"; then
+  echo "lint.sh: '${tidy[*]}' is not clang-tidy 20" >&2
   exit 2
 fi
 

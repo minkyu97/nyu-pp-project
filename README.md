@@ -27,8 +27,8 @@ it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
 ### Formatting and pre-commit
 
-C++ code follows `.clang-format` (LLVM style, clang-format 18).
-`.pre-commit-config.yaml` runs clang-format 18.1.8 and basic file checks
+C++ code follows `.clang-format` (LLVM style, clang-format 20).
+`.pre-commit-config.yaml` runs clang-format 20.1.8 and basic file checks
 (trailing whitespace, final newline, line endings, YAML, merge conflicts,
 files over 500 KB, graph data under `data/` or named `*.bin`). One-time setup
 per clone:
@@ -38,19 +38,22 @@ per clone:
 
 To check every file: `pre-commit run --all-files`.
 
-`.clang-format-ignore` keeps clang-format away from `external/` and `build/`,
-but formatting through stdin (`clang-format --assume-filename=...`, as some
-editors do) ignores it, so such an editor can still reformat files under
-`external/`.
+`.clang-format-ignore` keeps clang-format away from `external/` and `build/`.
+Editors need care there: when an ignored file comes in through stdin
+(`clang-format --assume-filename=...`), clang-format 20 prints nothing and
+exits 0, so an integration that replaces the buffer with that output would
+empty the file; clangd does not read `.clang-format-ignore` at all and
+reformats files under `external/` in ParlayLib's own style.
 
 ### Lint
 
     scripts/lint.sh               # configures and uses build/lint
 
-Runs clang-tidy 18 with the checks in `.clang-tidy` on every `.cpp` and `.h`
+Runs clang-tidy 20 with the checks in `.clang-tidy` on every `.cpp` and `.h`
 under `apps/`, `src/` and `tests/`, and fails on any finding. It uses
-`$CLANG_TIDY` if set, else `clang-tidy-18` or `clang-tidy` from `PATH` if it is
-version 18, else `uvx --from clang-tidy==18.1.8 clang-tidy`.
+`$CLANG_TIDY` if set, else `clang-tidy-20` or `clang-tidy` from `PATH` if it is
+version 20, else `uvx --from clang-tidy==20.1.0 clang-tidy`. On Ubuntu 24.04,
+`sudo apt install clang-tidy-20` gives the same 20.1.2 build CI uses.
 
 ### CI
 

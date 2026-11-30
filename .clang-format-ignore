@@ -1,18 +1,4 @@
-# Never format vendored code or build trees. clang-format 18 has no `**`, and
-# `*` does not match `/`, so every directory depth needs its own pattern.
-external/*
-external/*/*
-external/*/*/*
-external/*/*/*/*
-external/*/*/*/*/*
-external/*/*/*/*/*/*
-external/*/*/*/*/*/*/*
-external/*/*/*/*/*/*/*/*
-build/*
-build/*/*
-build/*/*/*
-build/*/*/*/*
-build/*/*/*/*/*
-build/*/*/*/*/*/*
-build/*/*/*/*/*/*/*
-build/*/*/*/*/*/*/*/*
+# Never format vendored code or build trees. `**` works in clang-format 20;
+# clang-format 18 treats it as `*`, which stops at the first directory level.
+external/**
+build/**

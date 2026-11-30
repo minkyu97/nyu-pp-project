@@ -68,11 +68,11 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      # The same clang-tidy build that scripts/lint.sh uses locally via uvx,
-      # rather than the image's clang-tidy-18 (18.1.3).
-      - name: Install clang-tidy 18.1.8
+      # The image only ships clang-tidy 16-18; noble-updates has 20.1.2, the
+      # same package a local Ubuntu 24.04 install gets. lint.sh finds it.
+      - name: Install clang-tidy 20
         run: |
-          pipx install clang-tidy==18.1.8
-          echo "CLANG_TIDY=$(pipx environment --value PIPX_BIN_DIR)/clang-tidy" >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-tidy-20
       - name: clang-tidy
         run: scripts/lint.sh

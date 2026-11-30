@@ -1,4 +1,4 @@
-# clang-tidy 18. Run with scripts/lint.sh; CI runs the same script.
+# clang-tidy 20. Run with scripts/lint.sh; CI runs the same script.
 Checks:
   - '-*'
   # Compiler warnings (-Wall -Wextra from CMake) as seen by clang.

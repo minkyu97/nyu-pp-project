@@ -1,4 +1,4 @@
-# clang-format 18 (pinned in .pre-commit-config.yaml).
+# clang-format 20 (pinned in .pre-commit-config.yaml).
 BasedOnStyle: LLVM
 
 # Three include groups separated by blank lines, each sorted: <system and std>
