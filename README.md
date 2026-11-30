@@ -29,8 +29,8 @@ it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
 `gen` writes a chain or grid graph in `.bin` format:
 
-    build/release/gen -type chain -n <n> [--directed] -o <out.bin>
-    build/release/gen -type grid -rows <rows> -cols <cols> [--directed] -o <out.bin>
+    build/release/gen --type chain -n <n> [--directed] -o <out.bin>
+    build/release/gen --type grid --rows <rows> --cols <cols> [--directed] -o <out.bin>
 
 ### Formatting and pre-commit
 

@@ -1,72 +1,53 @@
 // gen.cpp
 //
 // Writes a generated graph in .bin format:
-//   gen -type chain -n <n> [--directed] -o <out.bin>
-//   gen -type grid -rows <rows> -cols <cols> [--directed] -o <out.bin>
-#include <algorithm>
+//   gen --type chain -n <n> [--directed] -o <out.bin>
+//   gen --type grid --rows <rows> --cols <cols> [--directed] -o <out.bin>
 #include <cstddef>
 #include <cstdio>
 #include <string>
-#include <vector>
 
 #include "benchmark.h"
-#include "die.h"
 #include "generators.h"
 #include "graph.h"
 #include "graph_io.h"
 
 static const char* usage =
-    "usage: gen -type chain -n <n> [--directed] -o <out.bin>\n"
-    "       gen -type grid -rows <rows> -cols <cols> [--directed] -o <out.bin>";
-
-[[noreturn]] static void fail(const std::string& msg) {
-  vgc::die(msg + "\n" + usage);
-}
-
-// Dies unless every argument is --directed or "-key value" with key in keys,
-// where value is not itself an option of gen.
-static void check_args(const std::vector<std::string>& keys) {
-  const std::vector<std::string> all = {"type", "n", "rows", "cols", "o"};
-  auto is_key = [](const std::string& s, const std::vector<std::string>& ks) {
-    return s.size() >= 2 && s[0] == '-' &&
-           std::find(ks.begin(), ks.end(), s.substr(1)) != ks.end();
-  };
-  const auto& a = benchmark::args_storage();
-  for (size_t i = 0; i < a.size(); i++) {
-    if (a[i] == "--directed")
-      continue;
-    if (!is_key(a[i], keys))
-      fail("unknown option '" + a[i] + "'");
-    if (i + 1 == a.size() || a[i + 1] == "--directed" || is_key(a[i + 1], all))
-      fail("missing value for " + a[i]);
-    i++;
-  }
-}
+    "usage: gen --type chain -n <n> [--directed] -o <out.bin>\n"
+    "       gen --type grid --rows <rows> --cols <cols> [--directed]"
+    " -o <out.bin>";
 
 static size_t need_size(const std::string& key) {
   if (!benchmark::find_value(key))
-    fail("missing -" + key);
+    benchmark::usage_error("missing " + benchmark::option_name(key));
   return benchmark::parse<size_t>(key, 0);
 }
 
 int main(int argc, char** argv) {
   benchmark::init(argc, argv);
+  benchmark::set_usage(usage);
+  // --type is a value key for both types, so it can be read before the check.
+  // The other type's options are reserved: rejected without a "did you mean"
+  // and never taken as a value (-o --rows).
   std::string type = benchmark::parse<std::string>("type", "");
   bool directed = benchmark::has_flag("directed");
   size_t n = 0, rows = 0, cols = 0;
   if (type == "chain") {
-    check_args({"type", "n", "o"});
+    benchmark::check_args({"type", "n", "o"}, {"directed"}, {"rows", "cols"});
     n = need_size("n");
   } else if (type == "grid") {
-    check_args({"type", "rows", "cols", "o"});
+    benchmark::check_args({"type", "rows", "cols", "o"}, {"directed"}, {"n"});
     rows = need_size("rows");
     cols = need_size("cols");
   } else {
-    fail(type.empty() ? "missing -type" : "unknown -type '" + type + "'");
+    // A bad command line (-type chain) is reported before the missing --type.
+    benchmark::check_args({"type", "n", "rows", "cols", "o"}, {"directed"});
+    benchmark::usage_error(type.empty() ? "missing --type"
+                                        : "unknown --type '" + type + "'");
   }
   std::string out = benchmark::parse<std::string>("o", "");
   if (out.empty())
-    fail("missing -o");
+    benchmark::usage_error("missing -o");
 
   auto t0 = benchmark::clock::now();
   vgc::graph g = type == "chain" ? vgc::chain(n, directed)

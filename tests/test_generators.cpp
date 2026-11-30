@@ -470,8 +470,23 @@ static size_t count_entries(const std::string& path) {
   return k;
 }
 
-// An option followed by another option has no value: gen must fail without
-// writing anything.
+// Runs `cmd args -o file` in dir and expects it to write want.
+static void expect_gen(const std::string& cmd, const std::string& dir,
+                       const std::string& args, const std::string& file,
+                       const graph& want) {
+  int st = system((cmd + " " + args + " -o " + file + " > /dev/null").c_str());
+  std::string path = dir + "/" + file;
+  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0 || access(path.c_str(), F_OK)) {
+    fail("gen " + args, "did not write " + file);
+    return;
+  }
+  graph g = vgc::read_bin(path);
+  if (g.n != want.n || g.offsets != want.offsets || g.edges != want.edges)
+    fail("gen " + args, "wrote a different graph than the generator");
+}
+
+// Bad command lines must fail without writing anything; good ones must write
+// the generator's graph.
 static void test_gen_cli() {
   std::string gen = self_path.substr(0, self_path.rfind('/') + 1) + "gen";
   char tmp[] = "/tmp/test_generators.XXXXXX";
@@ -481,24 +496,38 @@ static void test_gen_cli() {
   }
   std::string dir = tmp;
   std::string cmd = "cd '" + dir + "' && timeout 20 '" + gen + "'";
-  expect_fail(cmd, "-type chain -n 3 -o --directed", "missing value for -o");
-  expect_fail(cmd, "-type chain -n -o a.bin", "missing value for -n");
-  expect_fail(cmd, "-type chain -n 3 -o -rows", "missing value for -o");
-  expect_fail(cmd, "-type grid -rows 2 -cols -o a.bin",
-              "missing value for -cols");
+  // An option, in any spelling, is never a value.
+  expect_fail(cmd, "--type chain -n 3 -o --directed", "missing value for -o");
+  expect_fail(cmd, "--type chain -n 3 -o -directed", "missing value for -o");
+  expect_fail(cmd, "--type chain -n -o a.bin", "missing value for -n");
+  expect_fail(cmd, "--type chain -n 3 -o --n", "missing value for -o");
+  expect_fail(cmd, "--type chain -n 3 -o -type", "missing value for -o");
+  expect_fail(cmd, "--type chain -n 3 -o --rows", "missing value for -o");
+  expect_fail(cmd, "--type chain -n 3 -o -rows", "missing value for -o");
+  expect_fail(cmd, "--type grid --rows 2 --cols -o a.bin",
+              "missing value for --cols");
+  // Options of the other type are rejected, with no hint.
+  expect_fail(cmd, "--type chain -n 3 --rows 2 -o a.bin",
+              "unknown option '--rows'\n");
+  expect_fail(cmd, "--type chain -n 3 -rows 2 -o a.bin",
+              "unknown option '-rows'\n");
+  expect_fail(cmd, "--type grid --rows 2 --cols 2 -n 3 -o a.bin",
+              "unknown option '-n'\n");
+  expect_fail(cmd, "-type chain -n 3 -o a.bin",
+              "unknown option '-type' (did you mean '--type'?)");
+  expect_fail(cmd, "--type grid --rows 2 -o a.bin", "missing --cols\n");
+  expect_fail(cmd, "-n 3 -o a.bin", "missing --type\n");
+  expect_fail(cmd, "--type ring -o a.bin", "unknown --type 'ring'\n");
+  expect_fail(cmd, "--type chain -n 3",
+              "missing -o\nusage: gen --type chain -n <n> [--directed]");
   EXPECT(count_entries(dir) == 0);
 
-  int st = system(
-      (cmd + " -type grid -rows 3 -cols 4 --directed -o g.bin" + " > /dev/null")
-          .c_str());
-  EXPECT(WIFEXITED(st) && WEXITSTATUS(st) == 0);
-  if (count_entries(dir) == 1) {
-    graph g = vgc::read_bin(dir + "/g.bin");
-    graph want = vgc::grid(3, 4, true);
-    EXPECT(g.n == want.n && g.offsets == want.offsets && g.edges == want.edges);
-  } else {
-    fail("gen", "expected exactly g.bin in " + dir);
-  }
+  expect_gen(cmd, dir, "--type grid --rows 3 --cols 4 --directed", "g.bin",
+             vgc::grid(3, 4, true));
+  expect_gen(cmd, dir, "--type chain -n 5 --directed", "c.bin",
+             vgc::chain(5, true));
+  expect_gen(cmd, dir, "--type chain -n 5", "s.bin", vgc::chain(5));
+  EXPECT(count_entries(dir) == 3);
   if (system(("rm -rf '" + dir + "'").c_str()) != 0)
     fprintf(stderr, "warning: could not remove %s\n", dir.c_str());
 }
