@@ -28,6 +28,12 @@ namespace detail {
 // Edges per task in the edge pass of bfs_error.
 inline constexpr EdgeId CHECK_BLOCK = 4096;
 
+// The vertex u with off[u] <= e < off[u + 1], for CSR offsets off of n
+// vertices and an edge e < off[n].
+inline size_t edge_source(const EdgeId* off, size_t n, EdgeId e) {
+  return static_cast<size_t>(std::upper_bound(off, off + n + 1, e) - off) - 1;
+}
+
 inline std::string show_dist(Dist d) {
   return d == UNREACHED ? "UNREACHED" : std::to_string(d);
 }
@@ -49,9 +55,10 @@ inline std::string dist_mismatch(const parlay::sequence<Dist>& got,
   return "";
 }
 
-// "" if reach has the length of dist and reach[v] == (dist[v] != UNREACHED)
-// for every v, else the first difference. dist is a BFS output that is known
-// to be correct, from the same source.
+// "" if reach has the length of dist and reach[v] is 1 where dist[v] !=
+// UNREACHED and 0 elsewhere, else the first difference; a value other than 0
+// and 1 is a difference too. dist is a BFS output that is known to be
+// correct, from the same source.
 inline std::string reach_mismatch(const parlay::sequence<Reach>& reach,
                                   const parlay::sequence<Dist>& dist) {
   auto s = [](uint64_t x) { return std::to_string(x); };
@@ -59,12 +66,15 @@ inline std::string reach_mismatch(const parlay::sequence<Reach>& reach,
   if (reach.size() != n)
     return "reach has length " + s(reach.size()) + ", expected " + s(n) +
            " (the length of dist)";
-  size_t v = detail::first_bad(
-      n, [&](size_t i) { return reach[i] != (dist[i] != UNREACHED); });
-  if (v < n)
-    return "reach[" + s(v) + "] = " + (reach[v] ? "true" : "false") +
-           ", but dist[" + s(v) + "] = " + detail::show_dist(dist[v]);
-  return "";
+  size_t v = detail::first_bad(n, [&](size_t i) {
+    return reach[i] != static_cast<Reach>(dist[i] != UNREACHED);
+  });
+  if (v == n)
+    return "";
+  std::string at = "reach[" + s(v) + "] = " + s(reach[v]);
+  if (reach[v] > 1)
+    return at + " is neither 0 nor 1";
+  return at + ", but dist[" + s(v) + "] = " + detail::show_dist(dist[v]);
 }
 
 // "" iff dist is the BFS distance array of g from s, checked without a BFS.
@@ -126,7 +136,7 @@ inline std::string bfs_error(const Graph& g, VertexId s,
         EdgeId lo = b * detail::CHECK_BLOCK;
         EdgeId hi = std::min(m, lo + detail::CHECK_BLOCK);
         first_in_block[b] = m;
-        size_t u = std::upper_bound(off, off + n + 1, lo) - off - 1;
+        size_t u = detail::edge_source(off, n, lo);
         for (EdgeId e = lo; e < hi; u++) {
           int64_t du = dist[u];
           for (EdgeId end = std::min(hi, off[u + 1]); e < end; e++) {
@@ -144,7 +154,7 @@ inline std::string bfs_error(const Graph& g, VertexId s,
       1);
   EdgeId e = parlay::reduce(first_in_block, parlay::minimum<EdgeId>());
   if (e < m) {
-    size_t u = std::upper_bound(off, off + n + 1, e) - off - 1;
+    size_t u = detail::edge_source(off, n, e);
     VertexId w = adj[e];
     std::string edge =
         "edge " + str(e) + " (" + str(u) + " -> " + str(w) + "): ";

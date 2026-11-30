@@ -7,7 +7,8 @@
 // up to 5 vertices bfs_error is run on every array with entries in
 // {-1, .., n - 1}; each must accept exactly the arrays equal to the truth.
 // Larger graphs (>= 10^6 vertices) cover the parallel passes and that the
-// smallest of several wrong indices is reported.
+// smallest of several wrong indices is reported. The reach_load and
+// reach_claim helpers of bfs_common.h are run by many tasks at once.
 #include <algorithm>
 #include <cstdarg>
 #include <cstdint>
@@ -124,7 +125,7 @@ template <typename F> static Dists dists_of(size_t n, const F& f) {
 static Reaches reach_of(const Dists& d) {
   Reaches r(d.size());
   for (size_t v = 0; v < d.size(); v++)
-    r[v] = d[v] != UNREACHED;
+    r[v] = static_cast<Reach>(d[v] != UNREACHED);
   return r;
 }
 
@@ -142,7 +143,7 @@ static std::string show(const Reaches& r) {
     return "<array of length " + std::to_string(r.size()) + ">";
   std::string out = "[";
   for (size_t i = 0; i < r.size(); i++)
-    out += (i ? ", " : "") + std::string(r[i] ? "1" : "0");
+    out += (i ? ", " : "") + std::to_string(r[i]);
   return out + "]";
 }
 
@@ -307,7 +308,7 @@ for_each_corruption(const Graph& g, const EdgeList& es, VertexId s,
 }
 
 // Runs the three checkers on the truth for (g, s) and on its corruptions,
-// and reach_mismatch on every single flip of the truth's reach array.
+// and reach_mismatch on every single-entry change of the truth's reach array.
 static void check_all_corruptions(const Graph& g, const EdgeList& es,
                                   VertexId s, const std::string& what) {
   Dists truth = vgc::bfs_seq(g, s);
@@ -321,9 +322,11 @@ static void check_all_corruptions(const Graph& g, const EdgeList& es,
   });
   Reaches r = reach_of(truth);
   for (size_t v = 0; v < r.size(); v++) {
-    r[v] = !r[v];
-    reach_verdict(r, truth, what);
-    r[v] = !r[v];
+    for (int x : {0, 1, 2, 255}) {
+      r[v] = static_cast<Reach>(x);
+      reach_verdict(r, truth, what);
+    }
+    r[v] = static_cast<Reach>(truth[v] != UNREACHED);
   }
 }
 
@@ -402,12 +405,13 @@ static void test_messages() {
     return vgc::reach_mismatch(r, d);
   };
   EXPECT(rm({}, {}).empty());
-  EXPECT(rm({true, true, false}, {0, 1, -1}).empty());
-  EXPECT(rm({true, false, true}, {0, 1, -1}) ==
-         "reach[1] = false, but dist[1] = 1");
-  EXPECT(rm({true, true, true}, {0, 1, -1}) ==
-         "reach[2] = true, but dist[2] = UNREACHED");
-  EXPECT(rm({true}, {0, 1}) ==
+  EXPECT(rm({1, 1, 0}, {0, 1, -1}).empty());
+  EXPECT(rm({1, 0, 1}, {0, 1, -1}) == "reach[1] = 0, but dist[1] = 1");
+  EXPECT(rm({1, 1, 1}, {0, 1, -1}) == "reach[2] = 1, but dist[2] = UNREACHED");
+  EXPECT(rm({1, 2, 0}, {0, 1, -1}) == "reach[1] = 2 is neither 0 nor 1");
+  EXPECT(rm({1, 1, 255}, {0, 1, -1}) == "reach[2] = 255 is neither 0 nor 1");
+  EXPECT(rm({1, 3, 1}, {0, 1, -1}) == "reach[1] = 3 is neither 0 nor 1");
+  EXPECT(rm({1}, {0, 1}) ==
          "reach has length 1, expected 2 (the length of dist)");
 }
 
@@ -535,6 +539,18 @@ static long check_every_array(const Graph& g, const std::string& what) {
   return arrays;
 }
 
+// Sets r to the next array in {0, 1, 2}^n; false after the last.
+static bool next_reach(Reaches& r) {
+  for (Reach& x : r) {
+    if (x < 2) {
+      x++;
+      return true;
+    }
+    x = 0;
+  }
+  return false;
+}
+
 static void test_exhaustive() {
   // Every graph without parallel edges on up to 3 vertices.
   long graphs = 0, arrays = 0;
@@ -566,7 +582,7 @@ static void test_exhaustive() {
     }
 
   // dist_mismatch and reach_mismatch on every pair of arrays of up to 3
-  // entries.
+  // entries, the reach entries in {0, 1, 2}.
   for (size_t n = 0; n <= 3; n++)
     for (size_t k = 0; k <= 3; k++) {
       Dists a(n, UNREACHED);
@@ -574,12 +590,10 @@ static void test_exhaustive() {
         Dists b(k, UNREACHED);
         do {
           dist_verdict(a, b, "pairs");
-          Reaches r(n);
-          for (uint32_t bits = 0; bits < (1u << n); bits++) {
-            for (size_t i = 0; i < n; i++)
-              r[i] = bits >> i & 1;
+          Reaches r(n, 0);
+          do
             reach_verdict(r, b, "pairs");
-          }
+          while (next_reach(r));
         } while (next_array(b, 2));
       } while (next_array(a, 2));
     }
@@ -595,6 +609,40 @@ static void expect_names(const std::string& msg,
     ok = has(msg, sub) && ok;
   if (!ok)
     fail("%s: got \"%s\"", what, msg.c_str());
+}
+
+static void test_reach_helpers() {
+  Reach r = 0;
+  EXPECT(!vgc::reach_load(&r));
+  EXPECT(vgc::reach_claim(&r) && r == 1);
+  EXPECT(vgc::reach_load(&r));
+  EXPECT(!vgc::reach_claim(&r) && r == 1);
+
+  // Task i reads and claims entry i % n, so each entry is claimed by many
+  // tasks at once. Exactly one claim per entry may succeed, and none after
+  // the task's own reach_load saw the entry set.
+  const size_t tasks = size_t(1) << 20;
+  for (size_t n : {1, 7, 1024, 65536}) {
+    Reaches reach(n, 0);
+    auto won = parlay::tabulate(tasks, [&](size_t i) -> uint8_t {
+      Reach* e = &reach[i % n];
+      bool seen = vgc::reach_load(e);
+      return vgc::reach_claim(e) ? (seen ? 2 : 1) : 0;
+    });
+    size_t wins = parlay::count_if(won, [](uint8_t x) { return x != 0; });
+    size_t late = parlay::count(won, uint8_t{2});
+    std::vector<size_t> per_entry(n);
+    for (size_t i = 0; i < tasks; i++)
+      per_entry[i % n] += won[i] != 0;
+    bool once = std::all_of(per_entry.begin(), per_entry.end(),
+                            [](size_t c) { return c == 1; });
+    bool set =
+        std::all_of(reach.begin(), reach.end(), [](Reach x) { return x == 1; });
+    if (wins != n || late != 0 || !once || !set)
+      fail("reach_claim on %zu entries by %zu tasks: %zu claims succeeded, "
+           "%zu after the entry was seen set, one per entry %s, all set %s",
+           n, tasks, wins, late, once ? "yes" : "no", set ? "yes" : "no");
+  }
 }
 
 static void test_large_grid() {
@@ -630,9 +678,14 @@ static void test_large_grid() {
                "large dist_mismatch");
   Reaches r = reach_of(truth);
   for (size_t v : bad)
-    r[v] = false;
-  expect_names(vgc::reach_mismatch(r, truth), {"reach[123457] = false"},
+    r[v] = 0;
+  r[999998] = 7;
+  expect_names(vgc::reach_mismatch(r, truth), {"reach[123457] = 0"},
                "large reach_mismatch");
+  r[100000] = 2;
+  expect_names(vgc::reach_mismatch(r, truth),
+               {"reach[100000] = 2 is neither 0 nor 1"},
+               "large reach_mismatch stray value");
   expect_names(vgc::bfs_error(g, mid, vgc::bfs_seq(g, mid + 1)),
                {"dist[" + std::to_string(mid) + "]"}, "large other source");
 
@@ -744,6 +797,7 @@ int main() {
   // the later tests free, so this order cuts its peak RSS from 0.9 to 0.5 GB.
   const std::pair<const char*, void (*)()> tests[] = {
       {"messages", test_messages},
+      {"reach helpers", test_reach_helpers},
       {"large grid", test_large_grid},
       {"large star", test_large_star},
       {"large parents", test_large_parents},
