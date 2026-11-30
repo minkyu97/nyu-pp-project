@@ -49,23 +49,23 @@ static std::string self_path;
     }                                                                          \
   } while (0)
 
-static std::string tmp_path(const std::string &name) {
+static std::string tmp_path(const std::string& name) {
   return tmp_dir + "/" + name;
 }
 
-static bool exists(const std::string &path) {
+static bool exists(const std::string& path) {
   return access(path.c_str(), F_OK) == 0;
 }
 
-static bool has(const std::string &s, const std::string &sub) {
+static bool has(const std::string& s, const std::string& sub) {
   bool ok = s.find(sub) != std::string::npos;
   if (!ok)
     fprintf(stderr, "  message \"%s\" lacks \"%s\"\n", s.c_str(), sub.c_str());
   return ok;
 }
 
-static graph make_graph(size_t n, const std::vector<edge_id> &offs,
-                        const std::vector<vertex_id> &edges) {
+static graph make_graph(size_t n, const std::vector<edge_id>& offs,
+                        const std::vector<vertex_id>& edges) {
   graph g;
   g.n = n;
   g.m = edges.size();
@@ -103,7 +103,7 @@ static std::string random_bytes(size_t len) {
   return s;
 }
 
-static bool same_graph(const graph &a, const graph &b, const char *what) {
+static bool same_graph(const graph& a, const graph& b, const char* what) {
   bool ok =
       a.n == b.n && a.m == b.m && a.offsets == b.offsets && a.edges == b.edges;
   if (!ok)
@@ -127,8 +127,8 @@ static uint64_t formula(uint64_t n, uint64_t m) {
 }
 
 static std::string make_image(uint64_t n, uint64_t m, uint64_t sizes,
-                              const std::vector<uint64_t> &offs,
-                              const std::vector<uint32_t> &edges) {
+                              const std::vector<uint64_t>& offs,
+                              const std::vector<uint32_t>& edges) {
   image im;
   im.put(n, 8);
   im.put(m, 8);
@@ -140,8 +140,8 @@ static std::string make_image(uint64_t n, uint64_t m, uint64_t sizes,
   return im.bytes;
 }
 
-static void write_file(const std::string &path, const std::string &bytes) {
-  FILE *f = fopen(path.c_str(), "wb");
+static void write_file(const std::string& path, const std::string& bytes) {
+  FILE* f = fopen(path.c_str(), "wb");
   if (!f || fwrite(bytes.data(), 1, bytes.size(), f) != bytes.size() ||
       fclose(f) != 0) {
     fprintf(stderr, "cannot write %s\n", path.c_str());
@@ -149,9 +149,9 @@ static void write_file(const std::string &path, const std::string &bytes) {
   }
 }
 
-static std::string read_file(const std::string &path) {
+static std::string read_file(const std::string& path) {
   std::string out;
-  FILE *f = fopen(path.c_str(), "rb");
+  FILE* f = fopen(path.c_str(), "rb");
   if (!f)
     return out;
   char buf[1 << 16];
@@ -164,7 +164,7 @@ static std::string read_file(const std::string &path) {
   return out;
 }
 
-static void round_trip(const graph &g, const char *name) {
+static void round_trip(const graph& g, const char* name) {
   std::string path = tmp_path(name);
   vgc::write_bin(g, path);
   struct stat st;
@@ -235,7 +235,7 @@ static void test_bytes() {
       1,  0, 0, 0, 2, 0, 0, 0, // edges
       0,  0, 0, 0, 1, 0, 0, 0, //
   };
-  std::string bytes(reinterpret_cast<const char *>(known), sizeof(known));
+  std::string bytes(reinterpret_cast<const char*>(known), sizeof(known));
   graph expect = make_graph(3, {0, 2, 3, 4}, {1, 2, 0, 1});
 
   write_file(tmp_path("known.bin"), bytes);
@@ -286,22 +286,22 @@ static void test_parallel_io_faults() {
   const uint64_t len = 100003, chunk = 1000;
   const uint64_t chunks = (len + chunk - 1) / chunk, cap = 10 * chunks;
   std::string src = random_bytes(len);
-  auto copy = [&](char *p, size_t k, off_t off) {
+  auto copy = [&](char* p, size_t k, off_t off) {
     memcpy(p, src.data() + off, k);
     return static_cast<ssize_t>(k);
   };
-  auto run = [&](auto io, std::string &dst) {
+  auto run = [&](auto io, std::string& dst) {
     dst.assign(len, '\0');
     return vgc::detail::parallel_io(io, -1, dst.data(), len, 0, chunk);
   };
   std::string dst;
 
-  auto short_io = [&](int, char *p, size_t k, off_t off) {
+  auto short_io = [&](int, char* p, size_t k, off_t off) {
     return copy(p, std::min<size_t>(k, 1 + static_cast<size_t>(off) % 7), off);
   };
   EXPECT(run(short_io, dst) == 0 && dst == src);
 
-  auto eintr_io = [&](int, char *p, size_t k, off_t off) -> ssize_t {
+  auto eintr_io = [&](int, char* p, size_t k, off_t off) -> ssize_t {
     thread_local unsigned t = 0;
     if (t++ % 2 == 0) {
       errno = EINTR;
@@ -313,14 +313,14 @@ static void test_parallel_io_faults() {
 
   // After cap calls the fakes succeed, so a retry bug fails instead of hanging.
   std::atomic<uint64_t> calls{0};
-  auto eof_io = [&](int, char *p, size_t k, off_t off) -> ssize_t {
+  auto eof_io = [&](int, char* p, size_t k, off_t off) -> ssize_t {
     return ++calls > cap ? copy(p, k, off) : 0;
   };
   EXPECT(run(eof_io, dst) == EIO && calls <= chunks);
 
   for (int code : {EIO, ENOSPC}) {
     calls = 0;
-    auto fail_io = [&](int, char *p, size_t k, off_t off) -> ssize_t {
+    auto fail_io = [&](int, char* p, size_t k, off_t off) -> ssize_t {
       if (++calls > cap)
         return copy(p, k, off);
       errno = code;
@@ -335,8 +335,8 @@ static void test_graph_error() {
   std::vector<vertex_id> edges = {1, 2, 3, 0, 1};
   EXPECT(vgc::graph_error(make_graph(4, offs, edges)).empty());
 
-  auto err = [&](size_t n, const std::vector<edge_id> &o,
-                 const std::vector<vertex_id> &e) {
+  auto err = [&](size_t n, const std::vector<edge_id>& o,
+                 const std::vector<vertex_id>& e) {
     return vgc::graph_error(make_graph(n, o, e));
   };
   EXPECT(has(err(4, {0, 2, 3, 5}, edges), "offsets has length 4"));
@@ -369,14 +369,14 @@ static void test_graph_error() {
              "decrease at index " + std::to_string(v1 + 1) + ":"));
 }
 
-static std::string quote(const std::string &s) { return "'" + s + "'"; }
+static std::string quote(const std::string& s) { return "'" + s + "'"; }
 
 // Runs `self args` (with a timeout) and expects exit status 1 with an
 // "ERROR: " message containing want.
-static void expect_fail(const char *name, const std::string &args,
-                        const std::string &want) {
+static void expect_fail(const char* name, const std::string& args,
+                        const std::string& want) {
   std::string cmd = "timeout 20 " + quote(self_path) + " " + args + " 2>&1";
-  FILE *p = popen(cmd.c_str(), "r");
+  FILE* p = popen(cmd.c_str(), "r");
   if (!p) {
     fprintf(stderr, "FAIL %s: popen failed\n", name);
     failures++;
@@ -400,8 +400,8 @@ static void expect_fail(const char *name, const std::string &args,
   }
 }
 
-static void expect_reject(const char *name, const std::string &path,
-                          const std::string &want) {
+static void expect_reject(const char* name, const std::string& path,
+                          const std::string& want) {
   expect_fail(name, "--read " + quote(path), want);
 }
 
@@ -413,7 +413,7 @@ static void test_reject() {
   EXPECT(good.size() == size);
 
   struct bad_case {
-    const char *name;
+    const char* name;
     std::string bytes;
     std::string want;
   };
@@ -437,7 +437,7 @@ static void test_reject() {
       {"m-overflow", make_image(4, big_m, formula(4, big_m), offs, edges),
        "is too large"},
   };
-  for (auto &c : cases) {
+  for (auto& c : cases) {
     std::string path = tmp_path(std::string("bad_") + c.name + ".bin");
     write_file(path, c.bytes);
     expect_reject(c.name, path, c.want);
@@ -478,7 +478,7 @@ static void remove_tmp_dir() {
     fprintf(stderr, "warning: could not remove %s\n", tmp_dir.c_str());
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
   if (argc == 3 && strcmp(argv[1], "--read") == 0) {
     graph g = vgc::read_bin(argv[2]);
     printf("accepted: n = %zu, m = %zu\n", g.n, g.m);

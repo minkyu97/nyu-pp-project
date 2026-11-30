@@ -38,7 +38,7 @@ inline uint64_t file_bytes(uint64_t n, uint64_t m) {
 }
 
 // Smallest i < n with bad(i), or n if there is none.
-template <typename F> size_t first_bad(size_t n, const F &bad) {
+template <typename F> size_t first_bad(size_t n, const F& bad) {
   auto idx =
       parlay::delayed_tabulate(n, [&](size_t i) { return bad(i) ? i : n; });
   return std::min(n, parlay::reduce(idx, parlay::minimum<size_t>()));
@@ -48,7 +48,7 @@ template <typename F> size_t first_bad(size_t n, const F &bad) {
 // [off, off + len) of fd in parallel chunks. Returns 0 on success, otherwise
 // an errno value (EIO for an unexpected EOF).
 template <typename F, typename C>
-int parallel_io(F io, int fd, C *buf, uint64_t len, uint64_t off,
+int parallel_io(F io, int fd, C* buf, uint64_t len, uint64_t off,
                 uint64_t chunk = uint64_t(1) << 24) {
   std::atomic<int> err{0};
   parlay::parallel_for(
@@ -74,7 +74,7 @@ int parallel_io(F io, int fd, C *buf, uint64_t len, uint64_t off,
 
 // Returns a description of the first problem found in g, or "" if g is a
 // valid CSR graph. The O(n + m) checks run in parallel.
-inline std::string graph_error(const graph &g) {
+inline std::string graph_error(const graph& g) {
   auto s = [](uint64_t x) { return std::to_string(x); };
   if (g.n > UINT32_MAX)
     return "n = " + s(g.n) + " exceeds the 32-bit vertex id range";
@@ -105,7 +105,7 @@ inline std::string graph_error(const graph &g) {
   return "";
 }
 
-inline void validate(const graph &g) {
+inline void validate(const graph& g) {
   std::string err = graph_error(g);
   if (!err.empty())
     die("invalid graph: " + err);
@@ -113,7 +113,7 @@ inline void validate(const graph &g) {
 
 // Reads a .bin file. The header and file size are always checked; check =
 // false skips the O(n + m) graph_error() pass.
-inline graph read_bin(const std::string &path, bool check = true) {
+inline graph read_bin(const std::string& path, bool check = true) {
   auto s = [](uint64_t x) { return std::to_string(x); };
   // O_NONBLOCK keeps open() from blocking on a FIFO; S_ISREG then rejects it.
   int fd = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
@@ -127,7 +127,7 @@ inline graph read_bin(const std::string &path, bool check = true) {
     die(path + ": file has " + s(bytes) + " bytes, too small for the header");
 
   uint64_t h[3];
-  if (int e = detail::parallel_io(pread, fd, reinterpret_cast<char *>(h),
+  if (int e = detail::parallel_io(pread, fd, reinterpret_cast<char*>(h),
                                   sizeof(h), 0))
     die(path + ": read failed: " + strerror(e));
   uint64_t n = h[0], m = h[1];
@@ -151,10 +151,10 @@ inline graph read_bin(const std::string &path, bool check = true) {
   g.edges = parlay::sequence<vertex_id>::uninitialized(m);
   uint64_t off_bytes = (n + 1) * sizeof(edge_id);
   int e =
-      detail::parallel_io(pread, fd, reinterpret_cast<char *>(g.offsets.data()),
+      detail::parallel_io(pread, fd, reinterpret_cast<char*>(g.offsets.data()),
                           off_bytes, detail::header_bytes);
   if (e == 0)
-    e = detail::parallel_io(pread, fd, reinterpret_cast<char *>(g.edges.data()),
+    e = detail::parallel_io(pread, fd, reinterpret_cast<char*>(g.edges.data()),
                             m * sizeof(vertex_id),
                             detail::header_bytes + off_bytes);
   close(fd);
@@ -172,7 +172,7 @@ inline graph read_bin(const std::string &path, bool check = true) {
 // Writes g in .bin format to path + ".tmp", then renames it over path, so a
 // failed or killed write never leaves a partial file at path. Dies if g is not
 // valid.
-inline void write_bin(const graph &g, const std::string &path) {
+inline void write_bin(const graph& g, const std::string& path) {
   std::string err = graph_error(g);
   if (!err.empty())
     die("cannot write " + path + ": invalid graph: " + err);
@@ -183,15 +183,15 @@ inline void write_bin(const graph &g, const std::string &path) {
 
   uint64_t h[3] = {g.n, g.m, detail::file_bytes(g.n, g.m)};
   uint64_t off_bytes = (g.n + 1) * sizeof(edge_id);
-  int e = detail::parallel_io(pwrite, fd, reinterpret_cast<const char *>(h),
+  int e = detail::parallel_io(pwrite, fd, reinterpret_cast<const char*>(h),
                               sizeof(h), 0);
   if (e == 0)
     e = detail::parallel_io(pwrite, fd,
-                            reinterpret_cast<const char *>(g.offsets.data()),
+                            reinterpret_cast<const char*>(g.offsets.data()),
                             off_bytes, detail::header_bytes);
   if (e == 0)
     e = detail::parallel_io(
-        pwrite, fd, reinterpret_cast<const char *>(g.edges.data()),
+        pwrite, fd, reinterpret_cast<const char*>(g.edges.data()),
         g.m * sizeof(vertex_id), detail::header_bytes + off_bytes);
   if (close(fd) != 0 && e == 0)
     e = errno;

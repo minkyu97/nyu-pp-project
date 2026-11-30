@@ -27,7 +27,8 @@ it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
 ### Formatting and pre-commit
 
-C++ code follows `.clang-format` (LLVM style, clang-format 20).
+C++ code follows `.clang-format` (LLVM style with `int* p` and `const T& x`,
+clang-format 20).
 `.pre-commit-config.yaml` runs clang-format 20.1.8 and basic file checks
 (trailing whitespace, final newline, line endings, YAML, merge conflicts,
 files over 500 KB, graph data under `data/` or named `*.bin`). One-time setup

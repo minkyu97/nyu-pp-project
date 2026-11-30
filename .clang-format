@@ -1,6 +1,10 @@
 # clang-format 20 (pinned in .pre-commit-config.yaml).
 BasedOnStyle: LLVM
 
+# `int* p`, `const graph& g`, `T&& x`.
+PointerAlignment: Left
+ReferenceAlignment: Left
+
 # Three include groups separated by blank lines, each sorted: <system and std>
 # headers, then "parlay/..." headers, then project headers.
 IncludeBlocks: Regroup
