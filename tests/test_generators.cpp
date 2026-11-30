@@ -12,29 +12,26 @@
 #include <cstring>
 #include <dirent.h>
 #include <string>
-#include <sys/wait.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
 #include "generators.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "graph_testing.h"
+#include "testing.h"
 
 using vgc::Graph;
 using vgc::VertexId;
+using vgc::testing::expect_died;
+using vgc::testing::finish;
+using vgc::testing::run_child;
+using vgc::testing::same_graph;
+using vgc::testing::self_path;
+using vgc::testing::tmp_path;
 using AdjList = std::vector<std::vector<VertexId>>;
 using U128 = unsigned __int128;
-
-static int failures = 0;
-static std::string self_path;
-
-#define EXPECT(cond)                                                           \
-  do {                                                                         \
-    if (!(cond)) {                                                             \
-      fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-      failures++;                                                              \
-    }                                                                          \
-  } while (0)
 
 static std::string chain_name(size_t n, bool directed) {
   return "chain " + std::to_string(n) + (directed ? " directed" : "");
@@ -53,9 +50,7 @@ static std::string str(const std::vector<VertexId>& l) {
 }
 
 static bool fail(const std::string& what, const std::string& msg) {
-  fprintf(stderr, "FAIL %s: %s\n", what.c_str(), msg.c_str());
-  failures++;
-  return false;
+  return vgc::testing::fail("%s: %s", what.c_str(), msg.c_str());
 }
 
 // graph_error() is empty, and every neighbor list is strictly increasing,
@@ -407,45 +402,48 @@ static void test_large() {
 }
 
 static void test_round_trip() {
-  char dir[] = "/tmp/test_generators.XXXXXX";
-  if (!mkdtemp(dir)) {
-    fail("round trip", std::string("mkdtemp: ") + strerror(errno));
+  std::string dir = tmp_path("round_trip");
+  if (mkdir(dir.c_str(), 0755) != 0) {
+    fail("round trip", std::string("mkdir: ") + strerror(errno));
     return;
   }
-  std::string path = std::string(dir) + "/grid.bin";
+  std::string path = dir + "/grid.bin";
   Graph g = vgc::grid(300, 200);
   vgc::write_bin(g, path);
   Graph h = vgc::read_bin(path);
   EXPECT(h.n == g.n && h.m == g.m);
   EXPECT(h.offsets == g.offsets && h.edges == g.edges);
-  EXPECT(unlink(path.c_str()) == 0 && rmdir(dir) == 0);
+  EXPECT(unlink(path.c_str()) == 0 && rmdir(dir.c_str()) == 0);
 }
 
-// Runs `cmd args` through the shell and expects exit status 1 with an
-// "ERROR: " message containing want.
-static void expect_fail(const std::string& cmd, const std::string& args,
-                        const std::string& want) {
-  FILE* p = popen((cmd + " " + args + " 2>&1").c_str(), "r");
-  if (!p) {
-    fail(args, "popen failed");
-    return;
+// A program to run as a child, and the directory to run it in ("" for the
+// current one).
+struct Command {
+  std::string path;
+  std::string dir;
+};
+
+// The words of args, which are separated by spaces.
+static std::vector<std::string> words(const std::string& args) {
+  std::vector<std::string> w;
+  for (size_t i = 0; i < args.size();) {
+    size_t j = std::min(args.find(' ', i), args.size());
+    if (j > i)
+      w.push_back(args.substr(i, j - i));
+    i = j + 1;
   }
-  std::string out;
-  char buf[4096];
-  size_t k;
-  while ((k = fread(buf, 1, sizeof(buf), p)) > 0)
-    out.append(buf, k);
-  int st = pclose(p);
-  int code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-  std::string line = out.substr(0, out.find('\n'));
-  printf("  %-30s exit %d: %s\n", args.c_str(), code, line.c_str());
-  if (code != 1 || out.rfind("ERROR: ", 0) != 0 ||
-      out.find(want) == std::string::npos)
-    fail(args, "expected exit 1 and a message with \"" + want + "\"");
+  return w;
+}
+
+// Runs `cmd args` and expects exit status 1 with an "ERROR: " message
+// containing want.
+static void expect_fail(const Command& cmd, const std::string& args,
+                        const std::string& want) {
+  expect_died(run_child(cmd.path, words(args), cmd.dir), args, 30, want);
 }
 
 static void test_reject() {
-  std::string self = "timeout 20 '" + self_path + "'";
+  const Command self = {self_path(), ""};
   expect_fail(self, "--chain 4294967296", "chain: n = 4294967296 exceeds");
   expect_fail(self, "--chain 18446744073709551615", "exceeds");
   expect_fail(self, "--grid 65536 65536",
@@ -470,32 +468,33 @@ static size_t count_entries(const std::string& path) {
   return k;
 }
 
-// Runs `cmd args -o file` in dir and expects it to write want.
-static void expect_gen(const std::string& cmd, const std::string& dir,
-                       const std::string& args, const std::string& file,
-                       const Graph& want) {
-  int st = system((cmd + " " + args + " -o " + file + " > /dev/null").c_str());
-  std::string path = dir + "/" + file;
-  if (!WIFEXITED(st) || WEXITSTATUS(st) != 0 || access(path.c_str(), F_OK)) {
+// Runs `cmd args -o file` and expects it to write want.
+static void expect_gen(const Command& cmd, const std::string& args,
+                       const std::string& file, const Graph& want) {
+  std::vector<std::string> argv = words(args);
+  argv.insert(argv.end(), {"-o", file});
+  auto c = run_child(cmd.path, argv, cmd.dir);
+  fputs(c.err.c_str(), stderr); // gen's error message, if any
+  std::string path = cmd.dir + "/" + file;
+  if (c.status != 0 || access(path.c_str(), F_OK)) {
     fail("gen " + args, "did not write " + file);
     return;
   }
   Graph g = vgc::read_bin(path);
-  if (g.n != want.n || g.offsets != want.offsets || g.edges != want.edges)
+  if (!same_graph(g, want, "gen " + args))
     fail("gen " + args, "wrote a different graph than the generator");
 }
 
 // Bad command lines must fail without writing anything; good ones must write
 // the generator's graph.
 static void test_gen_cli() {
-  std::string gen = self_path.substr(0, self_path.rfind('/') + 1) + "gen";
-  char tmp[] = "/tmp/test_generators.XXXXXX";
-  if (access(gen.c_str(), X_OK) != 0 || !mkdtemp(tmp)) {
+  std::string gen = self_path().substr(0, self_path().rfind('/') + 1) + "gen";
+  std::string dir = tmp_path("gen");
+  if (access(gen.c_str(), X_OK) != 0 || mkdir(dir.c_str(), 0755) != 0) {
     fail("gen", "cannot run " + gen + " (build all targets)");
     return;
   }
-  std::string dir = tmp;
-  std::string cmd = "cd '" + dir + "' && timeout 20 '" + gen + "'";
+  const Command cmd = {gen, dir};
   // The exact spelling of an option of gen is never a value.
   expect_fail(cmd, "--type chain -n 3 -o --directed", "missing value for -o");
   expect_fail(cmd, "--type chain -n 3 -o -n", "missing value for -o");
@@ -521,16 +520,13 @@ static void test_gen_cli() {
               "missing -o\nusage: gen --type chain -n <n> [--directed]");
   EXPECT(count_entries(dir) == 0);
 
-  expect_gen(cmd, dir, "--type grid --rows 3 --cols 4 --directed", "g.bin",
+  expect_gen(cmd, "--type grid --rows 3 --cols 4 --directed", "g.bin",
              vgc::grid(3, 4, true));
-  expect_gen(cmd, dir, "--type chain -n 5 --directed", "c.bin",
-             vgc::chain(5, true));
-  expect_gen(cmd, dir, "--type chain -n 5", "s.bin", vgc::chain(5));
+  expect_gen(cmd, "--type chain -n 5 --directed", "c.bin", vgc::chain(5, true));
+  expect_gen(cmd, "--type chain -n 5", "s.bin", vgc::chain(5));
   // Not exactly an option of gen, so -rows is the output file name.
-  expect_gen(cmd, dir, "--type chain -n 3", "-rows", vgc::chain(3));
+  expect_gen(cmd, "--type chain -n 3", "-rows", vgc::chain(3));
   EXPECT(count_entries(dir) == 4);
-  if (system(("rm -rf '" + dir + "'").c_str()) != 0)
-    fprintf(stderr, "warning: could not remove %s\n", dir.c_str());
 }
 
 int main(int argc, char** argv) {
@@ -546,15 +542,6 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  char exe[4096];
-  ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-  if (len <= 0) {
-    fprintf(stderr, "setup failed: %s\n", strerror(errno));
-    return 2;
-  }
-  exe[len] = '\0';
-  self_path = exe;
-
   test_small();
   test_formulas();
   test_arithmetic();
@@ -565,11 +552,5 @@ int main(int argc, char** argv) {
   test_reject();
   printf("expected gen failures:\n");
   test_gen_cli();
-
-  if (failures > 0) {
-    fprintf(stderr, "%d check(s) failed\n", failures);
-    return 1;
-  }
-  printf("all generator tests passed\n");
-  return 0;
+  return finish();
 }

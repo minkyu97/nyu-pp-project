@@ -77,6 +77,7 @@ function(vgc_add_executable name source)
   target_link_libraries(${name} PRIVATE vgc_options)
 
   if(name MATCHES "^test_")
+    target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     add_test(NAME ${name} COMMAND ${name})
   endif()
 endfunction()

@@ -15,7 +15,6 @@
 #include <string>
 #include <sys/resource.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <type_traits>
 #include <unistd.h>
 #include <vector>
@@ -25,10 +24,19 @@
 
 #include "graph.h"
 #include "graph_io.h"
+#include "graph_testing.h"
+#include "testing.h"
 
 using vgc::EdgeId;
 using vgc::Graph;
 using vgc::VertexId;
+using vgc::testing::expect_died;
+using vgc::testing::finish;
+using vgc::testing::run_child;
+using vgc::testing::same_graph;
+using vgc::testing::self_path;
+using vgc::testing::tmp_dir;
+using vgc::testing::tmp_path;
 
 static_assert(!std::is_copy_constructible_v<Graph> &&
                   !std::is_copy_assignable_v<Graph>,
@@ -36,22 +44,6 @@ static_assert(!std::is_copy_constructible_v<Graph> &&
 static_assert(std::is_nothrow_move_constructible_v<Graph> &&
                   std::is_nothrow_move_assignable_v<Graph>,
               "Graph must be nothrow movable");
-
-static int failures = 0;
-static std::string tmp_dir;
-static std::string self_path;
-
-#define EXPECT(cond)                                                           \
-  do {                                                                         \
-    if (!(cond)) {                                                             \
-      fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
-      failures++;                                                              \
-    }                                                                          \
-  } while (0)
-
-static std::string tmp_path(const std::string& name) {
-  return tmp_dir + "/" + name;
-}
 
 static bool exists(const std::string& path) {
   return access(path.c_str(), F_OK) == 0;
@@ -101,15 +93,6 @@ static std::string random_bytes(size_t len) {
   for (size_t i = 0; i < len; i++)
     s[i] = static_cast<char>(parlay::hash64(i) & 0xff);
   return s;
-}
-
-static bool same_graph(const Graph& a, const Graph& b, const char* what) {
-  bool ok =
-      a.n == b.n && a.m == b.m && a.offsets == b.offsets && a.edges == b.edges;
-  if (!ok)
-    fprintf(stderr, "FAIL %s: graphs differ (n %zu vs %zu, m %zu vs %zu)\n",
-            what, a.n, b.n, a.m, b.m);
-  return ok;
 }
 
 // Little-endian file image built byte by byte, independent of the host's
@@ -172,7 +155,7 @@ static void round_trip(const Graph& g, const char* name) {
          static_cast<uint64_t>(st.st_size) == formula(g.n, g.m));
   EXPECT(!exists(path + ".tmp"));
   Graph h = vgc::read_bin(path);
-  EXPECT(same_graph(g, h, name));
+  EXPECT(same_graph(h, g, name));
 }
 
 static void test_small() {
@@ -190,7 +173,7 @@ static void test_small() {
 static void test_clone() {
   Graph g = small_graph();
   Graph c = g.clone();
-  EXPECT(same_graph(g, c, "clone"));
+  EXPECT(same_graph(c, g, "clone"));
   c.edges[0] = 2;
   c.offsets[1] = 2;
   EXPECT(g.edges[0] == 1 && g.offsets[1] == 3);
@@ -369,40 +352,16 @@ static void test_graph_error() {
              "decrease at index " + std::to_string(v1 + 1) + ":"));
 }
 
-static std::string quote(const std::string& s) { return "'" + s + "'"; }
-
-// Runs `self args` (with a timeout) and expects exit status 1 with an
-// "ERROR: " message containing want.
-static void expect_fail(const char* name, const std::string& args,
+// Runs `self args` and expects exit status 1 with an "ERROR: " message
+// containing want.
+static void expect_fail(const char* name, const std::vector<std::string>& args,
                         const std::string& want) {
-  std::string cmd = "timeout 20 " + quote(self_path) + " " + args + " 2>&1";
-  FILE* p = popen(cmd.c_str(), "r");
-  if (!p) {
-    fprintf(stderr, "FAIL %s: popen failed\n", name);
-    failures++;
-    return;
-  }
-  std::string out;
-  char buf[4096];
-  size_t k;
-  while ((k = fread(buf, 1, sizeof(buf), p)) > 0)
-    out.append(buf, k);
-  int st = pclose(p);
-  int code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-  bool ok = code == 1 && out.rfind("ERROR: ", 0) == 0 && has(out, want);
-  if (!out.empty() && out.back() == '\n')
-    out.pop_back();
-  printf("  %-18s exit %d: %s\n", name, code, out.c_str());
-  if (!ok) {
-    fprintf(stderr, "FAIL %s: expected exit 1 and a message with \"%s\"\n",
-            name, want.c_str());
-    failures++;
-  }
+  expect_died(run_child(self_path(), args), name, 18, want);
 }
 
 static void expect_reject(const char* name, const std::string& path,
                           const std::string& want) {
-  expect_fail(name, "--read " + quote(path), want);
+  expect_fail(name, {"--read", path}, want);
 }
 
 static void test_reject() {
@@ -443,7 +402,7 @@ static void test_reject() {
     expect_reject(c.name, path, c.want);
   }
   expect_reject("missing-file", tmp_path("does_not_exist.bin"), "cannot open");
-  expect_reject("directory", tmp_dir, "not a regular file");
+  expect_reject("directory", tmp_dir(), "not a regular file");
   std::string fifo = tmp_path("fifo");
   EXPECT(mkfifo(fifo.c_str(), 0644) == 0);
   expect_reject("fifo", fifo, "not a regular file");
@@ -459,7 +418,7 @@ static void test_write_failure() {
   std::string path = tmp_path("keep.bin");
   vgc::write_bin(make_graph(1, {0, 0}, {}), path);
   std::string before = read_file(path);
-  expect_fail("write-efbig", "--write " + quote(path) + " 64",
+  expect_fail("write-efbig", {"--write", path, "64"},
               "write failed: File too large");
   EXPECT(read_file(path) == before);
   EXPECT(!exists(path + ".tmp"));
@@ -467,15 +426,9 @@ static void test_write_failure() {
   // rename() onto a directory fails after all data is written.
   std::string dir = tmp_path("dir_target");
   EXPECT(mkdir(dir.c_str(), 0755) == 0);
-  expect_fail("write-onto-dir", "--write " + quote(dir),
+  expect_fail("write-onto-dir", {"--write", dir},
               "write failed: Is a directory");
   EXPECT(!exists(dir + ".tmp"));
-}
-
-static void remove_tmp_dir() {
-  std::string cmd = "rm -rf " + quote(tmp_dir);
-  if (system(cmd.c_str()) != 0)
-    fprintf(stderr, "warning: could not remove %s\n", tmp_dir.c_str());
 }
 
 int main(int argc, char** argv) {
@@ -496,18 +449,6 @@ int main(int argc, char** argv) {
     return 0;
   }
 
-  char exe[4096];
-  ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-  char dir[] = "/tmp/test_graph_io.XXXXXX";
-  if (len <= 0 || !mkdtemp(dir)) {
-    fprintf(stderr, "setup failed: %s\n", strerror(errno));
-    return 2;
-  }
-  tmp_dir = dir;
-  atexit(remove_tmp_dir);
-  exe[len] = '\0';
-  self_path = exe;
-
   test_small();
   test_clone();
   test_empty_and_isolated();
@@ -519,11 +460,5 @@ int main(int argc, char** argv) {
   printf("expected failures:\n");
   test_reject();
   test_write_failure();
-
-  if (failures > 0) {
-    fprintf(stderr, "%d check(s) failed\n", failures);
-    return 1;
-  }
-  printf("all graph_io tests passed\n");
-  return 0;
+  return finish();
 }
