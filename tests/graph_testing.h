@@ -5,13 +5,65 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <random>
 #include <string>
+#include <utility>
+#include <vector>
+
+#include "parlay/sequence.h"
 
 #include "graph.h"
+#include "graph_io.h"
 
 namespace vgc::testing {
+
+using EdgeList = std::vector<std::pair<VertexId, VertexId>>;
+
+// CSR graph with the edges of es; each vertex keeps its out-edges in the
+// order they appear in es.
+inline Graph from_edges(size_t n, const EdgeList& es) {
+  Graph g;
+  g.n = n;
+  g.m = es.size();
+  g.offsets = parlay::sequence<EdgeId>(n + 1, 0);
+  for (auto [u, v] : es)
+    g.offsets[u + 1]++;
+  for (size_t v = 0; v < n; v++)
+    g.offsets[v + 1] += g.offsets[v];
+  g.edges = parlay::sequence<VertexId>(es.size());
+  std::vector<EdgeId> pos(g.offsets.begin(), g.offsets.end() - 1);
+  for (auto [u, v] : es)
+    g.edges[pos[u]++] = v;
+  std::string err = graph_error(g);
+  if (!err.empty()) {
+    fprintf(stderr, "test bug: invalid graph: %s\n", err.c_str());
+    std::exit(2);
+  }
+  return g;
+}
+
+// es with every edge (u, v) followed by (v, u).
+inline EdgeList symmetric(const EdgeList& es) {
+  EdgeList out;
+  for (auto [u, v] : es) {
+    out.push_back({u, v});
+    out.push_back({v, u});
+  }
+  return out;
+}
+
+// m edges with endpoints drawn uniformly from [0, n).
+inline EdgeList random_edges(std::mt19937_64& rng, size_t n, size_t m) {
+  EdgeList es;
+  for (size_t i = 0; i < m; i++)
+    es.push_back(
+        {static_cast<VertexId>(rng() % n), static_cast<VertexId>(rng() % n)});
+  return es;
+}
 
 // True if got and want have the same n, m, offsets and edges. Otherwise prints
 // the first difference, as a note to the check that fails.
