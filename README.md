@@ -22,6 +22,10 @@ Sanitizer build (`address`, `undefined` or `thread`):
     cmake --build build/asan -j
     ctest --test-dir build/asan --output-on-failure
 
+Sanitizer builds define `PARLAY_USE_STD_ALLOC`: parlay sequences then allocate
+through `std::allocator` rather than parlay's pooled power-of-two blocks, so
+the sanitizer sees overruns past their end.
+
 Other options: `-DVGC_WERROR=ON` turns compiler warnings into errors (CI uses
 it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
