@@ -86,21 +86,24 @@ inline parlay::sequence<Dist> bfs_frontier(const Graph& g, VertexId s,
     const EdgeId* p = pos.data();
     VertexId* out = slots.data();
     Dist next = r + 1;
-    parlay::parallel_for(0, frontier.size(), [&](size_t i) {
-      EdgeId first = off[f[i]];
-      VertexId* o = out + p[i];
-      parlay::parallel_for(
-          0, off[f[i] + 1] - first,
-          [&](size_t j) {
-            VertexId v = adj[first + j];
-            Dist old = UNREACHED;
-            bool won = d[v].load(std::memory_order_relaxed) == UNREACHED &&
-                       d[v].compare_exchange_strong(old, next,
-                                                    std::memory_order_relaxed);
-            o[j] = won ? v : NO_VERTEX;
-          },
-          detail::EDGE_GRAIN);
-    });
+    // Captures by value: with [&], each CAS reloads them through references.
+    parlay::parallel_for(
+        0, frontier.size(), [off, f, p, adj, out, d, next](size_t i) {
+          EdgeId first = off[f[i]];
+          const VertexId* a = adj + first;
+          VertexId* o = out + p[i];
+          parlay::parallel_for(
+              0, off[f[i] + 1] - first,
+              [a, o, d, next](size_t j) {
+                VertexId v = a[j];
+                Dist old = UNREACHED;
+                bool won = d[v].load(std::memory_order_relaxed) == UNREACHED &&
+                           d[v].compare_exchange_strong(
+                               old, next, std::memory_order_relaxed);
+                o[j] = won ? v : NO_VERTEX;
+              },
+              detail::EDGE_GRAIN);
+        });
 
     st.rounds++;
     st.max_frontier = std::max(st.max_frontier, frontier.size());
