@@ -45,11 +45,13 @@ https://pasgal-bs.cs.ucr.edu/bin/, already in the `.bin` format above.
     scripts/download_data.sh [small|checkpoint|all] [data_dir]
 
 into `data_dir`, else `$VGC_DATA_DIR`, else `data/`. `data/` and `*.bin` are
-gitignored, and a pre-commit hook rejects them. The script prints the set's
-total size and the free disk space before it starts. It skips files whose size
-already matches the server's, resumes interrupted downloads (`<name>.part`),
-retries failed ones, and checks each file's header before giving it its final
-name. If the server is down, `VGC_DATA_URL` points it at a mirror.
+gitignored, and a pre-commit hook rejects them. A `.bin` header records the
+file's size, so the script reads each file's 24-byte header from the server
+with a range request and prints the set's total size and the free disk space
+before it starts. It skips files that already have their full size, resumes
+interrupted downloads (`<name>.part`), retries failed ones, and checks each
+file's header before giving it its final name. If the server is down,
+`VGC_DATA_URL` points it at a mirror.
 
 | Set | Files | Total |
 |---|---|---|

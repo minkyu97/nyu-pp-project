@@ -14,12 +14,14 @@
 # data_dir is the first of: the data_dir argument, $VGC_DATA_DIR, data/ at the
 # repo root.
 #
-# A file whose size equals the server's Content-Length is complete and is
-# skipped. Others are fetched into <name>.part, resuming any earlier partial
-# download, retried up to $VGC_DATA_ATTEMPTS (default 5) times, and renamed to
-# <name> once complete and its header checks out (sizes = file size =
-# 24 + 8 * (n + 1) + 4 * m). Exits non-zero if any file could not be fetched.
-# $VGC_DATA_URL overrides the server directory (e.g. for a mirror).
+# A .bin file records its own size: its 24-byte header holds n, m and
+# sizes = 24 + 8 * (n + 1) + 4 * m. The script reads that header from the
+# server's copy with a range request, so it needs neither HEAD nor
+# Content-Length. A local file of that size is complete and is skipped. Others
+# are fetched into <name>.part, resuming any earlier partial download, retried
+# up to $VGC_DATA_ATTEMPTS (default 5) times, and renamed to <name> once
+# complete and its own header checks out. Exits non-zero if any file could not
+# be fetched. $VGC_DATA_URL overrides the server directory (e.g. for a mirror).
 set -euo pipefail
 
 server_url=${VGC_DATA_URL:-https://pasgal-bs.cs.ucr.edu/bin}
@@ -80,33 +82,82 @@ size_of() {
   fi
 }
 
-# remote_size <url>: prints the server's Content-Length (after redirects).
-remote_size() {
-  curl -fsSIL --retry 3 --retry-connrefused --connect-timeout 30 \
-    --max-time 120 "$1" | tr -d '\r' |
-    awk 'tolower($1) == "content-length:" { content_length = $2 }
-         END { if (content_length !~ /^[0-9]+$/) exit 1; print content_length }'
+# parse_header <file> [<label>]: reads the .bin header (the first 24 bytes of
+# <file>) into header_n, header_m and header_sizes, and checks it the way
+# read_bin does: n fits a 32-bit vertex id and sizes = 24 + 8 * (n + 1) +
+# 4 * m. Otherwise prints the problem, naming <label> (default <file>), and
+# fails. od reads host byte order; .bin files are little-endian, as are the
+# hosts we run on.
+parse_header() {
+  local label=${2:-$1} od_text fields
+  if (($(size_of "$1") < 24)); then
+    echo "  error: $label is too short for a .bin header" >&2
+    return 1
+  fi
+  od_text=$(od -An -v -t u8 -N 24 -- "$1")
+  read -r -a fields <<<"${od_text//$'\n'/ }"
+  # At most 10 digits for n and 18 for m and sizes keep the sum below within
+  # bash's signed 64-bit arithmetic.
+  if ((${#fields[@]} != 3)) ||
+    ! [[ ${fields[0]} =~ ^[0-9]{1,10}$ && ${fields[1]} =~ ^[0-9]{1,18}$ &&
+      ${fields[2]} =~ ^[0-9]{1,18}$ ]] ||
+    ((10#${fields[0]} > 4294967295)) ||
+    ((10#${fields[2]} != 24 + 8 * (10#${fields[0]} + 1) + 4 * 10#${fields[1]}))
+  then
+    echo "  error: $label: invalid .bin header (n m sizes = ${fields[*]})" >&2
+    return 1
+  fi
+  header_n=$((10#${fields[0]}))
+  header_m=$((10#${fields[1]}))
+  header_sizes=$((10#${fields[2]}))
 }
 
-# check_header <file>: checks that the .bin header matches the file size, the
-# way read_bin does; prints the problem and fails otherwise. od reads host
-# byte order; .bin files are little-endian, as are the hosts we run on.
+# check_header <file>: checks the header of a downloaded file and that the
+# file has the size the header records.
 check_header() {
-  local file_size n m header_sizes
+  local file_size
+  parse_header "$1" || return 1
   file_size=$(size_of "$1")
-  read -r n m header_sizes < <(od -An -v -t u8 -N 24 "$1" |
-    tr -s ' \n' '  ') || true
-  if ! [[ ${header_sizes:-} =~ ^[0-9]+$ ]]; then
-    echo "  error: $1 is too short for a .bin header" >&2
+  if ((header_sizes != file_size)); then
+    echo "  error: $1: header n=$header_n m=$header_m says $header_sizes" \
+      "bytes, but the file has $file_size" >&2
     return 1
   fi
-  if [[ $header_sizes != "$file_size" ]] ||
-    ((24 + 8 * (n + 1) + 4 * m != file_size)); then
-    echo "  error: $1: header n=$n m=$m sizes=$header_sizes does not match" \
-      "its size of $file_size bytes" >&2
-    return 1
-  fi
-  echo "  header ok: n=$n m=$m"
+  echo "  header ok: n=$header_n m=$header_m"
+}
+
+# server_header <file_name>: reads the header of the server's copy of
+# <file_name> into header_n, header_m and header_sizes (see parse_header).
+# curl asks for bytes 0-23 only. A server that ignores the range sends the
+# whole file instead: head stops after 24 bytes and curl then fails to write
+# the rest (exit 23), which is expected. Each attempt starts from an empty
+# $header_file and runs curl without --retry, so a failed attempt cannot leave
+# partial or repeated bytes for the parser.
+server_header() {
+  local url=$server_url/$1 attempt statuses received
+  for ((attempt = 1; attempt <= max_attempts; attempt++)); do
+    if ((attempt > 1)); then
+      echo "  $1: header attempt $attempt of $max_attempts in" \
+        "$((5 * (attempt - 1)))s"
+      sleep $((5 * (attempt - 1)))
+    fi
+    : >"$header_file"
+    statuses=(0 0)
+    curl -fsSL --connect-timeout 30 --max-time 120 -r 0-23 "$url" \
+      2>"$curl_errors" | head -c 24 >"$header_file" ||
+      statuses=("${PIPESTATUS[@]}")
+    received=$(size_of "$header_file")
+    if ((received == 24 && statuses[1] == 0)) &&
+      ((statuses[0] == 0 || statuses[0] == 23)); then
+      # A malformed header will not get better on retry.
+      parse_header "$header_file" "$url"
+      return
+    fi
+    cat -- "$curl_errors" >&2
+    echo "  $1: received $received of 24 header bytes" \
+      "(curl exit ${statuses[0]})" >&2
+  done
+  return 1
 }
 
 # fetch <file_name> <server_size>: downloads <file_name> into
@@ -163,6 +214,10 @@ fetch() {
   mv -f -- "$part_path" "$data_dir/$file_name"
 }
 
+work_dir=$(mktemp -d)
+header_file=$work_dir/header
+curl_errors=$work_dir/curl-errors
+trap 'rm -rf -- "$work_dir"' EXIT
 trap 'echo >&2; echo "interrupted: partial downloads are kept as *.part;" \
   "rerun to resume" >&2; exit 130' INT TERM
 
@@ -170,16 +225,17 @@ mkdir -p -- "$data_dir"
 echo "PASGAL graphs, set '$set_name' (${#set_files[@]} files):" \
   "$server_url -> $data_dir"
 
-# Plan: every file's server size and local state, before downloading anything.
+# Plan: every file's size, from the header of the server's copy, and local
+# state, before downloading anything.
 server_sizes=()
 total_size=0
 download_size=0
 for file_name in "${set_files[@]}"; do
-  if ! server_size=$(remote_size "$server_url/$file_name"); then
-    echo "error: cannot get the size of $server_url/$file_name" \
-      "(server unreachable or no such file)" >&2
+  if ! server_header "$file_name"; then
+    echo "error: cannot read the header of $server_url/$file_name" >&2
     exit 1
   fi
+  server_size=$header_sizes
   server_sizes+=("$server_size")
   local_size=$(size_of "$data_dir/$file_name")
   part_size=$(size_of "$data_dir/$file_name.part")
