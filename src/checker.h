@@ -130,11 +130,8 @@ inline std::string bfs_error(const Graph& g, VertexId s,
   const VertexId* adj = g.edges.data();
   const size_t blocks = (m + detail::CHECK_BLOCK - 1) / detail::CHECK_BLOCK;
   auto first_in_block = parlay::sequence<EdgeId>::uninitialized(blocks);
-  parlay::parallel_for(
-      0, blocks,
-      [&](size_t b) {
-        EdgeId lo = b * detail::CHECK_BLOCK;
-        EdgeId hi = std::min(m, lo + detail::CHECK_BLOCK);
+  parlay::blocked_for(
+      0, m, detail::CHECK_BLOCK, [&](size_t b, EdgeId lo, EdgeId hi) {
         first_in_block[b] = m;
         size_t u = detail::edge_source(off, n, lo);
         for (EdgeId e = lo; e < hi; u++) {
@@ -150,8 +147,7 @@ inline std::string bfs_error(const Graph& g, VertexId s,
               has_parent[w].store(true, std::memory_order_relaxed);
           }
         }
-      },
-      1);
+      });
   EdgeId e = parlay::reduce(first_in_block, parlay::minimum<EdgeId>());
   if (e < m) {
     size_t u = detail::edge_source(off, n, e);
