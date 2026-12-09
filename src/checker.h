@@ -18,8 +18,8 @@
 #include "parlay/sequence.h"
 
 #include "bfs_common.h"
+#include "first_bad.h"
 #include "graph.h"
-#include "graph_io.h"
 
 namespace vgc {
 
