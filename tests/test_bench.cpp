@@ -440,6 +440,20 @@ static void test_wrong_once(const std::vector<Case>& cs) {
   EXPECT(value(out, "check") == "skipped" && count(out, "time") == 3);
 }
 
+// Statistics are cleared before every call: one set by an earlier call (timed
+// or warm-up) is not printed as the last run's.
+static void test_stats_reset() {
+  std::string chain = tmp_path("chain.bin");
+  Lines out = run_ok({"-i", chain, "--impl", "test-stat-first-call"});
+  EXPECT(value(out, "first_call") == "1");
+  out =
+      run_ok({"-i", chain, "--impl", "test-stat-first-call", "--repeat", "2"});
+  EXPECT(count(out, "first_call") == 0);
+  out = run_ok(
+      {"-i", chain, "--impl", "test-stat-first-call", "--warmup", "0.01"});
+  EXPECT(count(out, "warmup_run") >= 1 && count(out, "first_call") == 0);
+}
+
 // Bugs in an implementation's output or statistics end the run, also with
 // --no-check, and never print a check line.
 static void test_broken_impls() {
@@ -507,6 +521,7 @@ int main() {
   test_wrong_answer(cs);
   test_wrong_once(cs);
   test_broken_impls();
+  test_stats_reset();
   test_num_threads();
   return finish();
 }

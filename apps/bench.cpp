@@ -68,8 +68,9 @@ struct Impl {
   const char* name;
   const char* description;
   bool sequential; // single-threaded: warn when it runs with several workers
-  // One BFS from s. It may assign stats; those of the last timed run are
-  // printed. Keys are lower_case words, distinct, and not in BENCH_KEYS.
+  // One BFS from s. It may set entries of stats, which bench clears before
+  // every call; those of the last timed run are printed. Keys are lower_case
+  // words, distinct, and not in BENCH_KEYS.
   parlay::sequence<Dist> (*run)(const Graph& g, VertexId s, ImplStats& stats);
 };
 
@@ -99,6 +100,15 @@ static parlay::sequence<Dist> wrong_answer(const Graph& g, VertexId s,
   return dist;
 }
 
+// Sets a statistic on the first call of the process only.
+static parlay::sequence<Dist> stat_first_call(const Graph& g, VertexId s,
+                                              ImplStats& stats) {
+  static int calls = 0;
+  if (++calls == 1)
+    stats[0] = {"first_call", 1};
+  return vgc::bfs_seq(g, s);
+}
+
 // Wrong only on the k-th call of the process.
 template <int K>
 static parlay::sequence<Dist> wrong_on_call(const Graph& g, VertexId s,
@@ -119,6 +129,8 @@ static constexpr Impl TEST_IMPLS[] = {
     {"test-wrong-call-2", "wrong on the 2nd call only", true, wrong_on_call<2>},
     {"test-wrong-call-3", "wrong on the 3rd call only", true, wrong_on_call<3>},
     {"test-short-output", "returns n - 1 distances", true, short_output},
+    {"test-stat-first-call", "reports a statistic on the 1st call only", true,
+     stat_first_call},
     {"test-stat-bench-key", "reports a statistic named time", true,
      [](const Graph& g, VertexId s, ImplStats& stats) {
        stats = {{{"time", 2}}};
@@ -331,7 +343,11 @@ int main(int argc, char** argv) {
   ImplStats impl_stats{};
   Verifier verify(g, source, impl, check);
   parlay::sequence<Dist> dist = benchmark::run(
-      [&] { return impl.run(g, source, impl_stats); }, std::ref(verify));
+      [&] {
+        impl_stats = {};
+        return impl.run(g, source, impl_stats);
+      },
+      std::ref(verify));
   check_stat_keys(impl, impl_stats);
   for (const ImplStat& st : impl_stats)
     if (st.key)

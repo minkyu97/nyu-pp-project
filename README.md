@@ -194,7 +194,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (none so far); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (none so far; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance, the source included |
 | `levels` | BFS levels: the largest distance + 1 |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
@@ -240,7 +240,8 @@ Example (roadNet-CA, symmetrized):
 Measurement rules:
 
 - Timed is exactly one call of the implementation per `time` line, including
-  the allocation of its output and work arrays. Not timed: loading, choosing
+  the allocation of its output and work arrays, plus clearing its four
+  statistic slots before the call (64 bytes). Not timed: loading, choosing
   the source, the check of each run's output (between runs), freeing the
   previous run's output (`benchmark::run` frees it before starting the
   clock), and the statistics. The copy of the first output that later runs
