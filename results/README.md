@@ -36,3 +36,23 @@ the same rev:
 `baseline-seq-crunchy2.csv` is a different build with a different slack.
 `plot_sweep.py` keeps it apart (os-slack, `rev=c516594`), and never divides
 f80131c runs by it.
+
+## Final sweep (ckpt.5, 2026-12-12)
+
+bench rev ca5a206 (branch `vgc-all`), 1 ns timer slack, `--warmup 2
+--repeat 5`. Implementations: seq and seq-prefetch at 1 worker; frontier (a),
+reach-vgc (b, reachability only, tau 512) and bfs-vgc (c, tau 512, depth 32)
+at 1, 2, 4, 8, 16, 32, 48 and 64 workers. Graphs: the five checkpoint graphs.
+130 settings.
+
+| Files | What |
+|---|---|
+| `final-p1-crunchy2` | pass 1 over all settings (graph, impl, workers ascending) |
+| `final-p2-crunchy2` | pass 2 in reverse order (graphs, impls, workers descending) |
+| `final-retry1-*-crunchy2` | the 14 settings that had no row with `other_cpus` <= 2 after both passes, rerun on a quiet machine |
+| `final/table.txt`, `final/*.pdf` | `uv run scripts/plot_sweep.py --out results/final results/final-*.csv` |
+
+Every setting has at least one clean row (`other_cpus` <= 2), so the table
+has no NOISY entry. The value is the minimum over two clean processes for 33
+settings and over one for the other 97 (the other process was noisy, mostly
+another user's jobs during pass 1).
