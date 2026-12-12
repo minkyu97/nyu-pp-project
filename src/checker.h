@@ -77,15 +77,19 @@ inline std::string reach_mismatch(const parlay::sequence<Reach>& reach,
   return at + ", but dist[" + s(v) + "] = " + detail::show_dist(dist[v]);
 }
 
-// "" iff dist is the BFS distance array of g from s, checked without a BFS.
-// g must be a valid graph (graph_error(g) is ""). Write h(v) for the number
-// of hops from s to v and r(v) for dist[v] >= 0. The checks, in the order in
-// which a failure is reported (within one, the smallest vertex or edge index):
-//   (0) s < n and dist has length n;
-//   (1) no entry is below UNREACHED, and dist[v] == 0 iff v == s;
-//   (2) every edge (u, v) with r(u) has r(v) and dist[v] <= dist[u] + 1;
+// - "" iff dist is the BFS distance array of g from s, checked without a BFS.
+// - g must be a valid graph (graph_error(g) is "").
+//
+// - h(v): the number of hops from `s` to `v`
+// - r(v): dist[v] >= 0 (reachability)
+//
+// What to check
+//   (0) s < n && dist has length n;
+//   (1) no entry is below UNREACHED && (dist[v] != 0 || v == s);
+//   (2) every edge (u, v) with r(u) has r(v) && dist[v] <= dist[u] + 1;
 //   (3) every v != s with r(v) has an in-edge (u, v) with
 //       dist[u] == dist[v] - 1.
+//
 // The BFS distances satisfy them: (2) is the triangle inequality, and the
 // last edge of a shortest path to v gives (3). Conversely, if they hold:
 //   - every reachable v has r(v) and dist[v] <= h(v), by induction along a
