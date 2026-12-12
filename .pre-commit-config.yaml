@@ -33,4 +33,5 @@ repos:
         name: no graph data (data/, *.bin)
         language: fail
         entry: graph data must not be committed
-        files: (^data/|\.bin$)
+        files: (^data(/|$)|\.bin$)
+        types: []  # also match a data symlink to a directory

@@ -1,0 +1,5 @@
+{
+  "worktree": {
+    "setup": "if [ -d \"$PASEO_SOURCE_CHECKOUT_PATH/data\" ] && [ ! -e data ]; then ln -s \"$PASEO_SOURCE_CHECKOUT_PATH/data\" data; fi"
+  }
+}
