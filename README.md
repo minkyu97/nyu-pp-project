@@ -133,3 +133,135 @@ version 20, else `uvx --from clang-tidy==20.1.0 clang-tidy`. On Ubuntu 24.04,
 `.github/workflows/ci.yml` runs on pull requests and on pushes to `main`: the
 pre-commit hooks, build and test with `-DVGC_WERROR=ON` (Release, Debug with
 ASan, Debug with UBSan), and `scripts/lint.sh`.
+
+## Benchmarks
+
+`bench` times one BFS implementation on one graph, then checks the answer and
+prints statistics about it. It is the program behind every measurement:
+
+    PARLAY_NUM_THREADS=1 build/release/bench -i <graph.bin> --impl seq --warmup 2 --repeat 3
+    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--warmup <seconds>] [--repeat <n>] [--no-check]
+    build/release/bench --list    # the names for --impl, with descriptions
+
+| Option | Meaning |
+|---|---|
+| `-i <graph.bin>` | the graph, in `.bin` format (required) |
+| `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch` |
+| `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
+| `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
+| `--repeat <n>` | timed runs (default 1) |
+| `--no-check` | do not verify the answer (for very large runs) |
+
+The number of worker threads is set only by the environment variable
+`PARLAY_NUM_THREADS`, a positive integer (default: all hardware threads); there
+is no option for it and no CPU pinning.
+
+Unless `--no-check` is given, the output of every timed run is verified, right
+after its `time` line and outside the timed region: the first with `bfs_error`
+from `src/checker.h` (a certificate check, not a second BFS), each later one
+by comparing it with a copy of the first. A wrong answer prints `check failed`,
+then on stderr which timed run failed and the checker's message, and exits
+with status 1. A script that uses `bench` must therefore:
+
+- capture the whole output (stdout and stderr) of each run;
+- use a time only if the exit status is 0 **and** stdout has the line
+  `check ok`. `--no-check` exits with status 0 after `check skipped`: nothing
+  was verified;
+- treat a run with a `warning` line as not a valid baseline (a sequential
+  implementation timed with more than one worker).
+
+Every error (command line, file, wrong answer, a broken implementation) exits
+with status 1 and an `ERROR:` line on stderr.
+
+Output is one `key value` per line, in this order; the key is the first word.
+Times are in seconds with an `s` suffix. Apart from `time` and `warmup_run`
+(one line per run), every key appears at most once, so `grep '^key '` or
+`awk '$1 == "key" {print $2}'` picks out a value. The keys are stable; scripts
+rely on them.
+
+| Key | Value |
+|---|---|
+| `graph` | the path given to `-i` |
+| `n`, `m` | number of vertices and of (directed) edges |
+| `load_time` | reading and validating the file |
+| `source` | the source vertex |
+| `source_degree` | its out-degree |
+| `source_rule` | `max-degree` (the default rule) or `given` (`-s`) |
+| `impl` | the implementation |
+| `warning` | only for a sequential implementation run with more than one worker |
+| `threads` | number of ParlayLib workers |
+| `warmup`, `repeat` | the values of `--warmup` and `--repeat` |
+| `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
+| `time` | one per timed run |
+| `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
+| implementation keys | statistics an implementation reports about its last timed run (none so far; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| `reached` | vertices with a distance, the source included |
+| `levels` | BFS levels: the largest distance + 1 |
+| `edges_traversed` | sum of the out-degrees of the reached vertices |
+| `check` | `ok` (every timed run verified), `skipped` (`--no-check`) or `failed` (right after the `time` line of the failing run; exit status 1) |
+| `check_time` | total time of the checks of all timed runs; only after `check ok` |
+
+Example (roadNet-CA, symmetrized):
+
+    $ PARLAY_NUM_THREADS=1 build/release/bench -i roadNet-CA_sym.bin --impl seq-prefetch --warmup 0.2 --repeat 3
+    graph roadNet-CA_sym.bin
+    n 1965206
+    m 5533214
+    load_time 0.022047s
+    source 560701
+    source_degree 12
+    source_rule max-degree
+    impl seq-prefetch
+    threads 1
+    warmup 0.200000
+    repeat 3
+    ====== WARMUP ======
+    warmup_run 0.046148s
+    warmup_run 0.038296s
+    warmup_run 0.038051s
+    warmup_run 0.037808s
+    warmup_run 0.038109s
+    warmup_run 0.045017s
+    ==== END WARMUP ====
+    time 0.039274s
+    time 0.038252s
+    time 0.037857s
+
+    average 0.038461s
+    minimum 0.037857s
+    maximum 0.039274s
+    std dev 0.000732s
+    reached 1957027
+    levels 727
+    edges_traversed 5520776
+    check ok
+    check_time 0.049210s
+
+Measurement rules:
+
+- Timed is exactly one call of the implementation per `time` line, including
+  the allocation of its output and work arrays, plus clearing its four
+  statistic slots before the call (64 bytes). Not timed: loading, choosing
+  the source, the check of each run's output (between runs), freeing the
+  previous run's output (`benchmark::run` frees it before starting the
+  clock), and the statistics. The copy of the first output that later runs
+  are compared with lives in a buffer allocated before timing starts, so each
+  run's output still goes back to ParlayLib's pool for the next run.
+- Warm up (`--warmup 2` or more) and report the `minimum` or `average` of
+  `--repeat 3` or more. The first call is slower: it takes the page faults of
+  fresh output and work arrays, which ParlayLib's allocator then keeps and
+  hands to later calls.
+- Time sequential implementations (`seq*`) with `PARLAY_NUM_THREADS=1`;
+  `bench` prints a `warning` line otherwise. Extra workers cannot help them
+  and can only hurt. With ParlayLib's default elastic scheduler an idle worker
+  goes to sleep after 10 ms without finding work, and on this project's
+  laptop (Ryzen AI 9 HX 370, one NUMA node) 24 workers left `seq` and
+  `seq-prefetch` within noise of 1 worker on africa and north-america (`user`
+  CPU time about equal to wall time), apart from about 3 ms more in the first
+  run of a 50 ms BFS (roadNet-CA), which warm-up discards. But a build with
+  `-DPARLAY_ELASTIC_PARALLELISM=OFF`, whose idle workers keep trying to steal,
+  made `seq` 1.8-2x slower with 24 workers, and on a machine with several
+  NUMA nodes the parallel loader can spread the graph over them (not measured).
+- Other load on the machine matters far more: `seq` on africa took 2.2 s per
+  run on a quiet machine and 4-8 s while other jobs ran, with either number
+  of workers. Check `uptime` before measuring and repeat runs that look off.

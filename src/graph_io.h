@@ -17,11 +17,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "parlay/monoid.h"
 #include "parlay/parallel.h"
-#include "parlay/primitives.h"
+#include "parlay/sequence.h"
 
 #include "die.h"
+#include "first_bad.h"
 #include "graph.h"
 
 namespace vgc {
@@ -35,13 +35,6 @@ constexpr uint64_t HEADER_BYTES = 3 * sizeof(uint64_t);
 
 inline uint64_t file_bytes(uint64_t n, uint64_t m) {
   return HEADER_BYTES + (n + 1) * sizeof(EdgeId) + m * sizeof(VertexId);
-}
-
-// Smallest i < n with bad(i), or n if there is none.
-template <typename F> size_t first_bad(size_t n, const F& bad) {
-  auto idx =
-      parlay::delayed_tabulate(n, [&](size_t i) { return bad(i) ? i : n; });
-  return std::min(n, parlay::reduce(idx, parlay::minimum<size_t>()));
 }
 
 // Applies io (pread, pwrite, or anything with their signature) to

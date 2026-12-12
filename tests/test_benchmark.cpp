@@ -4,6 +4,7 @@
 // die re-invoke this binary as `test_benchmark <mode> <args...>`: the mode
 // stands in for the program name, so benchmark::init sees exactly <args...>.
 // A mode ending in "+usage" calls set_usage(USAGE) first.
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "benchmark.h"
@@ -28,6 +30,7 @@ using vgc::testing::Stdout;
 static const std::vector<std::string> VALUE_KEYS = {"type", "n", "rows", "o"};
 static const std::vector<std::string> FLAG_KEYS = {"directed", "v"};
 static const std::string USAGE = "usage: tool [--directed]";
+static constexpr int EACH_SLEEP_MS = 30;
 
 // Replaces the process-wide argument vector, as if this program had been run
 // with args.
@@ -63,6 +66,13 @@ static bool child(const std::string& mode) {
     printf("%g\n", benchmark::parse<double>("x", 0));
   } else if (mode == "run" || mode == "run-no-init") {
     printf("%d\n", benchmark::run([] { return 1; }));
+  } else if (mode == "run-each-sleep") {
+    // each takes far longer than f; the times printed must not include it.
+    benchmark::run([] { return 1; },
+                   [](int) {
+                     std::this_thread::sleep_for(
+                         std::chrono::milliseconds(EACH_SLEEP_MS));
+                   });
   } else {
     return false;
   }
@@ -300,6 +310,75 @@ static void test_run() {
   EXPECT(calls == 2);
 }
 
+// A result that logs its destruction, unless it was moved from.
+struct Tracked {
+  int id;
+  std::vector<std::string>* log;
+  Tracked(int id, std::vector<std::string>* log) : id(id), log(log) {}
+  Tracked(Tracked&& o) noexcept : id(std::exchange(o.id, 0)), log(o.log) {}
+  Tracked& operator=(Tracked&&) = delete;
+  Tracked(const Tracked&) = delete;
+  Tracked& operator=(const Tracked&) = delete;
+  ~Tracked() {
+    if (id != 0)
+      log->push_back("destroy " + std::to_string(id));
+  }
+};
+
+// run(f, each): each sees every timed result once, in order, after f
+// returned it and before it is destroyed, and no warm-up result.
+static void test_run_each() {
+  std::vector<std::string> log;
+  int calls = 0;
+  auto make = [&] {
+    log.push_back("f " + std::to_string(++calls));
+    return Tracked(calls, &log);
+  };
+  auto each = [&](const Tracked& t) {
+    log.push_back("each " + std::to_string(t.id));
+  };
+  set_args({"--repeat", "3"});
+  Tracked last = benchmark::run(make, each);
+  EXPECT(last.id == 3);
+  const std::vector<std::string> want = {"f 1", "each 1", "destroy 1",
+                                         "f 2", "each 2", "destroy 2",
+                                         "f 3", "each 3"};
+  EXPECT(log == want);
+
+  // Warm-up results are destroyed without each.
+  log.clear();
+  calls = 0;
+  set_args({"--warmup", "0.01", "--repeat", "2"});
+  Tracked last2 = benchmark::run(make, each);
+  size_t k = log.size();
+  EXPECT(calls >= 3 && last2.id == calls && k >= 5);
+  if (k >= 5) {
+    std::vector<std::string> tail(log.end() - 5, log.end());
+    std::string a = std::to_string(calls - 1), b = std::to_string(calls);
+    EXPECT(tail ==
+           std::vector<std::string>(
+               {"f " + a, "each " + a, "destroy " + a, "f " + b, "each " + b}));
+    EXPECT(std::count_if(log.begin(), log.end(), [](const std::string& e) {
+             return e.rfind("each", 0) == 0;
+           }) == 2);
+  }
+
+  // each runs outside the timed region.
+  std::string shown;
+  auto c = run_child(self_path(),
+                     child_args("run-each-sleep", {"--repeat", "3"}, shown));
+  EXPECT(c.status == 0 && c.err.empty());
+  int times = 0;
+  for (size_t i = 0; (i = c.out.find("\ntime ", i)) != std::string::npos;) {
+    i += 6;
+    times++;
+    double t = std::stod(c.out.substr(i));
+    if (t >= EACH_SLEEP_MS / 2000.0)
+      fail("run-each-sleep: time %g s includes each", t);
+  }
+  EXPECT(times == 3);
+}
+
 static void test_run_errors() {
   expect_die("run", {"--repeat", "0"}, "--repeat must be at least 1");
   expect_die("run", {"--repeat", "-2"}, "--repeat must be at least 1");
@@ -346,6 +425,7 @@ int main(int argc, char** argv) {
   test_flags();
   test_old_spellings();
   test_run();
+  test_run_each();
   printf("expected failures:\n");
   test_invalid_numbers();
   test_check_args();

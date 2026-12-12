@@ -2,7 +2,7 @@ build/
 .vscode/
 .nvim.lua
 .cache/
-data/
+/data
 *.bin
 
 # Beads / Dolt files (added by bd init)
