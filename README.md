@@ -148,7 +148,7 @@ the answer and prints statistics about it. It is the program behind every measur
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
 | `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch`, `frontier` |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
-| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (none of the current ones) |
+| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (no current implementation takes it) |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
@@ -164,9 +164,9 @@ timed run is verified, right after its `time` line and outside the timed
 region. Distances: the first with `bfs_error` from `src/checker.h` (a
 certificate check, not a second BFS), each later one by comparing it with a
 copy of the first. Flags: each with `reach_mismatch` against the distances of
-`bfs_seq`, computed once before timing (its time counts in `check_time`). A wrong answer prints `check failed`,
-then on stderr which timed run failed and the checker's message, and exits
-with status 1. A script that uses `bench` must therefore:
+`bfs_seq`, computed once before timing (its time counts in `check_time`). A
+wrong answer prints `check failed`, then on stderr which timed run failed and
+the checker's message, and exits with status 1. A script that uses `bench` must therefore:
 
 - capture the whole output (stdout and stderr) of each run;
 - use a time only if the exit status is 0 **and** stdout has the line
@@ -253,8 +253,9 @@ Measurement rules:
   the source, the check of each run's output (between runs), freeing the
   previous run's output (`benchmark::run` frees it before starting the
   clock), and the statistics. The copy of the first output that later runs
-  are compared with lives in a buffer allocated before timing starts, so each
-  run's output still goes back to ParlayLib's pool for the next run.
+  are compared with (distances), or the reference distances of `bfs_seq`
+  (reachability flags), lives in a buffer allocated before timing starts, so
+  each run's output still goes back to ParlayLib's pool for the next run.
 - Warm up (`--warmup 2` or more) and report the `minimum` or `average` of
   `--repeat 3` or more. The first call is slower: it takes the page faults of
   fresh output and work arrays, which ParlayLib's allocator then keeps and
@@ -263,7 +264,8 @@ Measurement rules:
   which inherit it. With Linux's default 50 us, the short sleeps with which
   ParlayLib's workers back off between join attempts last much longer than
   asked, which slows down round-synchronous BFS on graphs with many rounds.
-  `--os-timer-slack` keeps the default, to measure that effect.
+  `--os-timer-slack` keeps the slack `bench` inherits (normally that
+  default), to measure that effect.
 - Time sequential implementations (`seq*`) with `PARLAY_NUM_THREADS=1`;
   `bench` prints a `warning` line otherwise. Extra workers cannot help them
   and can only hurt. With ParlayLib's default elastic scheduler an idle worker

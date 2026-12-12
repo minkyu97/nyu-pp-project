@@ -580,9 +580,11 @@ static void test_reach(const std::vector<Case>& cs) {
       expect_check_failed({"-i", path, "--impl", "test-reach-wrong", "-s",
                            std::to_string(s), "--repeat", "3"},
                           1, msg);
-      expect_check_failed({"-i", path, "--impl", "test-reach-wrong-call-2",
-                           "-s", std::to_string(s), "--repeat", "3"},
-                          2, msg);
+      for (int call : {2, 3})
+        expect_check_failed({"-i", path, "--impl",
+                             "test-reach-wrong-call-" + std::to_string(call),
+                             "-s", std::to_string(s), "--repeat", "3"},
+                            call, msg);
     }
   }
 
@@ -610,11 +612,18 @@ static void test_reach(const std::vector<Case>& cs) {
 
 // bench sets a timer slack of 1 ns before ParlayLib starts its workers, so
 // that they have it too; --os-timer-slack keeps the one bench inherits from
-// this process. test-worker-slack reports the slack seen in the workers.
+// this process. test-worker-slack reports the slack seen in the workers. This
+// process first sets its own slack to a value that is neither 1 nor a common
+// default, so that bench inherits a slack it must change.
 static void test_timer_slack() {
   std::string chain = tmp_path("chain.bin");
-  const std::string inherited =
-      std::to_string(prctl(PR_GET_TIMERSLACK, 0UL, 0UL, 0UL, 0UL));
+  const unsigned long inherited_ns = 77777;
+  if (prctl(PR_SET_TIMERSLACK, inherited_ns, 0UL, 0UL, 0UL) != 0 ||
+      prctl(PR_GET_TIMERSLACK, 0UL, 0UL, 0UL, 0UL) != 77777) {
+    fail("cannot set the timer slack of the test process to 77777 ns");
+    return;
+  }
+  const std::string inherited = "77777";
   setenv("PARLAY_NUM_THREADS", "4", 1);
   Lines set = run_ok({"-i", chain, "--impl", "test-worker-slack"});
   Lines os =
