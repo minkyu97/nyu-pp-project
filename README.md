@@ -136,32 +136,37 @@ ASan, Debug with UBSan), and `scripts/lint.sh`.
 
 ## Benchmarks
 
-`bench` times one BFS implementation on one graph, then checks the answer and
-prints statistics about it. It is the program behind every measurement:
+`bench` times one BFS or reachability implementation on one graph, then checks
+the answer and prints statistics about it. It is the program behind every measurement:
 
     PARLAY_NUM_THREADS=1 build/release/bench -i <graph.bin> --impl seq --warmup 2 --repeat 3
-    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--warmup <seconds>] [--repeat <n>] [--no-check]
+    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
     build/release/bench --list    # the names for --impl, with descriptions
 
 | Option | Meaning |
 |---|---|
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
-| `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch` |
+| `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch`, `frontier` (BFS distances), `reach-vgc` (reachability flags) |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
+| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc`) |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
+| `--os-timer-slack` | keep the timer slack `bench` inherits (Linux default 50 us) instead of setting it to 1 ns |
 
 The number of worker threads is set only by the environment variable
 `PARLAY_NUM_THREADS`, a positive integer (default: all hardware threads); there
 is no option for it and no CPU pinning.
 
-Unless `--no-check` is given, the output of every timed run is verified, right
-after its `time` line and outside the timed region: the first with `bfs_error`
-from `src/checker.h` (a certificate check, not a second BFS), each later one
-by comparing it with a copy of the first. A wrong answer prints `check failed`,
-then on stderr which timed run failed and the checker's message, and exits
-with status 1. A script that uses `bench` must therefore:
+An implementation returns either BFS distances or reachability flags (1 for a
+reached vertex, else 0). Unless `--no-check` is given, the output of every
+timed run is verified, right after its `time` line and outside the timed
+region. Distances: the first with `bfs_error` from `src/checker.h` (a
+certificate check, not a second BFS), each later one by comparing it with a
+copy of the first. Flags: each with `reach_mismatch` against the distances of
+`bfs_seq`, computed once before timing (its time counts in `check_time`). A
+wrong answer prints `check failed`, then on stderr which timed run failed and
+the checker's message, and exits with status 1. A script that uses `bench` must therefore:
 
 - capture the whole output (stdout and stderr) of each run;
 - use a time only if the exit status is 0 **and** stdout has the line
@@ -188,15 +193,17 @@ rely on them.
 | `source_degree` | its out-degree |
 | `source_rule` | `max-degree` (the default rule) or `given` (`-s`) |
 | `impl` | the implementation |
+| `tau` | the value of `--tau`; only for an implementation that takes it |
+| `timer_slack_ns` | timer slack of the main thread in nanoseconds, which ParlayLib's workers inherit: 1, or the inherited one with `--os-timer-slack` |
 | `warning` | only for a sequential implementation run with more than one worker |
 | `threads` | number of ParlayLib workers |
 | `warmup`, `repeat` | the values of `--warmup` and `--repeat` |
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (none so far; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
-| `reached` | vertices with a distance, the source included |
-| `levels` | BFS levels: the largest distance + 1 |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| `reached` | vertices with a distance (or a flag of 1), the source included |
+| `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
 | `check` | `ok` (every timed run verified), `skipped` (`--no-check`) or `failed` (right after the `time` line of the failing run; exit status 1) |
 | `check_time` | total time of the checks of all timed runs; only after `check ok` |
@@ -212,6 +219,7 @@ Example (roadNet-CA, symmetrized):
     source_degree 12
     source_rule max-degree
     impl seq-prefetch
+    timer_slack_ns 1
     threads 1
     warmup 0.200000
     repeat 3
@@ -245,12 +253,19 @@ Measurement rules:
   the source, the check of each run's output (between runs), freeing the
   previous run's output (`benchmark::run` frees it before starting the
   clock), and the statistics. The copy of the first output that later runs
-  are compared with lives in a buffer allocated before timing starts, so each
-  run's output still goes back to ParlayLib's pool for the next run.
+  are compared with (distances), or the reference distances of `bfs_seq`
+  (reachability flags), lives in a buffer allocated before timing starts, so
+  each run's output still goes back to ParlayLib's pool for the next run.
 - Warm up (`--warmup 2` or more) and report the `minimum` or `average` of
   `--repeat 3` or more. The first call is slower: it takes the page faults of
   fresh output and work arrays, which ParlayLib's allocator then keeps and
   hands to later calls.
+- `bench` sets the timer slack to 1 ns before ParlayLib starts its workers,
+  which inherit it. With Linux's default 50 us, the short sleeps with which
+  ParlayLib's workers back off between join attempts last much longer than
+  asked, which slows down round-synchronous BFS on graphs with many rounds.
+  `--os-timer-slack` keeps the slack `bench` inherits (normally that
+  default), to measure that effect.
 - Time sequential implementations (`seq*`) with `PARLAY_NUM_THREADS=1`;
   `bench` prints a `warning` line otherwise. Extra workers cannot help them
   and can only hurt. With ParlayLib's default elastic scheduler an idle worker

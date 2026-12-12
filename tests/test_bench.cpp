@@ -4,8 +4,11 @@
 // to the temporary directory, and checks its `key value` output against a
 // reference BFS and source rule computed here, and its argument errors. The
 // test-only implementations of bench (TEST_IMPLS in apps/bench.cpp) check that
-// a wrong answer in any timed run fails the check, and that wrong-length
-// output and bad statistic keys end the run. Children run with
+// a wrong answer in any timed run fails the check, for distances and for
+// reachability flags, that wrong-length output and bad statistic keys end the
+// run, that --tau reaches the implementation, and that ParlayLib's workers
+// get bench's timer slack. The real reachability implementation (reach-vgc)
+// is checked like the BFS ones, with its statistics. Children run with
 // PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
@@ -13,10 +16,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <sys/prctl.h>
 #include <unistd.h>
 #include <utility>
 #include <vector>
 
+#include "parlay/primitives.h"
 #include "parlay/sequence.h"
 
 #include "bfs_common.h"
@@ -29,6 +34,7 @@
 using vgc::Dist;
 using vgc::EdgeId;
 using vgc::Graph;
+using vgc::Reach;
 using vgc::UNREACHED;
 using vgc::VertexId;
 using vgc::testing::expect_died;
@@ -44,7 +50,10 @@ using Lines = std::vector<std::pair<std::string, std::string>>;
 
 static const std::string BENCH =
     self_path().substr(0, self_path().rfind('/') + 1) + "bench";
-static const char* const IMPLS[] = {"seq", "seq-prefetch"};
+// The implementations of IMPLS in apps/bench.cpp that return distances, and
+// those that return reachability flags and take --tau, in --list order.
+static const char* const IMPLS[] = {"seq", "seq-prefetch", "frontier"};
+static const char* const REACH_IMPLS[] = {"reach-vgc"};
 
 static Graph from_edges(size_t n, const EdgeList& es) {
   Graph g;
@@ -69,6 +78,7 @@ struct Expected {
   size_t reached = 0;
   Dist levels = 0;
   EdgeId edges = 0;
+  size_t max_frontier = 0; // most vertices at one distance
 };
 
 static VertexId max_degree_vertex(const Graph& g) {
@@ -93,8 +103,11 @@ static Expected expected(const Graph& g, VertexId s) {
       }
   e.reached = queue.size();
   e.levels = e.dist[queue.back()] + 1;
-  for (VertexId v : queue)
+  std::vector<size_t> at(static_cast<size_t>(e.levels), 0);
+  for (VertexId v : queue) {
     e.edges += g.degree(v);
+    e.max_frontier = std::max(e.max_frontier, ++at[e.dist[v]]);
+  }
   return e;
 }
 
@@ -165,10 +178,14 @@ static Lines run_ok(const std::vector<std::string>& args) {
   return parse(c.out);
 }
 
-// Every value bench prints about the graph, the source and the result.
+static std::string num(uint64_t x) { return std::to_string(x); }
+
+// Every value bench prints about the graph, the source and the result, for
+// an implementation that returns distances, or reachability flags (reach),
+// which have no levels.
 static void expect_output(const Lines& out, const std::string& path,
-                          const Graph& g, const Expected& e, bool given) {
-  auto num = [](uint64_t x) { return std::to_string(x); };
+                          const Graph& g, const Expected& e, bool given,
+                          bool reach = false) {
   EXPECT(value(out, "graph") == path);
   EXPECT(value(out, "n") == num(g.n));
   EXPECT(value(out, "m") == num(g.m));
@@ -176,9 +193,13 @@ static void expect_output(const Lines& out, const std::string& path,
   EXPECT(value(out, "source") == num(e.source));
   EXPECT(value(out, "source_degree") == num(g.degree(e.source)));
   EXPECT(value(out, "source_rule") == (given ? "given" : "max-degree"));
+  EXPECT(value(out, "timer_slack_ns") == "1");
   EXPECT(value(out, "threads") == "1");
   EXPECT(value(out, "reached") == num(e.reached));
-  EXPECT(value(out, "levels") == num(static_cast<uint64_t>(e.levels)));
+  if (reach)
+    EXPECT(count(out, "levels") == 0);
+  else
+    EXPECT(value(out, "levels") == num(static_cast<uint64_t>(e.levels)));
   EXPECT(value(out, "edges_traversed") == num(e.edges));
   EXPECT(value(out, "check") == "ok");
   EXPECT(is_seconds(value(out, "check_time")));
@@ -233,6 +254,12 @@ static void test_outputs(const std::vector<Case>& cs) {
                value(out, "levels").c_str());
         expect_output(out, path, c.g, e, given);
         EXPECT(value(out, "impl") == impl);
+        EXPECT(count(out, "tau") == 0);
+        if (std::string(impl) == "frontier") {
+          EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
+          EXPECT(value(out, "max_frontier") == num(e.max_frontier));
+          EXPECT(value(out, "edges_examined") == num(e.edges));
+        }
       }
     }
   }
@@ -260,13 +287,37 @@ static void test_default_source(const std::vector<Case>& cs) {
 static void test_format() {
   std::string path = tmp_path("chain.bin");
   Lines out = run_ok({"-i", path, "--impl", "seq"});
-  const std::vector<std::string> want = {
-      "graph",         "n",           "m",       "load_time",       "source",
-      "source_degree", "source_rule", "impl",    "threads",         "warmup",
-      "repeat",        "time",        "average", "minimum",         "maximum",
-      "std",           "reached",     "levels",  "edges_traversed", "check",
-      "check_time"};
+  const std::vector<std::string> want = {"graph",
+                                         "n",
+                                         "m",
+                                         "load_time",
+                                         "source",
+                                         "source_degree",
+                                         "source_rule",
+                                         "impl",
+                                         "timer_slack_ns",
+                                         "threads",
+                                         "warmup",
+                                         "repeat",
+                                         "time",
+                                         "average",
+                                         "minimum",
+                                         "maximum",
+                                         "std",
+                                         "reached",
+                                         "levels",
+                                         "edges_traversed",
+                                         "check",
+                                         "check_time"};
   EXPECT(keys(out) == want);
+
+  // frontier's statistics come between the timing and the result lines.
+  std::vector<std::string> want_frontier = want;
+  want_frontier.insert(
+      std::find(want_frontier.begin(), want_frontier.end(), "reached"),
+      {"rounds", "max_frontier", "edges_examined"});
+  out = run_ok({"-i", path, "--impl", "frontier"});
+  EXPECT(keys(out) == want_frontier);
 
   out = run_ok({"--repeat", "3", "-i", path, "--impl", "seq-prefetch"});
   EXPECT(count(out, "time") == 3);
@@ -285,19 +336,25 @@ static void test_format() {
   // Several workers: a sequential implementation gets a warning.
   setenv("PARLAY_NUM_THREADS", "2", 1);
   out = run_ok({"-i", path, "--impl", "seq"});
+  Lines par =
+      run_ok({"-i", path, "--impl", "frontier", "-s", "0", "--repeat", "3"});
   setenv("PARLAY_NUM_THREADS", "1", 1);
   EXPECT(value(out, "threads") == "2");
   EXPECT(value(out, "warning").find("PARLAY_NUM_THREADS=1") !=
          std::string::npos);
   EXPECT(value(out, "check") == "ok");
+  // A parallel one does not.
+  EXPECT(value(par, "threads") == "2" && count(par, "warning") == 0);
+  EXPECT(value(par, "check") == "ok" && value(par, "rounds") == "50");
 }
 
 static void test_list() {
   auto c = run_child(BENCH, {"--list"});
   EXPECT(c.status == 0 && c.err.empty());
   Lines out = parse(c.out);
-  EXPECT(keys(out) ==
-         std::vector<std::string>(std::begin(IMPLS), std::end(IMPLS)));
+  std::vector<std::string> names(std::begin(IMPLS), std::end(IMPLS));
+  names.insert(names.end(), std::begin(REACH_IMPLS), std::end(REACH_IMPLS));
+  EXPECT(keys(out) == names);
   EXPECT(c.out.find("test-") == std::string::npos);
 }
 
@@ -323,9 +380,13 @@ static void test_errors() {
   expect_fail({}, "missing -i" + usage);
   expect_fail({"--impl", "seq"}, "missing -i" + usage);
   expect_fail({"-i", chain},
-              "missing --impl (one of: seq, seq-prefetch)" + usage);
+              "missing --impl (one of: seq, seq-prefetch, frontier, "
+              "reach-vgc)" +
+                  usage);
   expect_fail({"-i", chain, "--impl", "bfs"},
-              "unknown --impl 'bfs'; valid names: seq, seq-prefetch" + usage);
+              "unknown --impl 'bfs'; valid names: seq, seq-prefetch, "
+              "frontier, reach-vgc" +
+                  usage);
   expect_fail({"-i", chain, "--impl", "seq", "--threads", "4"},
               "unknown option '--threads'" + usage);
   expect_fail({"-i", chain, "-impl", "seq"}, "unknown option '-impl'" + usage);
@@ -334,6 +395,22 @@ static void test_errors() {
               "unknown option '-no-check'" + usage);
   expect_fail({"-i", chain, "--impl", "seq", "-repeat", "2"},
               "unknown option '-repeat'" + usage);
+  expect_fail({"-i", chain, "--impl", "seq", "-os-timer-slack"},
+              "unknown option '-os-timer-slack'" + usage);
+  expect_fail({"-i", chain, "--impl", "seq", "--os-timer-slack", "1"},
+              "unexpected argument '1'" + usage);
+  // --tau only for an implementation that takes it, and at least 1.
+  for (const char* impl : IMPLS)
+    expect_fail({"-i", chain, "--impl", impl, "--tau", "512"},
+                "--impl " + std::string(impl) + " does not take --tau" + usage);
+  expect_fail({"-i", chain, "--impl", "test-reach", "--tau", "0"},
+              "--tau must be at least 1" + usage);
+  expect_fail({"-i", chain, "--impl", "test-reach", "--tau", "-1"},
+              "--tau: invalid value '-1'" + usage);
+  expect_fail({"-i", chain, "--impl", "test-reach", "--tau", "8x"},
+              "--tau: invalid value '8x'" + usage);
+  expect_fail({"-i", chain, "--impl", "test-reach", "--tau"},
+              "missing value for --tau" + usage);
   expect_fail({"-i", chain, "--impl", "seq", "extra"},
               "unexpected argument 'extra'" + usage);
   expect_fail({"-i", chain, "--impl"}, "missing value for --impl" + usage);
@@ -458,17 +535,20 @@ static void test_stats_reset() {
 // --no-check, and never print a check line.
 static void test_broken_impls() {
   std::string chain = tmp_path("chain.bin");
-  for (bool no_check : {false, true}) {
-    std::vector<std::string> args = {"-i", chain, "--impl",
-                                     "test-short-output"};
-    if (no_check)
-      args.push_back("--no-check");
-    auto child = run_child(BENCH, args);
-    expect_died(child, show(args), 52,
-                "test-short-output returned 49 distances, expected n = 50",
-                Stdout::Allowed);
-    EXPECT(count(parse(child.out), "check") == 0);
-  }
+  const std::pair<const char*, const char*> shorts[] = {
+      {"test-short-output", "49 distances"},
+      {"test-reach-short", "49 reachability flags"}};
+  for (auto [impl, what] : shorts)
+    for (bool no_check : {false, true}) {
+      std::vector<std::string> args = {"-i", chain, "--impl", impl};
+      if (no_check)
+        args.push_back("--no-check");
+      auto child = run_child(BENCH, args);
+      expect_died(child, show(args), 52,
+                  std::string(impl) + " returned " + what + ", expected n = 50",
+                  Stdout::Allowed);
+      EXPECT(count(parse(child.out), "check") == 0);
+    }
   const std::pair<const char*, const char*> stats[] = {
       {"test-stat-bench-key", "statistic 'time', a key that bench prints"},
       {"test-stat-twice", "statistic 'test_zero', more than once"},
@@ -481,6 +561,185 @@ static void test_broken_impls() {
                     " reports a " + want,
                 Stdout::Allowed);
     EXPECT(count(parse(child.out), "check") == 0);
+  }
+}
+
+// Reachability output (test-reach*: bfs_seq's flags, optionally wrong): every
+// timed run is checked against bfs_seq, the result lines have no levels, and
+// --tau reaches the implementation.
+static void test_reach(const std::vector<Case>& cs) {
+  for (const Case& c : cs) {
+    std::string path = tmp_path(c.name + ".bin");
+    for (VertexId s : {max_degree_vertex(c.g), c.sources[0]}) {
+      Expected e = expected(c.g, s);
+      Lines out = run_ok({"-i", path, "--impl", "test-reach", "-s",
+                          std::to_string(s), "--repeat", "2"});
+      if (out.empty())
+        continue;
+      expect_output(out, path, c.g, e, true, true);
+      EXPECT(value(out, "tau") == "512" && value(out, "test_tau") == "512");
+
+      // The flags with reach[n - 1] flipped.
+      parlay::sequence<Dist> dist(e.dist.begin(), e.dist.end());
+      auto wrong = parlay::map(dist, [](Dist d) { return Reach{d >= 0}; });
+      wrong[c.g.n - 1] ^= 1;
+      std::string msg = vgc::reach_mismatch(wrong, dist);
+      EXPECT(!msg.empty());
+      expect_check_failed({"-i", path, "--impl", "test-reach-wrong", "-s",
+                           std::to_string(s), "--repeat", "3"},
+                          1, msg);
+      for (int call : {2, 3})
+        expect_check_failed({"-i", path, "--impl",
+                             "test-reach-wrong-call-" + std::to_string(call),
+                             "-s", std::to_string(s), "--repeat", "3"},
+                            call, msg);
+    }
+  }
+
+  std::string chain = tmp_path("chain.bin");
+  const std::vector<std::string> want = {
+      "graph",          "n",         "m",
+      "load_time",      "source",    "source_degree",
+      "source_rule",    "impl",      "tau",
+      "timer_slack_ns", "threads",   "warmup",
+      "repeat",         "time",      "average",
+      "minimum",        "maximum",   "std",
+      "test_tau",       "reached",   "edges_traversed",
+      "check",          "check_time"};
+  Lines out = run_ok({"-i", chain, "--impl", "test-reach", "--tau", "7"});
+  EXPECT(keys(out) == want);
+  EXPECT(value(out, "tau") == "7" && value(out, "test_tau") == "7");
+  // Unchecked, a wrong answer is not seen; the result lines count its flags.
+  out = run_ok({"-i", chain, "--impl", "test-reach-wrong", "-s", "0",
+                "--no-check", "--tau", "18446744073709551615"});
+  EXPECT(value(out, "check") == "skipped");
+  EXPECT(value(out, "tau") == "18446744073709551615");
+  EXPECT(value(out, "reached") == "49" &&
+         value(out, "edges_traversed") == "97");
+}
+
+// reach-vgc, the real reachability implementation, on every graph from the
+// default and the given sources with several values of --tau: the common
+// output lines, then its statistics. edges_examined is the same for every
+// tau; with --tau 1 the frontiers are the BFS levels. Also its key order, and
+// a run with several workers.
+static void test_reach_vgc(const std::vector<Case>& cs) {
+  const char* const taus[] = {nullptr, "1", "7", "18446744073709551615"};
+  for (const Case& c : cs) {
+    std::string path = tmp_path(c.name + ".bin");
+    std::vector<std::pair<VertexId, bool>> runs = {
+        {max_degree_vertex(c.g), false}};
+    for (VertexId s : c.sources)
+      runs.push_back({s, true});
+    for (auto [s, given] : runs) {
+      Expected e = expected(c.g, s);
+      for (const char* tau : taus) {
+        std::vector<std::string> args = {"-i",        path,       "--impl",
+                                         "reach-vgc", "--repeat", "2"};
+        if (given)
+          args.insert(args.end(), {"-s", std::to_string(s)});
+        if (tau != nullptr)
+          args.insert(args.end(), {"--tau", tau});
+        Lines out = run_ok(args);
+        if (out.empty())
+          continue;
+        expect_output(out, path, c.g, e, given, true);
+        EXPECT(value(out, "impl") == "reach-vgc");
+        EXPECT(value(out, "tau") == (tau == nullptr ? "512" : tau));
+        EXPECT(value(out, "edges_examined") == num(e.edges));
+        uint64_t rounds = std::stoull(value(out, "rounds"));
+        EXPECT(rounds >= 1 && rounds <= static_cast<uint64_t>(e.levels));
+        if (tau != nullptr && std::string(tau) == "1") {
+          EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
+          EXPECT(value(out, "max_frontier") == num(e.max_frontier));
+          EXPECT(value(out, "frontier_total") == num(e.reached));
+        }
+      }
+    }
+  }
+
+  std::string chain = tmp_path("chain.bin");
+  const std::vector<std::string> want = {"graph",
+                                         "n",
+                                         "m",
+                                         "load_time",
+                                         "source",
+                                         "source_degree",
+                                         "source_rule",
+                                         "impl",
+                                         "tau",
+                                         "timer_slack_ns",
+                                         "threads",
+                                         "warmup",
+                                         "repeat",
+                                         "time",
+                                         "average",
+                                         "minimum",
+                                         "maximum",
+                                         "std",
+                                         "rounds",
+                                         "max_frontier",
+                                         "frontier_total",
+                                         "edges_examined",
+                                         "budget_stops",
+                                         "max_search_edges",
+                                         "reached",
+                                         "edges_traversed",
+                                         "check",
+                                         "check_time"};
+  // From vertex 0 of the 50-vertex chain, each search walks tau hops.
+  Lines out =
+      run_ok({"-i", chain, "--impl", "reach-vgc", "-s", "0", "--tau", "7"});
+  EXPECT(keys(out) == want);
+  EXPECT(value(out, "rounds") == "8" && value(out, "max_frontier") == "1");
+
+  setenv("PARLAY_NUM_THREADS", "2", 1);
+  Lines par = run_ok({"-i", tmp_path("grid.bin"), "--impl", "reach-vgc",
+                      "--tau", "2", "--repeat", "3"});
+  setenv("PARLAY_NUM_THREADS", "1", 1);
+  EXPECT(value(par, "threads") == "2" && count(par, "warning") == 0);
+  EXPECT(value(par, "check") == "ok" && value(par, "reached") == "63");
+}
+
+// bench sets a timer slack of 1 ns before ParlayLib starts its workers, so
+// that they have it too; --os-timer-slack keeps the one bench inherits from
+// this process. test-worker-slack reports the slack seen in the workers. This
+// process first sets its own slack to a value that is neither 1 nor a common
+// default, so that bench inherits a slack it must change.
+static void test_timer_slack() {
+  std::string chain = tmp_path("chain.bin");
+  const unsigned long inherited_ns = 77777;
+  if (prctl(PR_SET_TIMERSLACK, inherited_ns, 0UL, 0UL, 0UL) != 0 ||
+      prctl(PR_GET_TIMERSLACK, 0UL, 0UL, 0UL, 0UL) != 77777) {
+    fail("cannot set the timer slack of the test process to 77777 ns");
+    return;
+  }
+  const std::string inherited = "77777";
+  setenv("PARLAY_NUM_THREADS", "4", 1);
+  Lines set = run_ok({"-i", chain, "--impl", "test-worker-slack"});
+  Lines os =
+      run_ok({"-i", chain, "--impl", "test-worker-slack", "--os-timer-slack"});
+  setenv("PARLAY_NUM_THREADS", "1", 1);
+  printf(
+      "  timer slack: set %s, workers %s..%s; --os-timer-slack %s, "
+      "workers %s..%s (%s of 4 workers seen)\n",
+      value(set, "timer_slack_ns").c_str(),
+      value(set, "test_slack_min").c_str(),
+      value(set, "test_slack_max").c_str(), value(os, "timer_slack_ns").c_str(),
+      value(os, "test_slack_min").c_str(), value(os, "test_slack_max").c_str(),
+      value(os, "test_workers").c_str());
+  EXPECT(value(set, "timer_slack_ns") == "1");
+  EXPECT(value(set, "test_slack_min") == "1");
+  EXPECT(value(set, "test_slack_max") == "1");
+  EXPECT(value(os, "timer_slack_ns") == inherited);
+  EXPECT(value(os, "test_slack_min") == inherited);
+  EXPECT(value(os, "test_slack_max") == inherited);
+  // At least one worker besides the main thread ran a task, else the check
+  // says nothing about the threads ParlayLib created.
+  for (const Lines* out : {&set, &os}) {
+    EXPECT(value(*out, "threads") == "4");
+    EXPECT(std::atoi(value(*out, "test_workers").c_str()) >= 2);
+    EXPECT(value(*out, "check") == "ok");
   }
 }
 
@@ -522,6 +781,9 @@ int main() {
   test_wrong_once(cs);
   test_broken_impls();
   test_stats_reset();
+  test_reach(cs);
+  test_reach_vgc(cs);
+  test_timer_slack();
   test_num_threads();
   return finish();
 }
