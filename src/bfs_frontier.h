@@ -13,7 +13,6 @@
 #include "parlay/sequence.h"
 
 #include "bfs_common.h"
-#include "bfs_seq.h"
 #include "graph.h"
 
 namespace vgc {
