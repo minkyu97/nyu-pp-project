@@ -146,9 +146,9 @@ the answer and prints statistics about it. It is the program behind every measur
 | Option | Meaning |
 |---|---|
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
-| `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch`, `frontier` |
+| `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch`, `frontier` (BFS distances), `reach-vgc` (reachability flags) |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
-| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (no current implementation takes it) |
+| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc`) |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
@@ -201,7 +201,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |

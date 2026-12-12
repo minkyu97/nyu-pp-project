@@ -7,8 +7,9 @@
 // a wrong answer in any timed run fails the check, for distances and for
 // reachability flags, that wrong-length output and bad statistic keys end the
 // run, that --tau reaches the implementation, and that ParlayLib's workers
-// get bench's timer slack. Children run with PARLAY_NUM_THREADS=1 unless a
-// case sets it.
+// get bench's timer slack. The real reachability implementation (reach-vgc)
+// is checked like the BFS ones, with its statistics. Children run with
+// PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -49,7 +50,10 @@ using Lines = std::vector<std::pair<std::string, std::string>>;
 
 static const std::string BENCH =
     self_path().substr(0, self_path().rfind('/') + 1) + "bench";
+// The implementations of IMPLS in apps/bench.cpp that return distances, and
+// those that return reachability flags and take --tau, in --list order.
 static const char* const IMPLS[] = {"seq", "seq-prefetch", "frontier"};
+static const char* const REACH_IMPLS[] = {"reach-vgc"};
 
 static Graph from_edges(size_t n, const EdgeList& es) {
   Graph g;
@@ -348,8 +352,9 @@ static void test_list() {
   auto c = run_child(BENCH, {"--list"});
   EXPECT(c.status == 0 && c.err.empty());
   Lines out = parse(c.out);
-  EXPECT(keys(out) ==
-         std::vector<std::string>(std::begin(IMPLS), std::end(IMPLS)));
+  std::vector<std::string> names(std::begin(IMPLS), std::end(IMPLS));
+  names.insert(names.end(), std::begin(REACH_IMPLS), std::end(REACH_IMPLS));
+  EXPECT(keys(out) == names);
   EXPECT(c.out.find("test-") == std::string::npos);
 }
 
@@ -375,9 +380,12 @@ static void test_errors() {
   expect_fail({}, "missing -i" + usage);
   expect_fail({"--impl", "seq"}, "missing -i" + usage);
   expect_fail({"-i", chain},
-              "missing --impl (one of: seq, seq-prefetch, frontier)" + usage);
+              "missing --impl (one of: seq, seq-prefetch, frontier, "
+              "reach-vgc)" +
+                  usage);
   expect_fail({"-i", chain, "--impl", "bfs"},
-              "unknown --impl 'bfs'; valid names: seq, seq-prefetch, frontier" +
+              "unknown --impl 'bfs'; valid names: seq, seq-prefetch, "
+              "frontier, reach-vgc" +
                   usage);
   expect_fail({"-i", chain, "--impl", "seq", "--threads", "4"},
               "unknown option '--threads'" + usage);
@@ -610,6 +618,89 @@ static void test_reach(const std::vector<Case>& cs) {
          value(out, "edges_traversed") == "97");
 }
 
+// reach-vgc, the real reachability implementation, on every graph from the
+// default and the given sources with several values of --tau: the common
+// output lines, then its statistics. edges_examined is the same for every
+// tau; with --tau 1 the frontiers are the BFS levels. Also its key order, and
+// a run with several workers.
+static void test_reach_vgc(const std::vector<Case>& cs) {
+  const char* const taus[] = {nullptr, "1", "7", "18446744073709551615"};
+  for (const Case& c : cs) {
+    std::string path = tmp_path(c.name + ".bin");
+    std::vector<std::pair<VertexId, bool>> runs = {
+        {max_degree_vertex(c.g), false}};
+    for (VertexId s : c.sources)
+      runs.push_back({s, true});
+    for (auto [s, given] : runs) {
+      Expected e = expected(c.g, s);
+      for (const char* tau : taus) {
+        std::vector<std::string> args = {"-i",        path,       "--impl",
+                                         "reach-vgc", "--repeat", "2"};
+        if (given)
+          args.insert(args.end(), {"-s", std::to_string(s)});
+        if (tau != nullptr)
+          args.insert(args.end(), {"--tau", tau});
+        Lines out = run_ok(args);
+        if (out.empty())
+          continue;
+        expect_output(out, path, c.g, e, given, true);
+        EXPECT(value(out, "impl") == "reach-vgc");
+        EXPECT(value(out, "tau") == (tau == nullptr ? "512" : tau));
+        EXPECT(value(out, "edges_examined") == num(e.edges));
+        uint64_t rounds = std::stoull(value(out, "rounds"));
+        EXPECT(rounds >= 1 && rounds <= static_cast<uint64_t>(e.levels));
+        if (tau != nullptr && std::string(tau) == "1") {
+          EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
+          EXPECT(value(out, "max_frontier") == num(e.max_frontier));
+          EXPECT(value(out, "frontier_total") == num(e.reached));
+        }
+      }
+    }
+  }
+
+  std::string chain = tmp_path("chain.bin");
+  const std::vector<std::string> want = {"graph",
+                                         "n",
+                                         "m",
+                                         "load_time",
+                                         "source",
+                                         "source_degree",
+                                         "source_rule",
+                                         "impl",
+                                         "tau",
+                                         "timer_slack_ns",
+                                         "threads",
+                                         "warmup",
+                                         "repeat",
+                                         "time",
+                                         "average",
+                                         "minimum",
+                                         "maximum",
+                                         "std",
+                                         "rounds",
+                                         "max_frontier",
+                                         "frontier_total",
+                                         "edges_examined",
+                                         "budget_stops",
+                                         "max_search_edges",
+                                         "reached",
+                                         "edges_traversed",
+                                         "check",
+                                         "check_time"};
+  // From vertex 0 of the 50-vertex chain, each search walks tau hops.
+  Lines out =
+      run_ok({"-i", chain, "--impl", "reach-vgc", "-s", "0", "--tau", "7"});
+  EXPECT(keys(out) == want);
+  EXPECT(value(out, "rounds") == "8" && value(out, "max_frontier") == "1");
+
+  setenv("PARLAY_NUM_THREADS", "2", 1);
+  Lines par = run_ok({"-i", tmp_path("grid.bin"), "--impl", "reach-vgc",
+                      "--tau", "2", "--repeat", "3"});
+  setenv("PARLAY_NUM_THREADS", "1", 1);
+  EXPECT(value(par, "threads") == "2" && count(par, "warning") == 0);
+  EXPECT(value(par, "check") == "ok" && value(par, "reached") == "63");
+}
+
 // bench sets a timer slack of 1 ns before ParlayLib starts its workers, so
 // that they have it too; --os-timer-slack keeps the one bench inherits from
 // this process. test-worker-slack reports the slack seen in the workers. This
@@ -691,6 +782,7 @@ int main() {
   test_broken_impls();
   test_stats_reset();
   test_reach(cs);
+  test_reach_vgc(cs);
   test_timer_slack();
   test_num_threads();
   return finish();
