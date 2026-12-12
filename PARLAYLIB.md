@@ -4,6 +4,8 @@ This file is a user-facing reference for **ParlayLib** as vendored in
 `external/parlaylib` at commit `5101769` (2025-09-17). It lists what the public
 headers offer, what each function really does at that commit (read from the
 code, not only from comments), and the traps we confirmed by running code.
+If the submodule has moved past `5101769`, treat the details as possibly stale
+(section 22 lists what to re-check).
 
 Read it before writing parallel code in this repository. Check here before you
 write a loop or a helper of your own: ParlayLib often already has the primitive,
@@ -766,10 +768,16 @@ parlay::parallel_for(0, frontier.size(), [&](size_t i) {
                parent[v].compare_exchange_strong(expect, u);
     out[k] = won ? v : NO_PARENT;  // VertexId is trivial: a plain store is fine
   }
-}, 1);                             // granularity 1: degrees are skewed
+}, 1);  // granularity 1 only for skewed-degree graphs; see the note below
 frontier = parlay::filter(out, [](VertexId v) { return v != NO_PARENT; });
 ```
 
+- The granularity `1` above forks once per frontier vertex. That pays off
+  when degrees are skewed (social or web graphs). On road graphs such as
+  `africa_sym`, where degrees are small and nearly uniform and frontiers hold
+  thousands of vertices, the forks can cost more than the loop body. There,
+  use a small constant, the default granularity or `blocked_for` (section
+  20.6), and measure.
 - `scan` over a `delayed_map` gives per-vertex output offsets with one
   allocation. `EdgeId` is 64-bit, so the offsets cannot overflow.
 - (not measured) `scan` reads its input twice, once in the per-block reduce
@@ -837,7 +845,14 @@ Usually the cheapest option is to avoid duplicates altogether (CAS claim, or a
    on `&s[i]` keeps the array copyable and trivially initialized (verified
    `__atomic_exchange_n` on a `sequence<unsigned char>` element). ParlayLib's
    own `hash_numeric::cas` instead uses `reinterpret_cast<std::atomic<T>*>`,
-   which is technically undefined behavior.
+   which is technically undefined behavior. Once one thread may update an
+   element with a builtin, every concurrent access to that element must go
+   through a builtin as well: use `__atomic_load_n(&dist[v],
+   __ATOMIC_RELAXED)` to read, not plain `dist[v]`. A plain read racing with
+   `__atomic_compare_exchange_n` is a data race; TSan reported it, and it
+   reported nothing once the read used `__atomic_load_n` (verified). Plain
+   accesses are fine only in phases where no other thread writes, such as
+   initialization before the parallel loop.
 3. Load and compare before attempting the CAS, so that losing threads do not
    take the cache line exclusively. `write_min` does this, but both its load
    and its CAS are `seq_cst` (`utilities.h:248-254`). Write your own loop with
@@ -993,7 +1008,15 @@ Each item was verified by running code unless marked "(code reading)".
 
 ## 22. Verification notes
 
-Scratch programs lived in `/tmp/parlay-ref/` (outside the repository).
+Scratch programs lived in `/tmp/parlay-ref/` (outside the repository), so
+they are not available to re-run. **Every claim in this file holds for commit
+`5101769` only. After bumping `external/parlaylib`, re-check the claims that
+the project relies on before trusting them**, at least: the element type
+`reduce` returns (section 6), the `find_end` and `adjacent_find` bugs
+(section 8), the allocation counts of the filter and pack variants (section
+7), the stability table (section 9), `PARLAY_NUM_THREADS` parsing (section
+15), and the section 20.1 example.
+
 Compiler: `clang++-20 -std=c++17 -O2 -isystem external/parlaylib/include
 -pthread` on a 24-thread machine. Results quoted in this file come from these
 runs:
