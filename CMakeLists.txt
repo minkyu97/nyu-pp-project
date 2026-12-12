@@ -92,6 +92,7 @@ vgc_add_executable(test_bfs_seq tests/test_bfs_seq.cpp)
 vgc_add_executable(test_checker tests/test_checker.cpp)
 vgc_add_executable(test_testing tests/test_testing.cpp)
 vgc_add_executable(test_bfs_frontier tests/test_bfs_frontier.cpp)
+vgc_add_executable(test_bfs_vgc tests/test_bfs_vgc.cpp)
 vgc_add_executable(test_bench tests/test_bench.cpp)
 vgc_add_executable(test_reach_vgc tests/test_reach_vgc.cpp)
 
