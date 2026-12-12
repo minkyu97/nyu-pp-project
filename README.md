@@ -203,7 +203,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |

@@ -438,12 +438,13 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
     st.rounds++;
     st.max_frontier = std::max(st.max_frontier, f);
     st.frontier_total += f;
+    // max_d is per round: reset it every round, recorded or not.
+    Dist max_d = -1;
+    for (VgcWorker& w : ws)
+      max_d = std::max(max_d, std::exchange(w.max_d, -1));
     if (st.keep_sizes) {
       st.frontier_sizes.push_back(f);
       st.frontier_low.push_back(low);
-      Dist max_d = -1;
-      for (VgcWorker& w : ws)
-        max_d = std::max(max_d, std::exchange(w.max_d, -1));
       st.max_ahead.push_back(max_d < 0 ? -1 : max_d - low);
     }
     frontier = collect(ws, &VgcWorker::next, vg.d, &low);

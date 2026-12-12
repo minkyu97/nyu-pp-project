@@ -292,7 +292,8 @@ static void test_vgc(const std::vector<Case>& cs) {
       EXPECT(value(out, "max_frontier") == num(e.max_frontier));
       EXPECT(value(out, "edges_examined") == num(e.edges));
       EXPECT(value(out, "expansions") == num(e.reached));
-      EXPECT(value(out, "decreases") == "0" && value(out, "capped") == "0");
+      EXPECT(value(out, "decreases") == "0" && value(out, "capped") == "0" &&
+             value(out, "stale") == "0");
     }
   }
 
@@ -324,6 +325,7 @@ static void test_vgc(const std::vector<Case>& cs) {
                                          "decreases",
                                          "capped",
                                          "deferred",
+                                         "stale",
                                          "reached",
                                          "levels",
                                          "edges_traversed",

@@ -163,7 +163,8 @@ static constexpr Impl IMPLS[] = {
                  {"expansions", st.expansions},
                  {"decreases", st.decreases},
                  {"capped", st.capped},
-                 {"deferred", st.deferred}}};
+                 {"deferred", st.deferred},
+                 {"stale", st.stale}}};
        return dist;
      },
      nullptr},
