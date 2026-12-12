@@ -5,6 +5,12 @@ process; the log has each run's full output), and PDFs made from them by
 `scripts/plot_sweep.py`. All were measured on crunchy2 (AMD Opteron 6272,
 64 cores, 8 NUMA nodes); see bd memory `crunchy2`.
 
+**Every file listed below is a C++17 build and is superseded.** On
+2026-12-12 the project moved to C++20 (PR #18), which changes ParlayLib's
+idle-worker wake path (`std::atomic_wait`), so all experiments are re-run on
+main under C++20 (nyu-pp-project-ckpt.21). These C++17 files are kept for
+reference only; the report and slides must not quote them.
+
 ## Preliminary files (2026-12-12; not report numbers)
 
 These come from earlier versions of `run_sweep.sh`, so their headers differ
@@ -37,7 +43,7 @@ the same rev:
 `plot_sweep.py` keeps it apart (os-slack, `rev=c516594`), and never divides
 f80131c runs by it.
 
-## Final sweep (ckpt.5, 2026-12-12)
+## Final sweep (ckpt.5, 2026-12-12; C++17, superseded)
 
 bench rev ca5a206 (branch `vgc-all`), 1 ns timer slack, `--warmup 2
 --repeat 5`. Implementations: seq and seq-prefetch at 1 worker; frontier (a),
@@ -57,7 +63,7 @@ has no NOISY entry. The value is the minimum over two clean processes for 33
 settings and over one for the other 97 (the other process was noisy, mostly
 another user's jobs during pass 1).
 
-## Tau and depth study (ckpt.6, 2026-12-12)
+## Tau and depth study (ckpt.6, 2026-12-12; C++17, superseded)
 
 Same build and slack as the final sweep (ca5a206, 1 ns), `--warmup 2
 --repeat 3`, one process per setting, parameter values in shuffled order.
