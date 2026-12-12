@@ -55,7 +55,7 @@ inline constexpr EdgeId VGC_HEAVY_DEGREE = 1024;
 // that worker's state; tasks that fork (the edge chunks of a heavy vertex)
 // touch none of it while their children run. The main thread reads it after
 // the round's parallel_for has joined.
-struct alignas(64) VgcWorker {
+struct alignas(64) ReachWorker {
   std::vector<VertexId> queue; // FIFO queue of the current local search
   std::vector<VertexId> next;  // this worker's part of the next frontier
   EdgeId edges = 0;
@@ -87,7 +87,7 @@ inline size_t claim_targets(Reach* reach, const VertexId* adj, EdgeId lo,
 // frontier: those left in the queue when the budget runs out, and heavy ones,
 // which it never expands.
 inline void local_search(const EdgeId* off, const VertexId* adj, Reach* reach,
-                         size_t tau, EdgeId lo, EdgeId hi, VgcWorker& w) {
+                         size_t tau, EdgeId lo, EdgeId hi, ReachWorker& w) {
   std::vector<VertexId>& q = w.queue;
   q.clear();
   size_t claimed = claim_targets(reach, adj, lo, hi, q);
@@ -136,7 +136,7 @@ inline void local_search(const EdgeId* off, const VertexId* adj, Reach* reach,
 // it contains every reachable vertex.
 inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
                                          ReachStats* stats = nullptr) {
-  using detail::VgcWorker;
+  using detail::ReachWorker;
   if (s >= g.n)
     die("reach_vgc: source " + std::to_string(s) +
         " is not < n = " + std::to_string(g.n));
@@ -148,8 +148,8 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
   const VertexId* adj = g.edges.data();
   Reach* r = reach.data();
 
-  std::vector<VgcWorker> workers(parlay::num_workers());
-  VgcWorker* ws = workers.data();
+  std::vector<ReachWorker> workers(parlay::num_workers());
+  ReachWorker* ws = workers.data();
   ReachStats st;
   st.keep_sizes = stats != nullptr && stats->keep_sizes;
   parlay::sequence<VertexId> frontier(1, s);
@@ -178,7 +178,7 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
     st.frontier_total += frontier.size();
     if (st.keep_sizes)
       st.frontier_sizes.push_back(frontier.size());
-    for (VgcWorker& w : workers) {
+    for (ReachWorker& w : workers) {
       st.edges_examined += w.edges;
       st.searches += w.searches;
       st.budget_stops += w.budget_stops;
@@ -189,7 +189,7 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
     frontier = parlay::flatten(parlay::tabulate(workers.size(), [&](size_t i) {
       return parlay::make_slice(workers[i].next);
     }));
-    for (VgcWorker& w : workers)
+    for (ReachWorker& w : workers)
       w.next.clear();
   }
   if (stats != nullptr)
