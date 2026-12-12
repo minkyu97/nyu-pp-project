@@ -2,7 +2,8 @@
 //
 // Shared helpers for the tests, each of which is one program: checks that
 // report a failure and go on, skipped cases, the summary line that ends main,
-// a temporary directory, and child processes for code paths that exit.
+// a temporary directory, whether a huge allocation can succeed, and child
+// processes for code paths that exit.
 #pragma once
 
 #include <algorithm>
@@ -17,6 +18,7 @@
 #include <filesystem>
 #include <poll.h>
 #include <string>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <system_error>
 #include <thread>
@@ -147,6 +149,19 @@ inline const std::string& tmp_dir() {
 
 inline std::string tmp_path(const std::string& name) {
   return tmp_dir() + "/" + name;
+}
+
+// True if a private anonymous mapping of the given size can be created.
+// Without MAP_NORESERVE it goes through the same overcommit accounting as a
+// heap allocation of that size, which with vm.overcommit_memory = 0 fails
+// (bad_alloc, or an AddressSanitizer abort) above RAM + swap.
+inline bool can_reserve(size_t bytes) {
+  void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (p == MAP_FAILED)
+    return false;
+  munmap(p, bytes);
+  return true;
 }
 
 // How a child process ended and what it wrote.

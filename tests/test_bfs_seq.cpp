@@ -12,7 +12,6 @@
 #include <cstring>
 #include <random>
 #include <string>
-#include <sys/mman.h>
 #include <utility>
 #include <vector>
 
@@ -21,21 +20,25 @@
 #include "bfs_common.h"
 #include "bfs_seq.h"
 #include "graph.h"
-#include "graph_io.h"
+#include "graph_testing.h"
 #include "testing.h"
 
 using vgc::Dist;
 using vgc::EdgeId;
 using vgc::Graph;
 using vgc::VertexId;
+using vgc::testing::can_reserve;
+using vgc::testing::EdgeList;
 using vgc::testing::expect_died;
 using vgc::testing::fail;
 using vgc::testing::finish;
+using vgc::testing::from_edges;
+using vgc::testing::random_edges;
 using vgc::testing::run_child;
 using vgc::testing::self_path;
 using vgc::testing::skip;
+using vgc::testing::symmetric;
 
-using EdgeList = std::vector<std::pair<VertexId, VertexId>>;
 using Dists = std::vector<Dist>;
 
 // Expected distances below write UNREACHED as -1.
@@ -56,38 +59,6 @@ static const Function* fn = &FUNCTIONS[0];
 
 static parlay::sequence<Dist> bfs(const Graph& g, VertexId s) {
   return fn->run(g, s);
-}
-
-// CSR graph with the edges of es; each vertex keeps its out-edges in the
-// order they appear in es.
-static Graph from_edges(size_t n, const EdgeList& es) {
-  Graph g;
-  g.n = n;
-  g.m = es.size();
-  g.offsets = parlay::sequence<EdgeId>(n + 1, 0);
-  for (auto [u, v] : es)
-    g.offsets[u + 1]++;
-  for (size_t v = 0; v < n; v++)
-    g.offsets[v + 1] += g.offsets[v];
-  g.edges = parlay::sequence<VertexId>(es.size());
-  std::vector<EdgeId> pos(g.offsets.begin(), g.offsets.end() - 1);
-  for (auto [u, v] : es)
-    g.edges[pos[u]++] = v;
-  std::string err = vgc::graph_error(g);
-  if (!err.empty()) {
-    fprintf(stderr, "test bug: invalid graph: %s\n", err.c_str());
-    std::exit(2);
-  }
-  return g;
-}
-
-static EdgeList symmetric(const EdgeList& es) {
-  EdgeList out;
-  for (auto [u, v] : es) {
-    out.push_back({u, v});
-    out.push_back({v, u});
-  }
-  return out;
 }
 
 // Reports the first mismatch, if any.
@@ -285,14 +256,6 @@ static void cross_check(size_t n, const EdgeList& es, VertexId s,
     (x < 0 ? missed : reached)++;
 }
 
-static EdgeList random_edges(std::mt19937_64& rng, size_t n, size_t m) {
-  EdgeList es;
-  for (size_t i = 0; i < m; i++)
-    es.push_back(
-        {static_cast<VertexId>(rng() % n), static_cast<VertexId>(rng() % n)});
-  return es;
-}
-
 static void test_random() {
   const uint64_t seed = 20261128;
   std::mt19937_64 rng(seed);
@@ -383,19 +346,6 @@ static void test_hubs() {
   printf("hubs: %d graphs, %zu reached and %zu unreached vertices checked\n",
          trials, reached, missed);
   EXPECT(reached > 100000 && missed > 100000);
-}
-
-// True if a private anonymous mapping of the given size can be created.
-// Without MAP_NORESERVE it goes through the same overcommit accounting as a
-// heap allocation of that size, which with vm.overcommit_memory = 0 fails
-// (bad_alloc, or an AddressSanitizer abort) above RAM + swap.
-static bool can_reserve(size_t bytes) {
-  void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE,
-                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  if (p == MAP_FAILED)
-    return false;
-  munmap(p, bytes);
-  return true;
 }
 
 static void test_huge_m() {

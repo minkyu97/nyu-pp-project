@@ -91,6 +91,7 @@ vgc_add_executable(test_graph_io tests/test_graph_io.cpp)
 vgc_add_executable(test_bfs_seq tests/test_bfs_seq.cpp)
 vgc_add_executable(test_checker tests/test_checker.cpp)
 vgc_add_executable(test_testing tests/test_testing.cpp)
+vgc_add_executable(test_bfs_frontier tests/test_bfs_frontier.cpp)
 vgc_add_executable(test_bench tests/test_bench.cpp)
 
 # Tests that run a tool from the build directory need it built first.
