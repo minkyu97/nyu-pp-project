@@ -149,7 +149,7 @@ static std::string show(const std::vector<std::string>& args) {
   const std::string& tmp = vgc::testing::tmp_dir();
   std::string s = "bench";
   for (const std::string& a : args)
-    s += " " + (a.rfind(tmp, 0) == 0 ? "$TMP" + a.substr(tmp.size()) : a);
+    s += " " + (a.starts_with(tmp) ? "$TMP" + a.substr(tmp.size()) : a);
   return s;
 }
 

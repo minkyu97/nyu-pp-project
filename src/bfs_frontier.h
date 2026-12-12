@@ -67,11 +67,10 @@ inline parlay::sequence<Dist> bfs_frontier(const Graph& g, VertexId s,
   detail::check_bfs_args(g, s, "bfs_frontier");
   parlay::sequence<Dist> dist(g.n, UNREACHED);
   dist[s] = 0;
-  // In place of C++20's std::atomic_ref.
-  static_assert(sizeof(std::atomic<Dist>) == sizeof(Dist) &&
-                alignof(std::atomic<Dist>) == alignof(Dist) &&
-                std::atomic<Dist>::is_always_lock_free);
-  auto* d = reinterpret_cast<std::atomic<Dist>*>(dist.data());
+  // Entries are claimed through std::atomic_ref while the rounds run.
+  static_assert(std::atomic_ref<Dist>::is_always_lock_free &&
+                alignof(Dist) >= std::atomic_ref<Dist>::required_alignment);
+  Dist* d = dist.data();
   const EdgeId* off = g.offsets.data();
   const VertexId* adj = g.edges.data();
 
@@ -95,9 +94,10 @@ inline parlay::sequence<Dist> bfs_frontier(const Graph& g, VertexId s,
               0, off[f[i] + 1] - first,
               [a, o, d, next](size_t j) {
                 VertexId v = a[j];
+                std::atomic_ref<Dist> dv(d[v]);
                 Dist old = UNREACHED;
-                bool won = d[v].load(std::memory_order_relaxed) == UNREACHED &&
-                           d[v].compare_exchange_strong(
+                bool won = dv.load(std::memory_order_relaxed) == UNREACHED &&
+                           dv.compare_exchange_strong(
                                old, next, std::memory_order_relaxed);
                 o[j] = won ? v : NO_VERTEX;
               },
