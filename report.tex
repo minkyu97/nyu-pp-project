@@ -7,6 +7,12 @@
 \usepackage{booktabs}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\definecolor{impla}{HTML}{257DE0}
+\definecolor{implb}{HTML}{F47230}
+\definecolor{implc}{HTML}{00B894}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.25em}
@@ -62,8 +68,7 @@ $\tau$ is a base-case size, as in ordinary (horizontal) granularity control,
 but it is set by hand, and [1] leaves choosing it automatically to future
 work, while for horizontal granularity the runtime can make that
 choice~[3]. I implemented a frontier BFS and VGC reachability and BFS in C++17
-with ParlayLib, measured where and why VGC helps, and studied how $\tau$ trades
-rounds against redundant work.
+with ParlayLib and measured where and why VGC helps.
 
 \head{Problem and input/output}
 \emph{Input:} a directed graph with $n$ vertices and $m$ edges in CSR form and
@@ -102,7 +107,6 @@ neighbor's $\dist$. \code{bfs\_seq\_prefetch} computes the same output
 and software-prefetches these along the queue: offsets 24 entries ahead,
 $\dist$ and the first adjacency line 12 ahead, the neighbors' $\dist$ 6 ahead,
 and $\dist$ 16 edges ahead in the edge loop (tuned on a laptop only).
-Speedups are reported against both.
 
 \head{(a) Round-synchronous frontier BFS}
 \code{bfs\_frontier} (\code{src/bfs\_frontier.h}) keeps the vertices at
@@ -135,63 +139,134 @@ so its distances are not final: a shorter path found later must lower
 $\dist[v]$ (atomic write-min) and re-expand $v$. These re-relaxations are edge
 visits that (a) never makes; a larger $\tau$ removes more rounds but allows
 more of them, the trade-off the $\tau$ study measures.
-\placeholder{\code{src/bfs\_vgc.h} (issue ckpt.4): search order, write-min and
-re-insertion rule, termination, statistics (rounds, edge visits), tests.}
+\placeholder{\code{src/bfs\_vgc.h} (ckpt.4): search order, write-min and
+re-insertion, depth cap, termination, tests.}
 
 \head{Experimental setup}
 Courant \code{crunchy2}: 4 AMD Opteron 6272 sockets, 64 cores (one thread
 each), 8 NUMA nodes, 251\,GB, GCC 11.5, Release build, \code{-march=native}.
-Graphs from the PASGAL dataset~[2] (\code{\_sym}: every edge in both
-directions); grid\_1000\_100000 is a $1000\times10^5$ grid that wraps around,
-with 297.4M of its $4\cdot10^8$ directed edges kept:
-\begin{center}\footnotesize
-\begin{tabular}{@{}lrrr@{\qquad}lrrr@{}}
-\toprule
-Graph & $n$ & $m$ & $D$ & Graph & $n$ & $m$ & $D$ \\
-\midrule
-roadNet-CA\_sym (road)  & 1.97M & 5.53M  & 727 & grid\_1000\_100000 (grid) & 100M & 297M & 59{,}049 \\
-africa\_sym (road)      & 33.5M & 88.9M  & 3{,}312 & soc-LiveJournal1 (social) & 4.85M & 69.0M & 14 \\
-north-america\_sym (road) & 87.0M & 220M & 4{,}054 & & & & \\
-\bottomrule
-\end{tabular}
-\end{center}
-The source is the vertex of highest out-degree, smallest id on ties. One driver, \code{bench}, times one
-call per run, including the allocation of the output and work arrays. The
-worker count is set only by \code{PARLAY\_NUM\_THREADS}, one process per count,
-without pinning; the sequential baselines run with 1 worker. Untimed warm-up
-calls come first, since the first call pays the page faults of fresh arrays,
-and all runs are on an otherwise idle machine. Warm-up time, repeats, the
-statistic reported and the worker counts: \tbd.
+Graphs from the PASGAL dataset~[2] ($n$, $m$): road networks roadNet-CA
+(1.97M, 5.53M), africa (33.5M, 88.9M) and north-america (87.0M, 220M), all
+symmetric; grid\_1000\_100000 (100M, 297M), a directed $1000\times10^5$ grid
+that wraps around; and the small-diameter control soc-LiveJournal1 (4.85M,
+69.0M, directed). The source is the vertex of highest out-degree. \code{bench}
+times one call per run, including the allocation of the output and work
+arrays. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
+process per count, without pinning; the baselines run with 1 worker.
+Warm-up calls for 2\,s (the first call pays the page faults of fresh arrays)
+precede 5 timed runs, at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
+commit \code{ca5a206}). Other users share crunchy2, so every setting ran in
+two passes in opposite orders (plus reruns), and a process counts only if at
+most 2 other CPUs were busy on average while it ran.
 \emph{Timer slack.} A ParlayLib worker waiting at a join sleeps $100P$\,ns
 ($P$ workers) after every $200P$ failed steal attempts, but Linux may delay
 the wake-up by the thread's timer slack, 50\,$\mu$s by default. A frontier BFS
-waits at joins in every round and has many rounds on these graphs, so
-\code{bench} sets the slack to
-1\,ns with \code{prctl(PR\_SET\_TIMERSLACK, 1)} before ParlayLib starts
-(\code{--os-timer-slack} keeps the default; effect on (a): \tbd).
+waits at joins in every round, so \code{bench} sets the slack to 1\,ns
+(\code{prctl}) before ParlayLib starts; \code{--os-timer-slack} keeps 50\,$\mu$s.
 
 \head{Results}
-\placeholder[1.1in]{Table: time of \code{bfs\_seq} and
-\code{bfs\_seq\_prefetch} at 1 worker and of (a), (b), (c) at 64 workers on
-the five graphs, with speedup over both baselines (issue ckpt.5).}
-\placeholder[2.1in]{Figure (left): speedup over \code{bfs\_seq} against
-workers, 1 to 64, for (a), (b), (c), one line style per implementation, one
-panel per graph class. Figure (right): $\tau$ study, below.}
+Table~1 and Figure~1. Every time is the minimum of 5 timed runs, and the
+minimum over the clean bench processes of that setting; all 274 runs passed
+the checker.
+\begin{center}\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{\quad}rrrr@{\quad}rrr@{\quad}r@{}}
+\toprule
+& \multicolumn{2}{c}{1 worker (s)} & \multicolumn{3}{c}{best speedup over \code{seq} (workers)}
+& (c) over & \multicolumn{3}{c}{rounds at 64} & (c) edges \\
+Graph & \code{seq} & \code{prefetch} & (a) & (b) & (c) & \code{prefetch}
+& (a) & (b) & (c) & at 64 \\
+\midrule
+roadNet-CA     & 0.0831 & 0.0895 & 1.01 (16) & 6.35 (64) & 3.50 (48) & 3.77 (48) & 727 & 40 & 24 & 1.27 \\
+soc-LiveJournal1 & 0.7605 & 0.6062 & 5.43 (64) & 9.60 (64) & 4.08 (48) & 3.25 (48) & 14 & 4 & 3 & 1.33 \\
+africa         & 3.3417 & 2.4149 & 2.99 (48) & 5.12 (32) & 8.57 (64) & 6.20 (64) & 3{,}312 & 120 & 104 & 1.14 \\
+north-america  & 9.7829 & 7.1460 & 4.13 (48) & 6.64 (32) & 9.86 (64) & 7.20 (64) & 4{,}054 & 177 & 128 & 1.14 \\
+grid           & 5.0855 & 5.5554 & 0.84 (16) & 7.78 (64) & 7.15 (64) & 7.81 (64) & 59{,}049 & 1{,}652 & 1{,}846 & 1.03 \\
+\bottomrule
+\end{tabular}\\[0.2em]
+Table 1: (b) is reachability only. (c) edges: edges examined by (c) over those
+of (a) and \code{bfs\_seq}.
+\end{center}
+\begin{center}
+\begin{tikzpicture}
+  \begin{groupplot}[
+      group style={group size=5 by 1, horizontal sep=0.75cm},
+      width=1.08in, height=0.8in, scale only axis,
+      xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
+      ymin=0.35, ymax=12, xtick={1,4,16,64}, ytick={0.5,1,2,5,10},
+      yticklabels={0.5,1,2,5,10}, xticklabels={1,4,16,64},
+      tick label style={font=\scriptsize}, label style={font=\scriptsize},
+      title style={font=\scriptsize, yshift=-1ex}, every axis plot/.append
+      style={thick, mark size=1.2pt}, ymajorgrids, grid style={black!10},
+      xlabel={workers}, legend style={font=\scriptsize, draw=none,
+      legend columns=3, at={(0,1.22)}, anchor=south west}]
+    \nextgroupplot[title={roadNet-CA}, ylabel={speedup over \code{bfs\_seq}}]
+    \addplot[impla, mark=*] coordinates {(1,0.49) (2,0.74) (4,0.86) (8,0.97) (16,1.01) (32,0.90) (48,0.71) (64,0.62)};
+    \addlegendentry{(a) frontier BFS}
+    \addplot[implb, mark=square*] coordinates {(1,0.77) (2,1.33) (4,2.19) (8,3.15) (16,4.60) (32,6.20) (48,6.03) (64,6.35)};
+    \addlegendentry{(b) VGC reachability, $\tau=512$}
+    \addplot[implc, mark=triangle*] coordinates {(1,0.50) (2,0.83) (4,1.30) (8,2.01) (16,2.75) (32,3.31) (48,3.50) (64,3.28)};
+    \addlegendentry{(c) VGC BFS, $\tau=512$, depth 32}
+    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+    \nextgroupplot[title={soc-LiveJournal1}]
+    \addplot[impla, mark=*] coordinates {(1,0.55) (2,0.86) (4,1.50) (8,2.58) (16,4.07) (32,5.41) (48,4.87) (64,5.43)};
+    \addplot[implb, mark=square*] coordinates {(1,0.80) (2,1.10) (4,2.09) (8,3.39) (16,5.77) (32,6.93) (48,8.40) (64,9.60)};
+    \addplot[implc, mark=triangle*] coordinates {(1,0.76) (2,0.95) (4,1.10) (8,1.81) (16,3.05) (32,3.82) (48,4.08) (64,2.66)};
+    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+    \nextgroupplot[title={africa}]
+    \addplot[impla, mark=*] coordinates {(1,0.45) (2,0.72) (4,1.04) (8,1.62) (16,2.41) (32,2.82) (48,2.99) (64,2.71)};
+    \addplot[implb, mark=square*] coordinates {(1,0.52) (2,0.82) (4,1.45) (8,2.71) (16,4.21) (32,5.12) (48,4.85) (64,4.96)};
+    \addplot[implc, mark=triangle*] coordinates {(1,0.63) (2,1.08) (4,1.90) (8,3.22) (16,5.14) (32,7.49) (48,8.04) (64,8.57)};
+    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+    \nextgroupplot[title={north-america}]
+    \addplot[impla, mark=*] coordinates {(1,0.41) (2,0.71) (4,1.15) (8,1.82) (16,2.85) (32,3.95) (48,4.13) (64,3.79)};
+    \addplot[implb, mark=square*] coordinates {(1,0.50) (2,0.79) (4,1.48) (8,2.66) (16,4.77) (32,6.64) (48,5.44) (64,5.85)};
+    \addplot[implc, mark=triangle*] coordinates {(1,0.65) (2,1.07) (4,2.00) (8,3.40) (16,5.71) (32,8.93) (48,8.89) (64,9.86)};
+    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+    \nextgroupplot[title={grid}]
+    \addplot[impla, mark=*] coordinates {(1,0.43) (2,0.68) (4,0.68) (8,0.78) (16,0.84) (32,0.75) (48,0.67) (64,0.58)};
+    \addplot[implb, mark=square*] coordinates {(1,0.85) (2,1.48) (4,2.35) (8,3.65) (16,5.65) (32,7.31) (48,6.75) (64,7.78)};
+    \addplot[implc, mark=triangle*] coordinates {(1,0.39) (2,0.70) (4,1.24) (8,2.10) (16,3.62) (32,5.53) (48,6.50) (64,7.15)};
+    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+  \end{groupplot}
+\end{tikzpicture}
+{\footnotesize Figure 1: speedup over \code{bfs\_seq} (log) against workers
+(log), from \code{results/final/table.txt}; dashed: $1\times$.}
+\end{center}
 
 \head{Analysis}
-\placeholder[0.8in]{Rounds and edges examined of (a), (b), (c) per graph, and
-the cause on every graph where a parallel version does not beat the
-baseline: synchronization per round against work per round, re-relaxations of
-(c), memory bandwidth. Optional: scheduler-augmentation profile~[4] (issue
-ckpt.7). Issue ckpt.9.}
+\emph{(a) is bounded by its rounds.} It examines exactly the edges
+\code{bfs\_seq} does, but in $D$ rounds, and at 1 worker its prefix sum,
+buffer and \code{filter} make it 1.8--2.4$\times$ slower than \code{bfs\_seq}.
+The grid averages $292.9\text{M}/59{,}049 = 4{,}960$ edges per round, which
+\code{bfs\_seq} processes in 86\,$\mu$s at its average rate; (a) averages
+103\,$\mu$s per round at its best (6.08\,s, 16 workers) and loses at every
+worker count. roadNet-CA (7{,}594 edges per round) only breaks even, while africa
+(24{,}661) and north-america (53{,}916) have enough work per round for
+3.0--4.1$\times$. On these four graphs (a) is slower at 64 workers than at 48,
+consistent with a per-round cost that grows with the workers.
+\emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
+levels per round cuts the rounds 30--32$\times$ on the large-diameter graphs,
+for 3\% (grid), 14\% (africa, north-america) and 27\% (roadNet-CA) more
+edge visits at 64 workers; these are re-expansions after write-min lowered a distance, and on the
+road graphs they grow with the worker count (africa: 2.4\% at 1 worker, 14\% at
+64). On africa, north-america and the grid that gives 7.1--9.9$\times$ over
+\code{bfs\_seq} and 6.2--7.8$\times$ over \code{bfs\_seq\_prefetch} at 64
+workers. On roadNet-CA the whole BFS
+takes 83\,ms sequentially, and (c) stops at 3.5$\times$. On
+soc-LiveJournal1, with 14 levels, there are few rounds to save; (c) pays
+33\% extra edge visits at 64 workers and drops to 2.66$\times$ (one clean
+process), below the 5.43$\times$ of (a). (b) does no extra work, yet it peaks
+at 32 workers on africa and north-america and is slower there than (c), for
+reasons we did not analyse.
 
 \head{Choice of $\tau$ in VGC BFS}
-\placeholder[0.5in]{For (c) at 64 workers on a road graph and the grid: time,
+\placeholder[0.4in]{For (c) at 64 workers on a road graph and the grid: time,
 rounds and edge visits per $m$ against $\tau$ over powers of two; best $\tau$
 and how flat the optimum is (issue ckpt.6).}
 
 \head{Conclusion}
-\placeholder[0.4in]{Where VGC beats the sequential baseline and where not, and
+\placeholder[0.3in]{Where VGC beats the sequential baseline and where not, and
 what the $\tau$ study implies for choosing $\tau$ automatically.}
 
 {\footnotesize
