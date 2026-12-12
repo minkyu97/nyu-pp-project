@@ -194,12 +194,26 @@ inline bool vgc_less(Dist a, Dist b) {
   return static_cast<uint32_t>(a) < static_cast<uint32_t>(b);
 }
 
+// While a round runs, every access to a distance goes through dist_load() or
+// write_min(), which use std::atomic_ref: a plain read racing with an atomic
+// write is a data race. The orderings are relaxed, as in bfs_frontier.
+static_assert(std::atomic_ref<Dist>::is_always_lock_free &&
+              alignof(Dist) >= std::atomic_ref<Dist>::required_alignment);
+
+// *p, read atomically. std::atomic_ref of a const type is C++26, hence the
+// const_cast; a relaxed load does not write to *p.
+inline Dist dist_load(const Dist* p) {
+  return std::atomic_ref<Dist>(*const_cast<Dist*>(p))
+      .load(std::memory_order_relaxed);
+}
+
 // Lowers *p to d if d is smaller, UNREACHED being infinity. Returns whether
 // it did; then old is the value it replaced.
-inline bool write_min(std::atomic<Dist>* p, Dist d, Dist& old) {
-  old = p->load(std::memory_order_relaxed);
+inline bool write_min(Dist* p, Dist d, Dist& old) {
+  std::atomic_ref<Dist> a(*p);
+  old = a.load(std::memory_order_relaxed);
   while (vgc_less(d, old))
-    if (p->compare_exchange_weak(old, d, std::memory_order_relaxed))
+    if (a.compare_exchange_weak(old, d, std::memory_order_relaxed))
       return true;
   return false;
 }
@@ -233,7 +247,7 @@ struct VgcParams {
 struct VgcGraph {
   const EdgeId* off;
   const VertexId* adj;
-  std::atomic<Dist>* d;
+  Dist* d;
 };
 
 // Removes the stale entries of every worker's buffer `member`, and returns
@@ -241,7 +255,7 @@ struct VgcGraph {
 // distance in it (UNREACHED if it is empty).
 inline parlay::sequence<VgcEntry>
 collect(std::vector<VgcWorker>& ws, std::vector<VgcEntry> VgcWorker::* member,
-        const std::atomic<Dist>* d, Dist* low) {
+        const Dist* d, Dist* low) {
   const size_t p = ws.size();
   parlay::parallel_for(
       0, p,
@@ -250,7 +264,7 @@ collect(std::vector<VgcWorker>& ws, std::vector<VgcEntry> VgcWorker::* member,
         size_t k = 0;
         Dist lo = UNREACHED;
         for (VgcEntry e : b)
-          if (d[e.v].load(std::memory_order_relaxed) == e.d) {
+          if (dist_load(d + e.v) == e.d) {
             b[k++] = e;
             lo = vgc_less(e.d, lo) ? e.d : lo;
           }
@@ -290,7 +304,7 @@ inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
                        size_t ns, size_t budget, Dist limit) {
   const EdgeId* off = g.off;
   const VertexId* adj = g.adj;
-  std::atomic<Dist>* d = g.d;
+  Dist* d = g.d;
   std::vector<VgcEntry>& q = w.queue;
   std::sort(seeds, seeds + ns,
             [](VgcEntry a, VgcEntry b) { return a.d < b.d; });
@@ -326,7 +340,7 @@ inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
       ahead(q.data(), head, q.size());
       e = q[head++];
     }
-    if (vgc_less(d[e.v].load(std::memory_order_relaxed), e.d)) {
+    if (vgc_less(dist_load(d + e.v), e.d)) {
       w.stale++;
       continue;
     }
@@ -369,12 +383,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
     die("bfs_vgc: depth must be at least 1");
   parlay::sequence<Dist> dist(g.n, UNREACHED);
   dist[s] = 0;
-  // In place of C++20's std::atomic_ref, as in bfs_frontier.
-  static_assert(sizeof(std::atomic<Dist>) == sizeof(Dist) &&
-                alignof(std::atomic<Dist>) == alignof(Dist) &&
-                std::atomic<Dist>::is_always_lock_free);
-  const VgcGraph vg{g.offsets.data(), g.edges.data(),
-                    reinterpret_cast<std::atomic<Dist>*>(dist.data())};
+  const VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data()};
 
   std::vector<VgcWorker> ws(parlay::num_workers());
   const size_t max_tasks = std::max<size_t>(

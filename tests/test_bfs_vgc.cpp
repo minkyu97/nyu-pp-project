@@ -8,7 +8,6 @@
 // bfs_vgc must die run as `test_bfs_vgc --source <n> <s>` (path graph on n
 // vertices), `--tau <t>`, `--depth <d>` or `--too-many`.
 #include <algorithm>
-#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -663,8 +662,7 @@ static void test_search_order(size_t workers) {
     for (auto e : seeds)
       dist[e.v] = e.d;
     vgc::detail::VgcWorker w;
-    vgc::detail::VgcGraph vg{g.offsets.data(), g.edges.data(),
-                             reinterpret_cast<std::atomic<Dist>*>(dist.data())};
+    vgc::detail::VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data()};
     vgc::detail::vgc_search(vg, w, seeds.data(), seeds.size(), SIZE_MAX,
                             VGC_UNCAPPED);
     std::string at = "vgc_search seed " + std::to_string(seed) + " trial " +
@@ -679,9 +677,7 @@ static void test_search_order(size_t workers) {
 
 static void test_write_min() {
   const size_t cells = 16, writes = 400000;
-  parlay::sequence<std::atomic<Dist>> d(cells);
-  for (auto& x : d)
-    x.store(UNREACHED);
+  parlay::sequence<Dist> d(cells, UNREACHED);
   struct Success {
     Dist value, old;
   };
@@ -714,7 +710,7 @@ static void test_write_min() {
       ok = ok && s.old == prev && vgc::detail::vgc_less(s.value, s.old);
       prev = s.value;
     }
-    ok = ok && prev == want && d[c].load() == want;
+    ok = ok && prev == want && d[c] == want;
   }
   EXPECT(ok);
 }
