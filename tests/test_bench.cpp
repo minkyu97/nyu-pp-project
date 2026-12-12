@@ -6,9 +6,10 @@
 // test-only implementations of bench (TEST_IMPLS in apps/bench.cpp) check that
 // a wrong answer in any timed run fails the check, for distances and for
 // reachability flags, that wrong-length output and bad statistic keys end the
-// run, that --tau reaches the implementation, and that ParlayLib's workers
-// get bench's timer slack. The real reachability implementation (reach-vgc)
-// is checked like the BFS ones, with its statistics. Children run with
+// run, that --tau reaches the implementation (--tau and --depth reaching
+// bfs-vgc is checked with bfs-vgc itself), and that ParlayLib's workers
+// get bench's timer slack. The real VGC implementations (reach-vgc, bfs-vgc)
+// are checked like the BFS ones, with their statistics. Children run with
 // PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
@@ -50,10 +51,11 @@ using Lines = std::vector<std::pair<std::string, std::string>>;
 
 static const std::string BENCH =
     self_path().substr(0, self_path().rfind('/') + 1) + "bench";
-// The implementations of IMPLS in apps/bench.cpp that return distances, and
-// those that return reachability flags and take --tau, in --list order.
-static const char* const IMPLS[] = {"seq", "seq-prefetch", "frontier"};
-static const char* const REACH_IMPLS[] = {"reach-vgc"};
+// Every implementation, in the order of --list.
+static const char* const IMPLS[] = {"seq", "seq-prefetch", "frontier",
+                                    "reach-vgc", "bfs-vgc"};
+// Those that take neither --tau nor --depth.
+static const char* const PLAIN_IMPLS[] = {"seq", "seq-prefetch", "frontier"};
 
 static Graph from_edges(size_t n, const EdgeList& es) {
   Graph g;
@@ -241,7 +243,7 @@ static void test_outputs(const std::vector<Case>& cs) {
       runs.push_back({s, true});
     for (auto [s, given] : runs) {
       Expected e = expected(c.g, s);
-      for (const char* impl : IMPLS) {
+      for (const char* impl : PLAIN_IMPLS) {
         std::vector<std::string> args = {"-i", path, "--impl", impl};
         if (given)
           args.insert(args.end(), {"-s", std::to_string(s)});
@@ -263,6 +265,81 @@ static void test_outputs(const std::vector<Case>& cs) {
       }
     }
   }
+}
+
+// bfs-vgc (bfs_vgc): checked answers from every source with the defaults,
+// --tau and --depth reach it, and with --tau 1 every round is one BFS level,
+// so its statistics are those of frontier.
+static void test_vgc(const std::vector<Case>& cs) {
+  for (const Case& c : cs) {
+    std::string path = tmp_path(c.name + ".bin");
+    for (VertexId s : c.sources) {
+      Expected e = expected(c.g, s);
+      std::string src = std::to_string(s);
+      Lines out = run_ok({"-i", path, "--impl", "bfs-vgc", "-s", src});
+      if (out.empty())
+        continue;
+      expect_output(out, path, c.g, e, true);
+      EXPECT(value(out, "tau") == "512" && value(out, "depth") == "32");
+      EXPECT(value(out, "rounds") != "" && value(out, "decreases") != "");
+      out = run_ok({"-i", path, "--impl", "bfs-vgc", "-s", src, "--tau", "1",
+                    "--depth", "2147483647", "--repeat", "2"});
+      if (out.empty())
+        continue;
+      expect_output(out, path, c.g, e, true);
+      EXPECT(value(out, "tau") == "1" && value(out, "depth") == "2147483647");
+      EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
+      EXPECT(value(out, "max_frontier") == num(e.max_frontier));
+      EXPECT(value(out, "edges_examined") == num(e.edges));
+      EXPECT(value(out, "expansions") == num(e.reached));
+      EXPECT(value(out, "decreases") == "0" && value(out, "capped") == "0" &&
+             value(out, "stale") == "0");
+    }
+  }
+
+  // The keys, in order: tau and depth after impl, the statistics between
+  // the timing and the result lines.
+  const std::vector<std::string> want = {"graph",
+                                         "n",
+                                         "m",
+                                         "load_time",
+                                         "source",
+                                         "source_degree",
+                                         "source_rule",
+                                         "impl",
+                                         "tau",
+                                         "depth",
+                                         "timer_slack_ns",
+                                         "threads",
+                                         "warmup",
+                                         "repeat",
+                                         "time",
+                                         "average",
+                                         "minimum",
+                                         "maximum",
+                                         "std",
+                                         "rounds",
+                                         "max_frontier",
+                                         "edges_examined",
+                                         "expansions",
+                                         "decreases",
+                                         "capped",
+                                         "deferred",
+                                         "stale",
+                                         "reached",
+                                         "levels",
+                                         "edges_traversed",
+                                         "check",
+                                         "check_time"};
+  std::string grid = tmp_path("grid.bin");
+  setenv("PARLAY_NUM_THREADS", "2", 1);
+  Lines out = run_ok({"-i", grid, "--impl", "bfs-vgc", "--tau", "3", "--depth",
+                      "2", "--repeat", "3"});
+  setenv("PARLAY_NUM_THREADS", "1", 1);
+  EXPECT(keys(out) == want);
+  EXPECT(value(out, "tau") == "3" && value(out, "depth") == "2");
+  EXPECT(value(out, "threads") == "2" && count(out, "warning") == 0);
+  EXPECT(value(out, "check") == "ok");
 }
 
 // The default rule on graphs whose answer is known: ties go to the smallest
@@ -353,7 +430,6 @@ static void test_list() {
   EXPECT(c.status == 0 && c.err.empty());
   Lines out = parse(c.out);
   std::vector<std::string> names(std::begin(IMPLS), std::end(IMPLS));
-  names.insert(names.end(), std::begin(REACH_IMPLS), std::end(REACH_IMPLS));
   EXPECT(keys(out) == names);
   EXPECT(c.out.find("test-") == std::string::npos);
 }
@@ -381,11 +457,11 @@ static void test_errors() {
   expect_fail({"--impl", "seq"}, "missing -i" + usage);
   expect_fail({"-i", chain},
               "missing --impl (one of: seq, seq-prefetch, frontier, "
-              "reach-vgc)" +
+              "reach-vgc, bfs-vgc)" +
                   usage);
   expect_fail({"-i", chain, "--impl", "bfs"},
               "unknown --impl 'bfs'; valid names: seq, seq-prefetch, "
-              "frontier, reach-vgc" +
+              "frontier, reach-vgc, bfs-vgc" +
                   usage);
   expect_fail({"-i", chain, "--impl", "seq", "--threads", "4"},
               "unknown option '--threads'" + usage);
@@ -400,9 +476,28 @@ static void test_errors() {
   expect_fail({"-i", chain, "--impl", "seq", "--os-timer-slack", "1"},
               "unexpected argument '1'" + usage);
   // --tau only for an implementation that takes it, and at least 1.
-  for (const char* impl : IMPLS)
+  for (const char* impl : PLAIN_IMPLS)
     expect_fail({"-i", chain, "--impl", impl, "--tau", "512"},
                 "--impl " + std::string(impl) + " does not take --tau" + usage);
+  // --depth likewise, from 1 to the largest Dist.
+  for (const char* impl : PLAIN_IMPLS)
+    expect_fail({"-i", chain, "--impl", impl, "--depth", "32"},
+                "--impl " + std::string(impl) + " does not take --depth" +
+                    usage);
+  expect_fail({"-i", chain, "--impl", "test-reach", "--depth", "32"},
+              "--impl test-reach does not take --depth" + usage);
+  expect_fail({"-i", chain, "--impl", "reach-vgc", "--depth", "5"},
+              "--impl reach-vgc does not take --depth" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "0"},
+              "--depth must be at least 1" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "-1"},
+              "--depth must be at least 1" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "2147483648"},
+              "--depth: invalid value '2147483648'" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth"},
+              "missing value for --depth" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc", "--tau", "0"},
+              "--tau must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "test-reach", "--tau", "0"},
               "--tau must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "test-reach", "--tau", "-1"},
@@ -773,6 +868,7 @@ int main() {
   printf("outputs:\n");
   test_outputs(cs);
   test_default_source(cs);
+  test_vgc(cs);
   test_format();
   test_list();
   printf("expected failures:\n");

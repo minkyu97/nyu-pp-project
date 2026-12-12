@@ -37,13 +37,16 @@ using vgc::UNREACHED;
 using vgc::VertexId;
 using vgc::testing::can_reserve;
 using vgc::testing::Child;
+using vgc::testing::concat;
 using vgc::testing::EdgeList;
 using vgc::testing::expect_died;
+using vgc::testing::expect_fail;
 using vgc::testing::fail;
 using vgc::testing::finish;
 using vgc::testing::from_edges;
 using vgc::testing::random_edges;
 using vgc::testing::run_child;
+using vgc::testing::same_dist;
 using vgc::testing::self_path;
 using vgc::testing::skip;
 using vgc::testing::symmetric;
@@ -71,19 +74,6 @@ static BfsStats expected_stats(const Graph& g,
   for (size_t k : st.frontier_sizes)
     st.max_frontier = std::max(st.max_frontier, k);
   return st;
-}
-
-static bool same_dist(const parlay::sequence<Dist>& got,
-                      const parlay::sequence<Dist>& want,
-                      const std::string& what) {
-  if (got.size() != want.size())
-    return fail("%s: dist has length %zu, expected %zu", what.c_str(),
-                got.size(), want.size());
-  for (size_t v = 0; v < want.size(); v++)
-    if (got[v] != want[v])
-      return fail("%s: dist[%zu] = %d, expected %d", what.c_str(), v, got[v],
-                  want[v]);
-  return true;
 }
 
 static bool same_stats(const BfsStats& got, const BfsStats& want,
@@ -143,11 +133,6 @@ struct SmallCase {
   size_t n;
   EdgeList es;
 };
-
-static EdgeList concat(EdgeList a, const EdgeList& b) {
-  a.insert(a.end(), b.begin(), b.end());
-  return a;
-}
 
 // The hand-built graphs of test_bfs_seq, each from every source.
 static void test_small() {
@@ -400,16 +385,6 @@ static int run_suite(const char* threads, bool long_path) {
   test_frontier_offsets();
   test_huge_m();
   return finish();
-}
-
-// Runs `self args` and expects exit status 1 with an "ERROR: " message
-// containing want.
-static void expect_fail(const std::vector<std::string>& args,
-                        const std::string& want) {
-  std::string shown;
-  for (const std::string& a : args)
-    shown += (shown.empty() ? "" : " ") + a;
-  expect_died(run_child(self_path(), args), shown, 26, want);
 }
 
 static void test_bad_source() {
