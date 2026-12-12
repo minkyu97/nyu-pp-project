@@ -1,7 +1,7 @@
 # vgc_bfs
 
 Vertical granularity control for parallel reachability and BFS on
-large-diameter graphs, in C++17 with ParlayLib (NYU CSCI-GA.3033-121 project).
+large-diameter graphs, in C++20 with ParlayLib (NYU CSCI-GA.3033-121 project).
 
 ## Development
 
