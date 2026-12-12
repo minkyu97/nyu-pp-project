@@ -73,7 +73,7 @@ struct Impl {
   parlay::sequence<Dist> (*run)(const Graph& g, VertexId s, ImplStats& stats);
 };
 
-static const Impl IMPLS[] = {
+static constexpr Impl IMPLS[] = {
     {"seq", "single-threaded queue BFS (bfs_seq), the baseline", true,
      [](const Graph& g, VertexId s, ImplStats&) { return vgc::bfs_seq(g, s); }},
     {"seq-prefetch", "bfs_seq with software prefetching (bfs_seq_prefetch)",
@@ -113,7 +113,7 @@ static parlay::sequence<Dist> short_output(const Graph& g, VertexId s,
   return parlay::sequence<Dist>(dist.begin(), dist.end() - 1);
 }
 
-static const Impl TEST_IMPLS[] = {
+static constexpr Impl TEST_IMPLS[] = {
     {"test-wrong-answer", "wrong on every call", true, wrong_answer},
     {"test-wrong-call-1", "wrong on the 1st call only", true, wrong_on_call<1>},
     {"test-wrong-call-2", "wrong on the 2nd call only", true, wrong_on_call<2>},
