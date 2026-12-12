@@ -54,6 +54,48 @@ re-runs the test binary and `expect_died` checks its exit status and message.
     build/release/gen --type chain -n <n> [--directed] -o <out.bin>
     build/release/gen --type grid --rows <rows> --cols <cols> [--directed] -o <out.bin>
 
+### Datasets
+
+Real graphs come from the dataset of the PASGAL paper,
+https://pasgal-bs.cs.ucr.edu/bin/, already in the `.bin` format above.
+`scripts/download_data.sh` (bash and curl) fetches a named set:
+
+    scripts/download_data.sh [small|checkpoint|all] [data_dir]
+
+into `data_dir`, else `$VGC_DATA_DIR`, else `data/`. `data/` and `*.bin` are
+gitignored, and a pre-commit hook rejects them. A `.bin` header records the
+file's size, so the script reads each file's 24-byte header from the server
+with a range request and prints the set's total size and the free disk space
+before it starts. It skips files that already have their full size, resumes
+interrupted downloads (`<name>.part`), retries failed ones, and checks each
+file's header before giving it its final name. If the server is down,
+`VGC_DATA_URL` points it at a mirror.
+
+| Set | Files | Total |
+|---|---|---|
+| `small` | `roadNet-CA_sym.bin` (36 MiB) | 36 MiB |
+| `checkpoint` (default) | `small`, `soc-LiveJournal1.bin` (300 MiB), `africa_sym.bin` (595 MiB), `north-america_sym.bin` (1.5 GiB), `grid_1000_100000.bin` (1.9 GiB) | 4.2 GiB |
+| `all` | `checkpoint`, `Germany_sym.bin` (217 MiB), `RoadUSA_sym.bin` (403 MiB), `com-orkut_sym.bin` (917 MiB), `asia_sym.bin` (1.6 GiB), `europe_sym.bin` (2.2 GiB), `twitter_sym.bin` (9.3 GiB) | 18.8 GiB |
+
+Files named `*_sym.bin` are symmetric: every edge has its reverse. The others
+are directed. The `checkpoint` files all pass `read_bin`'s full validation.
+Their neighbor lists are sorted and have no duplicate edges:
+
+| File | Kind | n | m | Out-degree avg / max |
+|---|---|--:|--:|--:|
+| `roadNet-CA_sym` | road, symmetric | 1,965,206 | 5,533,214 | 2.8 / 12 |
+| `africa_sym` | road, symmetric | 33,493,259 | 88,929,770 | 2.7 / 14 |
+| `north-america_sym` | road, symmetric | 86,951,513 | 220,285,922 | 2.5 / 26 |
+| `grid_1000_100000` | grid, directed | 100,000,000 | 297,418,030 | 3.0 / 4 |
+| `soc-LiveJournal1` | social, directed | 4,847,571 | 68,993,773 | 14.2 / 20,293 |
+
+`soc-LiveJournal1` is the small-diameter control. It has 518,382 self-loops,
+and 11% of its vertices have no out-edges. `grid_1000_100000` is a
+1000 x 100,000 grid that wraps around in both directions. Of its 4 * 10^8
+directed edges, it keeps 297,418,030. For chains and grids of any other size,
+use `gen` (above). Its grids do not wrap around, and with `--directed` it keeps
+only the edges u -> v with u < v.
+
 ### Formatting and pre-commit
 
 C++ code follows `.clang-format` (LLVM style with `int* p` and `const T& x`,
