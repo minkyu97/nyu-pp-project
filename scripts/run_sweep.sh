@@ -188,10 +188,17 @@ flock_pid=""
 # On a signal, stop bench by PID, with its process group (setsid makes it a
 # group leader, so children it may start go too), then the shell and flock
 # above it, so that no process keeps the lock open; then remove $tmp.
+# bench.pid is setsid's PID: setsid normally becomes bench (it execs without
+# forking, being no group leader), but if it ever forks, bench is its child
+# and leads its own group, so the children of bench.pid are stopped too.
 on_signal() {
   trap - INT TERM HUP
   local pid
   if [[ -s $tmp/bench.pid ]] && read -r pid <"$tmp/bench.pid"; then
+    local child
+    for child in $(pgrep -P "$pid" 2>/dev/null); do
+      kill -TERM -- "-$child" 2>/dev/null || kill -TERM "$child" 2>/dev/null || true
+    done
     kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
   fi
   if [[ -s $tmp/inner.pid ]] && read -r pid <"$tmp/inner.pid"; then
@@ -259,7 +266,9 @@ cat /proc/loadavg >"$dir/loadavg"
 head -n 1 /proc/stat >"$dir/stat0"
 times >"$dir/times0"
 date +%s.%N >"$dir/t0"
-setsid "$@" &
+# bench in a new session (its own process group); --wait keeps setsid until
+# bench exits even if setsid forks, so the lock is held for all of bench.
+setsid --wait "$@" &
 echo $! >"$dir/bench.pid"
 wait $!
 status=$?

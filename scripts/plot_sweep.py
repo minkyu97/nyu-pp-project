@@ -18,8 +18,13 @@ other_cpus is above 2. --drop-noisy drops rows above 2 instead. The variant
 comes from the CSV columns, not the raw options, so a default-tau run and an
 explicit --tau 512 run are the same setting: tau=<tau column>, depth=<depth
 column or depth statistic>, os-slack (bench kept the OS timer slack), then
-any other bench_args. Rows of different hosts never mix; with several hosts,
-pick one with --host.
+any other bench_args. Any timer slack but 1 ns counts as os-slack, also the
+inherited slack of an older bench. Rows of different hosts never mix (with
+several hosts, pick one with --host), nor rows of different bench builds:
+with several revs in the CSVs, rev=<rev> is part of every variant. A speedup
+divides by the baseline (1 worker) of the same rev, slack and other options,
+ignoring tau and depth; a NOISY baseline is marked with '*' in the table, in
+the panel title and on the bar.
 
 Writes into --out (default: the first CSV's directory):
   speedup-vs-<baseline>.pdf   for baseline seq and seq-prefetch (1 worker):
@@ -110,8 +115,9 @@ def variant_of(row):
     depth = depth_of(row)
     if depth:
         parts.append("depth=" + depth)
-    slack = row.get("timer_slack_ns") or ""
-    if row.get("timer_slack_from") == "bench" and slack not in ("", "1"):
+    # Any slack but 1 ns, whether bench kept the OS default or an older bench
+    # simply inherited it (timer_slack_from "inherited").
+    if (row.get("timer_slack_ns") or "1") != "1":
         parts.append("os-slack")
     args = (row.get("bench_args") or "").split()
     rest, i = [], 0
@@ -127,41 +133,62 @@ def variant_of(row):
     return tuple(parts)
 
 
+def seq_part(variant):
+    """The parts of a variant that also apply to sequential code (rev, slack,
+    other options): a baseline must match these, while tau and depth only
+    concern the parallel impls."""
+    return tuple(p for p in variant if not p.startswith(("tau=", "depth=")))
+
+
+def baseline(points, b, variant, g):
+    """The baseline b (1 worker) for a run of the given variant on graph g:
+    same host (all points are), same rev and slack; None if there is none."""
+    return points.get((b, seq_part(variant), g, 1))
+
+
 class Point:
     """The chosen row of one setting."""
 
-    def __init__(self, row, time, pool, total):
+    def __init__(self, row, time, pool, total, skipped):
         self.row = row
         self.time = time
         self.pool = pool  # rows it is the minimum of
         self.total = total  # rows of this setting in the CSVs
+        self.skipped = skipped  # noisy rows set aside
         self.other_cpus = number(row.get("other_cpus"))
         self.noisy = self.other_cpus is not None and self.other_cpus > NOISY
 
+    def best_of(self):
+        skipped = f" ({self.skipped} noisy skipped)" if self.skipped else ""
+        return f"{self.pool}{skipped}"
+
 
 def read_points(paths, stat, host, drop_noisy):
-    groups = defaultdict(list)
+    rows_all = []
     for path in paths:
         with open(path, newline="") as f:
-            for row in csv.DictReader(f):
-                key = (
-                    row["host"],
-                    row["impl"],
-                    variant_of(row),
-                    row["graph"],
-                    int(row["threads"]),
-                )
-                groups[key].append(row)
-    hosts = sorted({k[0] for k in groups})
+            rows_all += list(csv.DictReader(f))
+    hosts = sorted({r["host"] for r in rows_all})
     if host is None:
         if len(hosts) > 1:
             sys.exit(f"plot_sweep.py: rows of hosts {hosts}: pick one with --host")
         host = hosts[0] if hosts else ""
+    rows_all = [r for r in rows_all if r["host"] == host]
+    # Different bench builds never mix: with more than one rev, the rev is part
+    # of every variant, so a speedup only divides runs of the same build.
+    revs = sorted({r.get("rev", "") for r in rows_all})
+    if len(revs) > 1:
+        print(f"note: rows of revs {revs}: each rev is its own setting")
+    groups = defaultdict(list)
+    for row in rows_all:
+        variant = variant_of(row)
+        if len(revs) > 1:
+            variant += ("rev=" + row.get("rev", ""),)
+        key = (host, row["impl"], variant, row["graph"], int(row["threads"]))
+        groups[key].append(row)
     col = stat + "_s"
     points, dropped = {}, 0
     for key, rows in groups.items():
-        if key[0] != host:
-            continue
         clean = [r for r in rows if (number(r.get("other_cpus")) or 0) <= NOISY]
         if drop_noisy:
             dropped += len(rows) - len(clean)
@@ -171,7 +198,8 @@ def read_points(paths, stat, host, drop_noisy):
         if not pool:
             continue
         best = min(pool, key=lambda r: float(r[col]))
-        points[key[1:]] = Point(best, float(best[col]), len(pool), len(rows))
+        skipped = len(rows) - len(pool)
+        points[key[1:]] = Point(best, float(best[col]), len(pool), len(rows), skipped)
     return host, points, dropped
 
 
@@ -266,13 +294,14 @@ def set_log_y(ax, lo, hi, suffix=""):
 
 def print_table(host, points, graphs, stat, baselines, dropped):
     print(f"host {host}; time = {stat} of the timed runs (s); best of n: the")
-    print(f"fastest of n processes; NOISY: other_cpus > {NOISY:g}")
+    print(f"fastest of n processes; NOISY: other_cpus > {NOISY:g}; speedups divide")
+    print("by the baseline of the same rev and slack; '*': that baseline is NOISY")
     if dropped:
         print(f"--drop-noisy: dropped {dropped} rows")
     for impl, variant in series_order({(i, v) for i, v, _, _ in points}):
         print(f"\n{series_label(impl, variant)}")
         print(
-            f"  {'graph':<20} {'workers':>7} {'time':>10} {'best of':>7}"
+            f"  {'graph':<20} {'workers':>7} {'time':>10} {'best of':>22}"
             f" {'other_cpus':>10}  " + "  ".join(f"{'vs ' + b:>16}" for b in baselines)
         )
         mine = sorted(
@@ -284,11 +313,15 @@ def print_table(host, points, graphs, stat, baselines, dropped):
             g = graphs[gi]
             sp = []
             for b in baselines:
-                base = points.get((b, (), g, 1))
-                sp.append(f"{base.time / p.time:15.2f}x" if base else f"{'-':>16}")
+                base = baseline(points, b, variant, g)
+                if base is None:
+                    sp.append(f"{'-':>16}")
+                else:
+                    mark = "*" if base.noisy else " "
+                    sp.append(f"{base.time / p.time:14.2f}x{mark}")
             oc = f"{p.other_cpus:.2f}" if p.other_cpus is not None else "-"
             print(
-                f"  {g:<20} {t:>7} {p.time:10.4f} {p.pool:>7} {oc:>10}  "
+                f"  {g:<20} {t:>7} {p.time:10.4f} {p.best_of():>22} {oc:>10}  "
                 + "  ".join(sp)
                 + ("  NOISY" if p.noisy else "")
             )
@@ -310,24 +343,38 @@ def speedup_panels(points, graphs, b, out):
     )
     handles = {}
     any_noisy = False
+    noisy_base = False
     for ax, g in zip(axes.flat, graphs):
-        base = points.get((b, (), g, 1))
-        ax.set_title(g, fontsize=8, color=TEXT)
         ax.axhline(1, color=TEXT, lw=1, zorder=2)
         ys = [1.0]
-        if base is None:
+        # Each series is divided by the baseline of its own rev and slack.
+        bases = {}
+        for impl, variant in parallel:
+            base = baseline(points, b, variant, g)
+            if base is not None:
+                bases[seq_part(variant)] = base
+        if not bases:
             ax.text(0.5, 0.5, f"no {b} run", transform=ax.transAxes, ha="center")
-        elif b == "seq" and ("seq-prefetch", (), g, 1) in points:
-            sp = base.time / points[("seq-prefetch", (), g, 1)].time
+        if any(base.noisy for base in bases.values()):
+            noisy_base = True
+            ax.set_title(f"{g} (noisy {b}*)", fontsize=8, color=TEXT)
+        else:
+            ax.set_title(g, fontsize=8, color=TEXT)
+        for part, base in bases.items():
+            pf = points.get(("seq-prefetch", part, g, 1))
+            if b != "seq" or pf is None:
+                continue
+            sp = base.time / pf.time
             ys.append(sp)
             color, _ = slot("seq-prefetch")
             line = ax.axhline(sp, color=color, lw=1.5, ls=(0, (1, 1.5)), zorder=2)
-            handles.setdefault(LABELS["seq-prefetch"], line)
-        for impl, variant in parallel if base is not None else []:
+            handles.setdefault(series_label("seq-prefetch", part), line)
+        for impl, variant in parallel:
+            base = bases.get(seq_part(variant))
             pts = sorted(
                 (k[3], p) for k, p in points.items() if k[:3] == (impl, variant, g)
             )
-            if not pts:
+            if base is None or not pts:
                 continue
             xs = [t for t, _ in pts]
             sp = [base.time / p.time for _, p in pts]
@@ -381,6 +428,10 @@ def speedup_panels(points, graphs, b, out):
         handles[f"hollow marker: other_cpus > {NOISY:g}"] = Line2D(
             [], [], ls="", marker="o", ms=4.5, color=TEXT_2, markerfacecolor="white"
         )
+    if noisy_base:
+        handles[f"{b}*: baseline run with other_cpus > {NOISY:g}"] = Line2D(
+            [], [], ls=""
+        )
     top = legend_on_top(fig, list(handles.values()), list(handles.keys()), 7)
     fig.tight_layout(rect=(0, 0, 1, top))
     path = os.path.join(out, f"speedup-vs-{b}.pdf")
@@ -394,10 +445,15 @@ def speedup_bars(host, points, graphs, stat, out, workers):
         {(i, v) for i, v, _, _ in points if not i.startswith("seq")}
     )
     tmax = workers or max(t for i, v, _, t in points if (i, v) in parallel)
-    graphs = [g for g in graphs if ("seq", (), g, 1) in points]
-    bars = [s for s in parallel if any((*s, g, tmax) in points for g in graphs)]
-    if any(("seq-prefetch", (), g, 1) in points for g in graphs):
-        bars.append(("seq-prefetch", ()))
+
+    def has(impl, variant, g, t):
+        return (impl, variant, g, t) in points and baseline(points, "seq", variant, g)
+
+    graphs = [g for g in graphs if any(has(*s, g, tmax) for s in parallel)]
+    bars = [s for s in parallel if any(has(*s, g, tmax) for g in graphs)]
+    for part in dict.fromkeys(seq_part(v) for _, v in bars):
+        if any(has("seq-prefetch", part, g, 1) for g in graphs):
+            bars.append(("seq-prefetch", part))
     if not graphs or not bars:
         print(f"no runs at {tmax} workers with a seq baseline: no bar chart")
         return
@@ -415,10 +471,12 @@ def speedup_bars(host, points, graphs, stat, out, workers):
         t = 1 if impl == "seq-prefetch" else tmax
         for j, g in enumerate(graphs):
             p = points.get((impl, variant, g, t))
-            if p is None:
+            base = baseline(points, "seq", variant, g)
+            if p is None or base is None:
                 continue
-            noisy |= p.noisy
-            sp = points[("seq", (), g, 1)].time / p.time
+            flag = p.noisy or base.noisy
+            noisy |= flag
+            sp = base.time / p.time
             values.append(sp)
             x = j + (k - (nb - 1) / 2) * width
             ax.bar(
@@ -434,7 +492,7 @@ def speedup_bars(host, points, graphs, stat, out, workers):
             )
             up = sp >= 1
             ax.annotate(
-                (f"{sp:.1f}x" if sp < 10 else f"{sp:.0f}x") + ("*" if p.noisy else ""),
+                (f"{sp:.1f}x" if sp < 10 else f"{sp:.0f}x") + ("*" if flag else ""),
                 (x, sp),
                 xytext=(0, 3 if up else -3),
                 textcoords="offset points",
@@ -463,7 +521,7 @@ def speedup_bars(host, points, graphs, stat, out, workers):
         ax.text(
             1.0,
             -0.13,
-            f"* other_cpus > {NOISY:g} during the run (machine not quiet)",
+            f"* other_cpus > {NOISY:g} (machine not quiet) in this run or its seq baseline",
             transform=ax.transAxes,
             ha="right",
             va="top",
@@ -529,7 +587,7 @@ def param_study(points, graphs, impl, param, workers, out):
                 e = edges_per_m(p)
                 print(
                     f"  {g:<20} {', '.join(rest + (f'{param}={x}',)):<24}"
-                    f" {p.time:9.4f}s  best of {p.pool}"
+                    f" {p.time:9.4f}s  best of {p.best_of()}"
                     f"  rounds {p.row.get('rounds') or '-':>7}"
                     f"  edges/m {f'{e:.3f}' if e is not None else '-':>7}"
                     + ("  NOISY" if p.noisy else "")
@@ -563,8 +621,10 @@ def param_study(points, graphs, impl, param, workers, out):
                     series_label(impl, rest) + f", {t} workers",
                     Line2D([], [], color=color, ls=ls, lw=2, marker=marker, ms=5.5),
                 )
-            if r == 0 and ("seq", (), g, 1) in points:
-                seq = points[("seq", (), g, 1)].time
+            seq_base = [baseline(points, "seq", rest, g) for rest in rests]
+            seq_base = next((x for x in seq_base if x is not None), None)
+            if r == 0 and seq_base is not None:
+                seq = seq_base.time
                 ys.append(seq)
                 line = ax.axhline(seq, color=TEXT_2, lw=1, ls="--", zorder=2)
                 handles.setdefault("bfs_seq, 1 worker", line)
@@ -615,7 +675,7 @@ def main():
     out = args.out or os.path.dirname(os.path.abspath(args.csv[0]))
     host, points, dropped = read_points(args.csv, args.stat, args.host, args.drop_noisy)
     graphs = list(dict.fromkeys(g for _, _, g, _ in points))
-    baselines = [b for b in BASELINES if any(k[:2] == (b, ()) for k in points)]
+    baselines = [b for b in BASELINES if any(k[0] == b for k in points)]
     plt.rcParams.update(
         {
             "font.size": 8,
