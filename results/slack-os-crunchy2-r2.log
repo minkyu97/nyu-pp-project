@@ -1,0 +1,108 @@
+# sweep slack-os-crunchy2-r2
+# host crunchy2.cims.nyu.edu  rev f80131c  bench /scratch/ml10160/vgc-work/crunchy2-sweep/build/release/bench
+# started 2026-12-12T18:22:15Z
+# impls: frontier
+# graphs: /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+# threads: 64  warmup 2  repeat 10  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --os-timer-slack
+# runs: 2
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  13:22:15 up 8 days, 18:03,  3 users,  load average: 66.19, 54.58, 33.60
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1609942 grd9687   25   5 5563128 317324 295428 S 100.9   0.1   0:01.10 lean
+#   1609620 grd9687   25   5   13.3g   3.7g   3.2g S  99.1   1.5   0:41.09 lean
+#   1609869 grd9687   25   5   11.2g   2.1g   2.0g S  99.1   0.8   0:04.86 lean
+#   1609871 grd9687   25   5   11.1g   1.8g   1.8g S  99.1   0.7   0:04.45 lean
+#   1609873 grd9687   25   5   11.2g   2.2g   2.1g S  99.1   0.9   0:04.98 lean
+#   1609906 grd9687   25   5 6383356 482496 462560 S  98.2   0.2   0:01.66 lean
+# NOTE: 1-minute load average is 61.53 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl frontier graph africa_sym threads 64 start 2026-12-12T18:22:17Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/crunchy2-sweep/build/release/bench -i /scratch/ml10160/vgc-data/africa_sym.bin --impl frontier --warmup 2 --repeat 10 --os-timer-slack
+==== loadavg when the lock was taken: 61.53 53.81 33.46 10/1739 1609956
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+load_time 0.145269s
+source 17578638
+source_degree 14
+source_rule max-degree
+impl frontier
+timer_slack_ns 50000
+threads 64
+warmup 2.000000
+repeat 10
+====== WARMUP ======
+warmup_run 1.899539s
+warmup_run 2.027925s
+==== END WARMUP ====
+time 2.078105s
+time 2.073515s
+time 1.751632s
+time 1.820055s
+time 1.775407s
+time 1.523004s
+time 1.741885s
+time 1.584334s
+time 1.708652s
+time 1.562423s
+
+average 1.761901s
+minimum 1.523004s
+maximum 2.078105s
+std dev 0.192177s
+rounds 3312
+max_frontier 27775
+edges_examined 81676768
+reached 30471368
+levels 3312
+edges_traversed 81676768
+check ok
+check_time 0.407638s
+==== wall 22.514s  bench cpu 1173.98s  other cpus 9.31
+
+==== run: impl frontier graph grid_1000_100000 threads 64 start 2026-12-12T18:22:39Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/crunchy2-sweep/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2 --repeat 10 --os-timer-slack
+==== loadavg when the lock was taken: 63.69 54.79 34.22 8/1734 1610078
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.321018s
+source 0
+source_degree 4
+source_rule max-degree
+impl frontier
+timer_slack_ns 50000
+threads 64
+warmup 2.000000
+repeat 10
+====== WARMUP ======
+warmup_run 9.248016s
+==== END WARMUP ====
+time 8.244493s
+time 7.981250s
+time 9.379662s
+time 7.957083s
+time 8.263879s
+time 7.489095s
+time 7.746351s
+time 9.727153s
+time 9.208603s
+time 8.309420s
+
+average 8.430699s
+minimum 7.489095s
+maximum 9.727153s
+std dev 0.748698s
+rounds 59049
+max_frontier 2194
+edges_examined 292850696
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 0.463093s
+==== wall 95.482s  bench cpu 5526.78s  other cpus 4.20
+# finished 2026-12-12T18:24:15Z  uptime:  13:24:15 up 8 days, 18:05,  2 users,  load average: 66.23, 57.65, 37.22
