@@ -316,7 +316,7 @@ inline void expect_died(const Child& c, const std::string& label,
   printf("  %-*s exit %d: %s\n", label_width, label.c_str(), c.status,
          c.err.substr(0, c.err.find('\n')).c_str());
   bool quiet = stdout_rule == Stdout::Allowed || c.out.empty();
-  if (c.status == 1 && quiet && c.err.rfind("ERROR: ", 0) == 0 &&
+  if (c.status == 1 && quiet && c.err.starts_with("ERROR: ") &&
       c.err.find(want) != std::string::npos)
     return;
   fail("%s: expected exit 1%s and a message with \"%s\"", label.c_str(),

@@ -342,9 +342,7 @@ static void test_mid() {
     // The directed grid is the symmetric one restricted to u -> v with u < v.
     AdjList up = to_adj(sym);
     for (size_t v = 0; v < up.size(); v++)
-      up[v].erase(std::remove_if(up[v].begin(), up[v].end(),
-                                 [&](VertexId u) { return u < v; }),
-                  up[v].end());
+      std::erase_if(up[v], [&](VertexId u) { return u < v; });
     expect_adj(dir, true, up, wd + " vs filtered symmetric");
 
     size_t diam = s.rows + s.cols - 2;
