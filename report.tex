@@ -59,9 +59,7 @@ Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span for
 $D$ rounds (the largest distance plus one). On social networks $D$ is small
 and each round has plenty of work. On road networks and grids $D$ reaches
 hundreds of rounds or more, most frontiers are tiny, and every round pays a
-global synchronization for little work; parallel systems ``can be even
-slower than the standard sequential algorithm on large-diameter
-graphs''~[2]. \emph{Vertical granularity control} (VGC)~[1,\,2] coarsens each
+global synchronization for little work~[2]. \emph{Vertical granularity control} (VGC)~[1,\,2] coarsens each
 round instead: a frontier vertex runs a sequential local search that visits
 about $\tau$ vertices over several hops and hands the rest to the next round.
 $\tau$ is a base-case size, as in ordinary (horizontal) granularity control,
@@ -74,9 +72,7 @@ with ParlayLib and measured where and why VGC helps.
 \emph{Input:} a directed graph with $n$ vertices and $m$ edges in CSR form and
 a source $s$, in the binary format of GBBS and PASGAL~[2]: \code{uint64} $n$,
 $m$ and the file size, then \code{uint64 offsets[$n{+}1$]} and \code{uint32
-edges[$m$]}. The loader checks the header, the file size and, in a parallel
-pass, that the offsets run from 0 to $m$ without decreasing and every target is
-below $n$. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
+edges[$m$]}, validated in parallel on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
 distance from $s$, or $-1$ if unreachable; for reachability, a byte array
 $\reach$ with 1 exactly at the vertices reachable from $s$. Both outputs are
 unique, so every correct parallel run reproduces them exactly.
@@ -86,17 +82,14 @@ unique, so every correct parallel run reproduces them exactly.
 BFS: (1)~$\dist[v]\ge-1$ for all $v$, and $\dist[v]=0$ iff $v=s$; (2)~every
 edge $(u,v)$ with $\dist[u]\ge0$ has $0\le\dist[v]\le\dist[u]+1$; (3)~every
 $v\ne s$ with $\dist[v]\ge0$ has an in-edge from some $u$ with
-$\dist[u]=\dist[v]-1$. By induction along a shortest path, (1),(2) give
-$0\le\dist[v]\le h(v)$ for every reachable $v$, where $h$ is the true
-distance; by induction on $\dist[v]$, (1),(3) give that $v$ is reachable with
-$h(v)\le\dist[v]$ whenever $\dist[v]\ge0$. So they hold exactly for the BFS
-output. One parallel pass over the edges checks (2) and marks parents for
+$\dist[u]=\dist[v]-1$. By induction, (1),(2) give $\dist[v]\le h(v)$ (the
+true distance) for every reachable $v$, and (1),(3) give $h(v)\le\dist[v]$
+whenever $\dist[v]\ge0$. One parallel pass over the edges checks (2) and marks parents for
 (3); a min-reduction reports the smallest bad index, deterministically. \code{dist\_mismatch} and \code{reach\_mismatch}
 compare a $\dist$ or $\reach$ array with a verified $\dist$. Tests check that
-each accepts exactly the correct output, against systematic corruptions on
-thousands of small graphs and, for \code{bfs\_error}, against all arrays in
-$\{-1,\dots,n-1\}^n$ on every graph of up to 3 vertices and random graphs of
-4 and 5. \code{bench} checks every timed run, untimed.
+each accepts exactly the correct output (for \code{bfs\_error}, among all
+arrays in $\{-1,\dots,n-1\}^n$ on small graphs of up to 5 vertices).
+\code{bench} checks every timed run, untimed.
 
 \head{Sequential baselines}
 \code{bfs\_seq} (\code{src/bfs\_seq.h}) is the standard queue BFS, also the
@@ -104,9 +97,8 @@ baseline of~[2]: an array of $n$ entries serves as the queue, and each
 dequeued $u$ enqueues the out-neighbors still at $-1$. Its time goes to
 dependent cache misses: $\mathit{offsets}[u]$, $u$'s adjacency, then each
 neighbor's $\dist$. \code{bfs\_seq\_prefetch} computes the same output
-and software-prefetches these along the queue: offsets 24 entries ahead,
-$\dist$ and the first adjacency line 12 ahead, the neighbors' $\dist$ 6 ahead,
-and $\dist$ 16 edges ahead in the edge loop (tuned on a laptop only).
+and software-prefetches these 6 to 24 queue entries and 16 edges ahead
+(distances tuned on a laptop only).
 
 \head{(a) Round-synchronous frontier BFS}
 \code{bfs\_frontier} (\code{src/bfs\_frontier.h}) keeps the vertices at
@@ -120,27 +112,42 @@ issues: C++17 has no \code{atomic\_ref}, so $\dist$ is accessed as
 \code{std::atomic<int32\_t>} behind a \code{static\_assert} on its layout; and
 ParlayLib's default grain makes the inner loop time its first iterations,
 which costs more than the 2--4 out-edges of a road vertex, so that loop uses
-a fixed grain of 1024. It optionally records rounds, frontier sizes and edges
-examined. Tests compare the output with \code{bfs\_seq} at 1, 2, 3 and 8
-workers.
+a fixed grain of 1024.
 
 \head{(b) VGC reachability}
-As in~[1], each frontier vertex starts a sequential local search with its own
-queue that claims vertices (compare-and-swap on $\reach[v]$) until it has
-visited about $\tau$ of them; what remains in its queue joins the next
-frontier. Each vertex is claimed once: $O(n+m)$ work, and a round covers many
-hops.
-\placeholder{\code{src/reach\_vgc.h} (issue t11): local queue, what $\tau$
-counts, next-frontier collection, default $\tau$, tests.}
+\code{reach\_vgc} (\code{src/reach\_vgc.h}) is round-synchronous like (a), but
+each frontier vertex starts a sequential local search~[1]: it claims the
+unreached targets of its out-edges (byte compare-and-swap, so each vertex has
+one claimer) into a FIFO queue and expands the claimed vertices in order until
+it has claimed $\tau$ (512). What it claimed but did not expand goes to its
+worker's buffer; the buffers, concatenated, are the next frontier. A vertex of
+degree above 1024 is never expanded inside a search: in the next round its
+out-edges are cut into 1024-edge chunks, each a search of its own. Claims
+follow edges from claimed vertices, and each claimed vertex is expanded once,
+so the claimed set is the reachable set.
 
 \head{(c) VGC BFS}
-A local search can reach a vertex over a longer path than its shortest one,
-so its distances are not final: a shorter path found later must lower
-$\dist[v]$ (atomic write-min) and re-expand $v$. These re-relaxations are edge
-visits that (a) never makes; a larger $\tau$ removes more rounds but allows
-more of them, the trade-off the $\tau$ study measures.
-\placeholder{\code{src/bfs\_vgc.h} (ckpt.4): search order, write-min and
-re-insertion, depth cap, termination, tests.}
+\code{bfs\_vgc} (\code{src/bfs\_vgc.h}) keeps tentative distances: $\dist[v]$
+is the length of some path to $v$ and only decreases, by write-min (a
+compare-and-swap loop). The frontier holds entries $(v,d)$, stale once
+$\dist[v]<d$. Round $k$, with smallest frontier distance $m_k$, cuts the
+frontier into tasks of consecutive seeds (2 per worker, fewer if that leaves
+any with under 32).
+A task runs one sequential multi-source search, popping entries in
+nondecreasing $d$: it drops stale ones, defers those with $d\ge m_k+32$ (the
+depth cap), hands vertices of degree above 1024 to a parallel loop over their
+out-edges, and otherwise lowers $\dist[y]$ to $d+1$ for each out-neighbor $y$,
+queueing $y$ if that succeeded. When the budget, $\tau=512$ expansions per
+seed, runs out, the rest goes to per-worker buffers: the next frontier. \emph{Exactness:} each
+successful write-min creates one entry, dropped only once its vertex is lowered
+again, so every final value is expanded; at the end every edge $(u,v)$ with $u$
+reached has $\dist[v]\le\dist[u]+1$, and with $\dist[v]\ge h(v)$ this gives
+the BFS distances. \emph{Rounds:} at the start of round $k$ every $v$ with
+$h(v)\le m_k$ is final and the seeds at $m_k$ are always expanded, so $m_k$
+grows and stays at most the eccentricity $e$ of $s$: at most $e+1$ rounds, as
+in (a). The cap also bounds the work: a vertex first gets a value below
+$h(v)+32$, so it is expanded at most 32 times. Tests: (a)--(c) match
+\code{bfs\_seq} at 1--8 workers, for many $\tau$ and caps.
 
 \head{Experimental setup}
 Courant \code{crunchy2}: 4 AMD Opteron 6272 sockets, 64 cores (one thread
@@ -161,13 +168,12 @@ most 2 other CPUs were busy on average while it ran.
 \emph{Timer slack.} A ParlayLib worker waiting at a join sleeps $100P$\,ns
 ($P$ workers) after every $200P$ failed steal attempts, but Linux may delay
 the wake-up by the thread's timer slack, 50\,$\mu$s by default. A frontier BFS
-waits at joins in every round, so \code{bench} sets the slack to 1\,ns
-(\code{prctl}) before ParlayLib starts; \code{--os-timer-slack} keeps 50\,$\mu$s.
+waits at joins in every round, so \code{bench} sets it to 1\,ns
+(\code{prctl}) before ParlayLib starts.
 
 \head{Results}
-Table~1 and Figure~1. Every time is the minimum of 5 timed runs, and the
-minimum over the clean bench processes of that setting; all 274 runs passed
-the checker.
+Table~1, Figure~1. Times: minimum of 5 timed runs, then over clean
+processes; all 274 runs passed the checker.
 \begin{center}\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrr@{\quad}rrrr@{\quad}rrr@{\quad}r@{}}
@@ -257,8 +263,7 @@ takes 83\,ms sequentially, and (c) stops at 3.5$\times$. On
 soc-LiveJournal1, with 14 levels, there are few rounds to save; (c) pays
 33\% extra edge visits at 64 workers and drops to 2.66$\times$ (one clean
 process), below the 5.43$\times$ of (a). (b) does no extra work, yet it peaks
-at 32 workers on africa and north-america and is slower there than (c), for
-reasons we did not analyse.
+at 32 workers on africa and north-america and is slower there than (c).
 
 \head{Choice of $\tau$ in VGC BFS}
 \placeholder[0.4in]{For (c) at 64 workers on a road graph and the grid: time,

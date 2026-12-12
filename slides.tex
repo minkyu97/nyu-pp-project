@@ -186,13 +186,14 @@
       \code{parallel\_for}, compare-and-swap on $\dist$, \code{filter} into the
       next frontier \\
     \textbf{(b) VGC reachability} &
-      Per frontier vertex: local search that claims up to $\tau$ vertices
-      (CAS on a byte flag); each vertex expanded once; hubs of degree $>1024$
-      split across tasks \\
+      Per frontier vertex: local search claiming up to $\tau=512$ vertices
+      (CAS on a byte flag), leftovers to the next frontier; each vertex
+      expanded once; hubs of degree $>1024$ cut into 1024-edge chunks \\
     \textbf{(c) VGC BFS} &
-      Local searches assign \alert{tentative} distances; a shorter path found
-      later lowers $\dist[v]$ (write-min) and re-expands $v$; budget $\tau$
-      per seed plus a depth cap per round; exact at the end \\
+      Multi-source local searches assign \alert{tentative} distances; a
+      shorter path lowers $\dist[v]$ (write-min) and re-expands $v$; budget
+      $\tau=512$ per seed, depth cap 32 levels per round; exact, never
+      more rounds than (a) \\
     \midrule
     \textbf{Baselines} &
       \code{bfs\_seq} (queue BFS, the baseline of PASGAL) and
