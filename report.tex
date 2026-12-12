@@ -1,0 +1,210 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.65in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.25em}
+\pagestyle{empty}
+
+\setlist{leftmargin=1.6em, itemsep=0pt, topsep=0pt, parsep=0pt, partopsep=0pt}
+
+\newcommand{\head}[1]{\textbf{#1.}}
+\newcommand{\dist}{\mathit{dist}}
+\newcommand{\reach}{\mathit{reach}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Draft markers for content that waits on code or measurements. None may be
+% left at submission: grep -n 'placeholder\|tbd' report.tex
+% \placeholder[height]{what goes here}: a box on its own line; the optional
+% height reserves the space the final table or figure is expected to take.
+\newcommand{\placeholder}[2][]{%
+  \par\noindent\fbox{%
+    \if\relax\detokenize{#1}\relax
+      \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\placeholdertext{#2}}%
+    \else
+      \parbox[t][#1][t]{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\placeholdertext{#2}}%
+    \fi}\par}
+\newcommand{\placeholdertext}[1]{%
+  \color{red!70!black}\footnotesize\textsf{PLACEHOLDER:} #1}
+% Inline marker for a missing value, e.g. a table cell.
+\newcommand{\tbd}{\textcolor{red!70!black}{\textsf{TBD}}}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Vertical Granularity Control for Parallel Reachability\\[0.15em]
+  and BFS on Large-Diameter Graphs}\\[0.4em]
+  Final Report \quad$\cdot$\quad CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026\\[0.2em]
+  Minkyu Lee (NID: N12278849) \quad$\cdot$\quad individual project
+  \quad$\cdot$\quad Code: \url{https://github.com/minkyu97/nyu-pp-project}
+\end{center}
+% TODO before submission: the repository is private; give GitHub user
+% shwestrick access (or make it public), and name the commit the numbers come
+% from.
+
+\head{Introduction and motivation}
+Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span for
+$D$ rounds (the largest distance plus one). On social networks $D$ is small
+and each round has plenty of work. On road networks and grids $D$ reaches
+hundreds of rounds or more, most frontiers are tiny, and every round pays a
+global synchronization for little work; parallel systems ``can be even
+slower than the standard sequential algorithm on large-diameter
+graphs''~[2]. \emph{Vertical granularity control} (VGC)~[1,\,2] coarsens each
+round instead: a frontier vertex runs a sequential local search that visits
+about $\tau$ vertices over several hops and hands the rest to the next round.
+$\tau$ is a base-case size, as in ordinary (horizontal) granularity control,
+but it is set by hand, and [1] leaves choosing it automatically to future
+work, while for horizontal granularity the runtime can make that
+choice~[3]. I implemented a frontier BFS and VGC reachability and BFS in C++17
+with ParlayLib, measured where and why VGC helps, and studied how $\tau$ trades
+rounds against redundant work.
+
+\head{Problem and input/output}
+\emph{Input:} a directed graph with $n$ vertices and $m$ edges in CSR form and
+a source $s$, in the binary format of GBBS and PASGAL~[2]: \code{uint64} $n$,
+$m$ and the file size, then \code{uint64 offsets[$n{+}1$]} and \code{uint32
+edges[$m$]}. The loader checks the header, the file size and, in a parallel
+pass, that the offsets run from 0 to $m$ without decreasing and every target is
+below $n$. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
+distance from $s$, or $-1$ if unreachable; for reachability, a byte array
+$\reach$ with 1 exactly at the vertices reachable from $s$. Both outputs are
+unique, so every correct parallel run reproduces them exactly.
+
+\head{Checker}
+\code{bfs\_error} (\code{src/checker.h}) verifies $\dist$ without running a
+BFS: (1)~$\dist[v]\ge-1$ for all $v$, and $\dist[v]=0$ iff $v=s$; (2)~every
+edge $(u,v)$ with $\dist[u]\ge0$ has $0\le\dist[v]\le\dist[u]+1$; (3)~every
+$v\ne s$ with $\dist[v]\ge0$ has an in-edge from some $u$ with
+$\dist[u]=\dist[v]-1$. By induction along a shortest path, (1),(2) give
+$0\le\dist[v]\le h(v)$ for every reachable $v$, where $h$ is the true
+distance; by induction on $\dist[v]$, (1),(3) give that $v$ is reachable with
+$h(v)\le\dist[v]$ whenever $\dist[v]\ge0$. So they hold exactly for the BFS
+output. One parallel pass over the edges checks (2) and marks parents for
+(3); a min-reduction reports the smallest bad index, deterministically. \code{dist\_mismatch} and \code{reach\_mismatch}
+compare a $\dist$ or $\reach$ array with a verified $\dist$. Tests check that
+each accepts exactly the correct output, against systematic corruptions on
+thousands of small graphs and, for \code{bfs\_error}, against all arrays in
+$\{-1,\dots,n-1\}^n$ on every graph of up to 3 vertices and random graphs of
+4 and 5. \code{bench} checks every timed run, untimed.
+
+\head{Sequential baselines}
+\code{bfs\_seq} (\code{src/bfs\_seq.h}) is the standard queue BFS, also the
+baseline of~[2]: an array of $n$ entries serves as the queue, and each
+dequeued $u$ enqueues the out-neighbors still at $-1$. Its time goes to
+dependent cache misses: $\mathit{offsets}[u]$, $u$'s adjacency, then each
+neighbor's $\dist$. \code{bfs\_seq\_prefetch} computes the same output
+and software-prefetches these along the queue: offsets 24 entries ahead,
+$\dist$ and the first adjacency line 12 ahead, the neighbors' $\dist$ 6 ahead,
+and $\dist$ 16 edges ahead in the edge loop (tuned on a laptop only).
+Speedups are reported against both.
+
+\head{(a) Round-synchronous frontier BFS}
+\code{bfs\_frontier} (\code{src/bfs\_frontier.h}) keeps the vertices at
+distance $r$ as a packed sequence. A prefix sum of their out-degrees gives
+each one a range of an edge buffer; a nested \code{parallel\_for} over the
+frontier and its out-edges tests each target with a relaxed load and, if it is
+still $-1$, a compare-and-swap to $r+1$. The winner writes the vertex into its
+slot, the others a sentinel, and \code{filter} packs the buffer into the next
+frontier, which has no duplicates: $O(n+m)$ work, $O(D\log n)$ span. Two
+issues: C++17 has no \code{atomic\_ref}, so $\dist$ is accessed as
+\code{std::atomic<int32\_t>} behind a \code{static\_assert} on its layout; and
+ParlayLib's default grain makes the inner loop time its first iterations,
+which costs more than the 2--4 out-edges of a road vertex, so that loop uses
+a fixed grain of 1024. It optionally records rounds, frontier sizes and edges
+examined. Tests compare the output with \code{bfs\_seq} at 1, 2, 3 and 8
+workers.
+
+\head{(b) VGC reachability}
+As in~[1], each frontier vertex starts a sequential local search with its own
+queue that claims vertices (compare-and-swap on $\reach[v]$) until it has
+visited about $\tau$ of them; what remains in its queue joins the next
+frontier. Each vertex is claimed once: $O(n+m)$ work, and a round covers many
+hops.
+\placeholder{\code{src/reach\_vgc.h} (issue t11): local queue, what $\tau$
+counts, next-frontier collection, default $\tau$, tests.}
+
+\head{(c) VGC BFS}
+A local search can reach a vertex over a longer path than its shortest one,
+so its distances are not final: a shorter path found later must lower
+$\dist[v]$ (atomic write-min) and re-expand $v$. These re-relaxations are edge
+visits that (a) never makes; a larger $\tau$ removes more rounds but allows
+more of them, the trade-off the $\tau$ study measures.
+\placeholder{\code{src/bfs\_vgc.h} (issue ckpt.4): search order, write-min and
+re-insertion rule, termination, statistics (rounds, edge visits), tests.}
+
+\head{Experimental setup}
+Courant \code{crunchy2}: 4 AMD Opteron 6272 sockets, 64 cores (one thread
+each), 8 NUMA nodes, 251\,GB, GCC 11.5, Release build, \code{-march=native}.
+Graphs from the PASGAL dataset~[2] (\code{\_sym}: every edge in both
+directions); grid\_1000\_100000 is a $1000\times10^5$ grid that wraps around,
+with 297.4M of its $4\cdot10^8$ directed edges kept:
+\begin{center}\footnotesize
+\begin{tabular}{@{}lrrr@{\qquad}lrrr@{}}
+\toprule
+Graph & $n$ & $m$ & $D$ & Graph & $n$ & $m$ & $D$ \\
+\midrule
+roadNet-CA\_sym (road)  & 1.97M & 5.53M  & 727 & grid\_1000\_100000 (grid) & 100M & 297M & 59{,}049 \\
+africa\_sym (road)      & 33.5M & 88.9M  & 3{,}312 & soc-LiveJournal1 (social) & 4.85M & 69.0M & 14 \\
+north-america\_sym (road) & 87.0M & 220M & 4{,}054 & & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+The source is the vertex of highest out-degree, smallest id on ties. One driver, \code{bench}, times one
+call per run, including the allocation of the output and work arrays. The
+worker count is set only by \code{PARLAY\_NUM\_THREADS}, one process per count,
+without pinning; the sequential baselines run with 1 worker. Untimed warm-up
+calls come first, since the first call pays the page faults of fresh arrays,
+and all runs are on an otherwise idle machine. Warm-up time, repeats, the
+statistic reported and the worker counts: \tbd.
+\emph{Timer slack.} A ParlayLib worker waiting at a join sleeps $100P$\,ns
+($P$ workers) after every $200P$ failed steal attempts, but Linux may delay
+the wake-up by the thread's timer slack, 50\,$\mu$s by default. A frontier BFS
+waits at joins in every round and has many rounds on these graphs, so
+\code{bench} sets the slack to
+1\,ns with \code{prctl(PR\_SET\_TIMERSLACK, 1)} before ParlayLib starts
+(\code{--os-timer-slack} keeps the default; effect on (a): \tbd).
+
+\head{Results}
+\placeholder[1.1in]{Table: time of \code{bfs\_seq} and
+\code{bfs\_seq\_prefetch} at 1 worker and of (a), (b), (c) at 64 workers on
+the five graphs, with speedup over both baselines (issue ckpt.5).}
+\placeholder[2.1in]{Figure (left): speedup over \code{bfs\_seq} against
+workers, 1 to 64, for (a), (b), (c), one line style per implementation, one
+panel per graph class. Figure (right): $\tau$ study, below.}
+
+\head{Analysis}
+\placeholder[0.8in]{Rounds and edges examined of (a), (b), (c) per graph, and
+the cause on every graph where a parallel version does not beat the
+baseline: synchronization per round against work per round, re-relaxations of
+(c), memory bandwidth. Optional: scheduler-augmentation profile~[4] (issue
+ckpt.7). Issue ckpt.9.}
+
+\head{Choice of $\tau$ in VGC BFS}
+\placeholder[0.5in]{For (c) at 64 workers on a road graph and the grid: time,
+rounds and edge visits per $m$ against $\tau$ over powers of two; best $\tau$
+and how flat the optimum is (issue ckpt.6).}
+
+\head{Conclusion}
+\placeholder[0.4in]{Where VGC beats the sequential baseline and where not, and
+what the $\tau$ study implies for choosing $\tau$ automatically.}
+
+{\footnotesize
+\head{References}
+[1]~Letong Wang, Xiaojun Dong, Yan Gu, and Yihan Sun. Parallel Strong
+Connectivity Based on Faster Reachability. SIGMOD 2023.
+[2]~Xiaojun Dong, Yan Gu, Yihan Sun, and Letong Wang. PASGAL: Parallel And
+Scalable Graph Algorithm Library. SPAA 2024.
+[3]~Sam Westrick, Matthew Fluet, Mike Rainey, and Umut A. Acar. Automatic
+Parallelism Management. POPL 2024.
+[4]~Sam Westrick, Darshan Dinesh Kumar, and Seong-Heon Jung. Scheduler
+Augmentation: A Lightweight, Customizable, Low-Cost Profiling Technique for
+Fork-Join Parallel Programs. SPAA 2026.
+\par}
+
+\end{document}

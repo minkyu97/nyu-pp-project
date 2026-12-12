@@ -1,0 +1,302 @@
+% 5-minute talk, Mon 2026-12-14 (beads nyu-pp-project-ckpt.10).
+% Build (output in build/docs, like report.tex and proposal.tex):
+%   latexmk -pdf -outdir=build/docs slides.tex
+% With speaker notes on a second screen (slides left, notes right):
+%   latexmk -pdf -outdir=build/docs -jobname=slides-notes \
+%     -usepretex='\def\withnotes{}' slides.tex
+% Figures come from results/ (scripts/plot_sweep.py on branch crunchy2-sweep);
+% until a file exists, its slide shows a red placeholder box instead.
+% Nothing marked PLACEHOLDER or TBD may be left for the talk:
+%   grep -n 'placeholder\|tbd' slides.tex
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+\ifdefined\withnotes
+  \usepackage{pgfpages}
+  \setbeameroption{show notes on second screen=right}
+\fi
+
+% Simple, clean look: default theme, one accent color, no navigation.
+\usetheme{default}
+\definecolor{accent}{HTML}{1F5FAD}
+\definecolor{muted}{HTML}{666666}
+\definecolor{warn}{HTML}{B03A2E}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{title}{fg=accent}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}{\textbullet}
+\setbeamertemplate{footline}{%
+  \hfill\usebeamerfont{footline}\color{muted}\scriptsize
+  \insertframenumber\,/\,\inserttotalframenumber\hspace{1.2em}\vspace{0.8em}}
+
+\newcommand{\dist}{\mathit{dist}}
+\newcommand{\code}[1]{\texttt{#1}}
+% \placeholder{width}{height}{what goes here}: a red box of the size the
+% final figure or table should take.
+\newcommand{\placeholder}[3]{%
+  \fcolorbox{warn}{white}{\parbox[c][#2][c]{#1}{\centering\color{warn}\footnotesize
+    \textsf{PLACEHOLDER}\\[0.3em]\raggedright #3}}}
+% \resultfig{file}{width}{height}{description}: includes results/<file> if it
+% exists, else the placeholder with the description.
+\newcommand{\resultfig}[4]{%
+  \IfFileExists{results/#1}%
+    {\includegraphics[width=#2,height=#3,keepaspectratio]{results/#1}}%
+    {\placeholder{#2}{#3}{\code{results/#1} --- #4}}}
+\newcommand{\tbd}{\textcolor{warn}{\textsf{TBD}}}
+
+\title{Vertical Granularity Control for Parallel\\BFS on Large-Diameter Graphs}
+\author{Minkyu Lee}
+\institute{CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026}
+\date{December 14, 2026}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[plain]
+  \titlepage
+  \note{
+    \textbf{(10 s)} Hi, I'm Minkyu. My project is about BFS on graphs with a
+    large diameter, like road networks, where the textbook parallel BFS has
+    plenty of work but almost no parallelism per step. I implemented a
+    technique called vertical granularity control, VGC, in C++ with
+    ParlayLib, and measured when it pays off.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Frontier BFS: one round per hop, so rounds $=$ BFS depth}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \begin{itemize}
+        \item Round $r$ expands every vertex at distance $r$ in parallel
+        \item $O(n+m)$ work, but $O(D \log n)$ span for $D$ rounds
+        \item Each round ends in a barrier; on roads and grids most frontiers
+          are tiny
+      \end{itemize}
+      \vspace{0.6em}
+      {\small\color{muted} PASGAL: parallel systems ``can be even slower than
+      the standard sequential algorithm on large-diameter graphs.''}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[
+          xbar, scale only axis, width=0.48\linewidth, height=4.3cm,
+          xmode=log, log basis x=10, xmin=5, xmax=4e5,
+          symbolic y coords={grid\_1000\_100000,north-america\_sym,africa\_sym,roadNet-CA\_sym,soc-LiveJournal1},
+          ytick=data, yticklabel style={font=\scriptsize},
+          xticklabel style={font=\scriptsize},
+          xlabel={BFS rounds $D$ (log scale)}, xlabel style={font=\small},
+          nodes near coords, nodes near coords style={font=\scriptsize},
+          point meta=explicit symbolic,
+          bar width=8pt, enlarge y limits=0.15,
+          axis line style={muted}, tick style={muted},
+          xmajorgrids, grid style={black!10},
+        ]
+          \addplot[fill=accent!80, draw=none] coordinates {
+            (14,soc-LiveJournal1) [14]
+            (727,roadNet-CA\_sym) [727]
+            (3312,africa\_sym) [3{,}312]
+            (4054,north-america\_sym) [4{,}054]
+            (59049,grid\_1000\_100000) [59{,}049]
+          };
+        \end{axis}
+      \end{tikzpicture}\\[-0.2em]
+      {\scriptsize\color{muted} levels from the highest-degree source
+      (bench, crunchy2); LiveJournal is the small-diameter control}
+    \end{column}
+  \end{columns}
+  \note{
+    \textbf{(45 s)} The standard parallel BFS goes level by level: round r
+    expands all vertices at distance r in parallel. Work is linear, but the
+    span is the number of rounds times a log, and the number of rounds is the
+    depth of the BFS. On a social network like LiveJournal that is 14 rounds,
+    each with a big frontier. On road networks it is hundreds to thousands,
+    and on this wrap-around grid it is almost sixty thousand. Every round ends
+    with a barrier, and on these graphs most frontiers are tiny, so we pay
+    scheduling and synchronization for very little work. The PASGAL paper
+    observes that parallel systems can even lose to the sequential queue BFS
+    here.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{VGC: let each task walk several hops before the next round}
+  \centering
+  \begin{tikzpicture}[
+      v/.style={circle, draw=muted, fill=white, inner sep=0pt, minimum size=9pt},
+      x=0.6cm, y=1cm]
+    \node[anchor=east, font=\small] at (-0.6, 1.6) {Frontier BFS};
+    \node[anchor=east, font=\small] at (-0.6, 0) {VGC, $\tau = 4$};
+    \foreach \i in {0,...,15} {
+      \node[v] (a\i) at (\i, 1.6) {};
+      \node[v] (b\i) at (\i, 0) {};
+    }
+    \foreach \i [evaluate=\i as \j using int(\i+1)] in {0,...,14} {
+      \draw[muted] (a\i) -- (a\j);
+      \draw[muted] (b\i) -- (b\j);
+    }
+    % one round per hop
+    \foreach \i in {0,...,15}
+      \node[font=\tiny, color=accent] at (\i, 2.05) {\i};
+    \node[anchor=west, font=\small, color=accent] at (15.6, 1.6) {16 rounds};
+    % rounds of 4 vertices
+    \foreach \s/\r in {0/1, 4/2, 8/3, 12/4} {
+      \fill[accent, opacity=0.15, rounded corners=3pt]
+        (\s-0.35, -0.3) rectangle (\s+3.35, 0.3);
+      \node[font=\scriptsize, color=accent] at (\s+1.5, -0.55) {round \r};
+    }
+    \node[anchor=west, font=\small, color=accent] at (15.6, 0) {4 rounds};
+  \end{tikzpicture}
+  \vspace{1em}
+  \begin{itemize}
+    \item Each frontier vertex runs a \alert{sequential local search} that
+      visits up to $\tau$ vertices, over as many hops as it can reach
+    \item What is left in its queue becomes the next frontier $\Rightarrow$
+      far fewer rounds and barriers
+    \item $\tau$ is a granularity knob, like a base-case size, but set by
+      hand~[Wang et al.\ SIGMOD'23, PASGAL SPAA'24]
+  \end{itemize}
+  \note{
+    \textbf{(50 s)} Vertical granularity control changes what one task does
+    in a round. Instead of expanding a single vertex, a frontier vertex runs a
+    small sequential search, a local BFS, that keeps going for up to tau
+    vertices, across several hops. Whatever is still in its local queue when
+    the budget runs out becomes the next frontier. On a long path like this
+    one, a round now covers four hops instead of one, so the number of rounds
+    and barriers drops by about that factor. Tau plays the role of a base-case
+    size, just in the vertical direction, and like a base-case size it is
+    chosen by hand: the original papers fix it at 512. For reachability the
+    order of the visits does not matter, but for BFS it does, which is where
+    the interesting part is.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What I built (C++17, ParlayLib)}
+  \small
+  \begin{tabular}{@{}p{0.25\textwidth}p{0.70\textwidth}@{}}
+    \toprule
+    \textbf{(a) Frontier BFS} &
+      One hop per round: prefix sum of out-degrees, nested
+      \code{parallel\_for}, compare-and-swap on $\dist$, \code{filter} into the
+      next frontier \\
+    \textbf{(b) VGC reachability} &
+      Per frontier vertex: local search that claims up to $\tau$ vertices
+      (CAS on a byte flag); each vertex expanded once; hubs of degree $>1024$
+      split across tasks \\
+    \textbf{(c) VGC BFS} &
+      Local searches assign \alert{tentative} distances; a shorter path found
+      later lowers $\dist[v]$ (write-min) and re-expands $v$; budget $\tau$
+      per seed plus a depth cap per round; exact at the end \\
+    \midrule
+    \textbf{Baselines} &
+      \code{bfs\_seq} (queue BFS, the baseline of PASGAL) and
+      \code{bfs\_seq\_prefetch} (software prefetching), 1 worker \\
+    \textbf{Checker} &
+      Certificate check in $O(n+m)$, in parallel, no second BFS:
+      $\dist[s]=0$; every edge has $\dist[v]\le\dist[u]+1$; every reached
+      $v\ne s$ has a parent at $\dist[v]-1$. Every timed run is checked \\
+    \bottomrule
+  \end{tabular}
+  \note{
+    \textbf{(50 s)} I implemented three parallel versions. (a) is the
+    standard frontier BFS, one hop per round, as the reference point. (b) is
+    VGC for reachability: each frontier vertex claims up to tau vertices with
+    a compare-and-swap, every vertex is expanded exactly once, so there is no
+    extra work. (c) is VGC for BFS, which is harder: a local search can reach
+    a vertex over a path that is too long, so the distances it writes are only
+    tentative. When a shorter path shows up later, an atomic write-min lowers
+    the distance and the vertex is expanded again. Those re-expansions are
+    extra work that VGC trades for fewer rounds. Speedups are against two
+    single-threaded baselines, the plain queue BFS and one with software
+    prefetching. Every timed run goes through a certificate checker that
+    verifies the distances in linear time without running another BFS.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Results: speedup over the sequential BFS, up to 64 workers}
+  \centering
+  \resultfig{speedup-vs-seq.pdf}{0.92\textwidth}{0.70\textheight}{%
+    from \code{scripts/plot\_sweep.py} on the final crunchy2 sweep
+    (ckpt.5): one panel per graph (5 graphs), x = workers 1--64 (log),
+    y = speedup over \code{bfs\_seq} at 1 worker (log, minimum of the timed
+    runs), one line each for \code{frontier}, \code{reach-vgc}, \code{vgc};
+    dashed line at 1$\times$.}\\[0.3em]
+  \placeholder{0.92\textwidth}{2.2em}{One line under the figure: rounds at
+  64 workers per graph, \code{frontier} vs \code{reach-vgc} vs \code{vgc}
+  (CSV column \code{rounds}), e.g.\ ``africa: 3{,}312 $\to$ \tbd{} rounds''.}
+  \note{
+    \textbf{(60 s)} \textcolor{warn}{[Fill in from the final sweep.]} This is
+    speedup over the sequential queue BFS on crunchy2, from 1 to 64 workers,
+    one panel per graph. Talking points, in this order: first LiveJournal, the
+    control, where the plain frontier BFS already scales; then the road graphs
+    and the grid, where frontier BFS is limited by rounds; then how much VGC
+    gains there and how many rounds it removes, using the line below the
+    figure. Say the 64-worker numbers out loud for one road graph and the
+    grid. If any version is below 1x on some graph, say so and give the cause
+    from the analysis. Mention that the 64-worker times are the minimum over
+    several processes because the machine is shared.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The knob: fewer rounds vs.\ extra edge visits}
+  \centering
+  \placeholder{0.92\textwidth}{0.70\textheight}{%
+    \code{vgc} (c) on africa\_sym and grid\_1000\_100000 at 64 workers (two
+    panels), from the $\tau$ study (ckpt.6). x = $\tau$ over powers of two
+    (log), or the depth cap if that is the knob that binds; left y = time
+    (s); right y = rounds and \code{edges\_examined}$/m$ (extra work, 1 =
+    none). Mark the best value per graph and the default. Not produced by
+    \code{plot\_sweep.py} yet: needs a plot from the study's CSV.}
+  \note{
+    \textbf{(50 s)} \textcolor{warn}{[Fill in from the tau study.]} This is
+    the trade-off that makes VGC for BFS interesting. A bigger budget means
+    fewer rounds, which is what we want, but a local search that runs further
+    is more likely to reach vertices over paths that are too long, and every
+    correction costs another expansion. So the time first drops as rounds go
+    away and then rises as the extra edge visits grow. Point at the rounds
+    curve, then the edges curve, then where the time is minimal on each
+    graph, and whether the same value works for both graphs. That last point
+    matters, because it says whether a fixed value is good enough or whether
+    the runtime should choose it.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Takeaways}
+  \begin{itemize}
+    \setlength{\itemsep}{0.8em}
+    \item \placeholder{0.85\textwidth}{2.4em}{Where VGC beats the sequential
+      BFS at 64 workers and by how much (road graphs, grid), from the results
+      slide.}
+    \item \placeholder{0.85\textwidth}{2.4em}{What limits it where it does
+      not: rounds and barriers, extra edge visits of (c), or memory
+      bandwidth (analysis, ckpt.9).}
+    \item \placeholder{0.85\textwidth}{2.4em}{What the knob study says about
+      choosing $\tau$ (or the depth cap) automatically, the open problem
+      from the VGC papers.}
+  \end{itemize}
+  \vspace{1em}
+  {\small\color{muted} Code: \code{github.com/minkyu97/nyu-pp-project}}
+  \note{
+    \textbf{(40 s)} \textcolor{warn}{[Fill in after the results.]} Three
+    takeaways, one sentence each: where VGC wins and by how much; what still
+    limits it, with the evidence from the counters; and what the knob study
+    says about choosing the granularity automatically, which the VGC papers
+    leave open and which is where I would like to take this next. Then thank
+    the audience and take questions.
+  }
+\end{frame}
+
+\end{document}
