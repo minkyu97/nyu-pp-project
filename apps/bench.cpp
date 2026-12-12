@@ -266,6 +266,8 @@ static constexpr Impl TEST_IMPLS[] = {
      nullptr, reach_wrong},
     {"test-reach-wrong-call-2", "reachability wrong on the 2nd call only", true,
      true, nullptr, reach_wrong_on_call<2>},
+    {"test-reach-wrong-call-3", "reachability wrong on the 3rd call only", true,
+     true, nullptr, reach_wrong_on_call<3>},
     {"test-reach-short", "returns n - 1 reachability flags", true, false,
      nullptr,
      [](const Graph& g, VertexId s, const ImplParams& params,
