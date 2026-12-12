@@ -3,7 +3,7 @@
 // Times one BFS or reachability implementation on a graph, checks the output
 // of every timed run and prints statistics about it, one `key value` line each
 // (keys in README.md):
-//   bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>]
+//   bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>]
 //         [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
 //   bench --list
 // Only the calls of the implementation are timed; loading, source selection,
@@ -35,6 +35,7 @@
 #include "bfs_common.h"
 #include "bfs_frontier.h"
 #include "bfs_seq.h"
+#include "bfs_vgc.h"
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
@@ -49,10 +50,12 @@ using vgc::VertexId;
 
 static const char* usage =
     "usage: bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>]"
-    " [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]\n"
+    " [--depth <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] "
+    "[--os-timer-slack]\n"
     "       bench --list    (the names for --impl)\n"
     "-s defaults to the vertex of highest out-degree, smallest id on ties.\n"
-    "--tau (default 512) is only for implementations that take it.\n"
+    "--tau (default 512) and --depth (default 32; 2147483647: no cap) are\n"
+    "only for implementations that take them.\n"
     "--os-timer-slack keeps the inherited timer slack instead of 1 ns.\n"
     "The number of workers is PARLAY_NUM_THREADS (default: all hardware\n"
     "threads); time sequential implementations with PARLAY_NUM_THREADS=1.";
@@ -60,14 +63,11 @@ static const char* usage =
 // Every key bench prints itself (with run()); an implementation's statistics
 // must use other keys. Keep in sync with the printf calls and README.md.
 static const char* const BENCH_KEYS[] = {
-    "graph",         "n",          "m",
-    "load_time",     "source",     "source_degree",
-    "source_rule",   "impl",       "warning",
-    "threads",       "warmup",     "repeat",
-    "warmup_run",    "time",       "average",
-    "minimum",       "maximum",    "std",
-    "reached",       "levels",     "edges_traversed",
-    "check",         "check_time", "tau",
+    "graph",           "n",           "m",          "load_time", "source",
+    "source_degree",   "source_rule", "impl",       "warning",   "threads",
+    "warmup",          "repeat",      "warmup_run", "time",      "average",
+    "minimum",         "maximum",     "std",        "reached",   "levels",
+    "edges_traversed", "check",       "check_time", "tau",       "depth",
     "timer_slack_ns"};
 
 static constexpr size_t DEFAULT_TAU = 512;
@@ -79,12 +79,15 @@ struct ImplStat {
   const char* key = nullptr; // nullptr: unused entry
   uint64_t value = 0;
 };
-using ImplStats = std::array<ImplStat, 6>;
+using ImplStats = std::array<ImplStat, 8>;
 
 // The command-line parameters of an implementation, the same for every call.
 struct ImplParams {
   // --tau; read only by implementations with takes_tau.
   size_t tau = DEFAULT_TAU;
+  // --depth, the depth cap of bfs_vgc; read only by implementations with
+  // takes_depth.
+  Dist depth = vgc::VGC_DEPTH;
 };
 
 // One run from s: a BFS returns distances (Dist, UNREACHED if not reached), a
@@ -100,8 +103,9 @@ using RunFn = parlay::sequence<T> (*)(const Graph& g, VertexId s,
 struct Impl {
   const char* name;
   const char* description;
-  bool sequential; // single-threaded: warn when it runs with several workers
-  bool takes_tau;  // reads params.tau; --tau is an error for the others
+  bool sequential;  // single-threaded: warn when it runs with several workers
+  bool takes_tau;   // reads params.tau; --tau is an error for the others
+  bool takes_depth; // reads params.depth; likewise
   // Exactly one is set (find_impl checks). The output decides
   // the check: distances with bfs_error, flags against bfs_seq.
   RunFn<Dist> dist;
@@ -110,17 +114,19 @@ struct Impl {
 
 static constexpr Impl IMPLS[] = {
     {"seq", "single-threaded queue BFS (bfs_seq), the baseline", true, false,
+     false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats&) {
        return vgc::bfs_seq(g, s);
      },
      nullptr},
     {"seq-prefetch", "bfs_seq with software prefetching (bfs_seq_prefetch)",
-     true, false,
+     true, false, false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats&) {
        return vgc::bfs_seq_prefetch(g, s);
      },
      nullptr},
     {"frontier", "round-synchronous parallel BFS (bfs_frontier)", false, false,
+     false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
        vgc::BfsStats st;
        parlay::sequence<Dist> dist = vgc::bfs_frontier(g, s, &st);
@@ -131,7 +137,7 @@ static constexpr Impl IMPLS[] = {
      },
      nullptr},
     {"reach-vgc", "reachability with VGC local search (reach_vgc); takes --tau",
-     false, true, nullptr,
+     false, true, false, nullptr,
      [](const Graph& g, VertexId s, const ImplParams& params,
         ImplStats& stats) {
        vgc::ReachStats st;
@@ -144,6 +150,23 @@ static constexpr Impl IMPLS[] = {
                  {"max_search_edges", st.max_search_edges}}};
        return reach;
      }},
+    {"bfs-vgc", "BFS with VGC local searches and re-relaxation (bfs_vgc)",
+     false, true, true,
+     [](const Graph& g, VertexId s, const ImplParams& params,
+        ImplStats& stats) {
+       vgc::BfsVgcStats st;
+       parlay::sequence<Dist> dist =
+           vgc::bfs_vgc(g, s, params.tau, &st, params.depth);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"edges_examined", st.edges_examined},
+                 {"expansions", st.expansions},
+                 {"decreases", st.decreases},
+                 {"capped", st.capped},
+                 {"deferred", st.deferred}}};
+       return dist;
+     },
+     nullptr},
 };
 
 // ---- TEST ONLY: broken implementations for tests/test_bench.cpp ----
@@ -245,45 +268,46 @@ worker_slack(const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
 }
 
 static constexpr Impl TEST_IMPLS[] = {
-    {"test-wrong-answer", "wrong on every call", true, false, wrong_answer,
-     nullptr},
-    {"test-wrong-call-1", "wrong on the 1st call only", true, false,
+    {"test-wrong-answer", "wrong on every call", true, false, false,
+     wrong_answer, nullptr},
+    {"test-wrong-call-1", "wrong on the 1st call only", true, false, false,
      wrong_on_call<1>, nullptr},
-    {"test-wrong-call-2", "wrong on the 2nd call only", true, false,
+    {"test-wrong-call-2", "wrong on the 2nd call only", true, false, false,
      wrong_on_call<2>, nullptr},
-    {"test-wrong-call-3", "wrong on the 3rd call only", true, false,
+    {"test-wrong-call-3", "wrong on the 3rd call only", true, false, false,
      wrong_on_call<3>, nullptr},
-    {"test-short-output", "returns n - 1 distances", true, false, short_output,
-     nullptr},
+    {"test-short-output", "returns n - 1 distances", true, false, false,
+     short_output, nullptr},
     {"test-stat-first-call", "reports a statistic on the 1st call only", true,
-     false, stat_first_call, nullptr},
+     false, false, stat_first_call, nullptr},
     {"test-stat-bench-key", "reports a statistic named time", true, false,
+     false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
        stats = {{{"time", 2}}};
        return vgc::bfs_seq(g, s);
      },
      nullptr},
-    {"test-stat-twice", "reports one statistic twice", true, false,
+    {"test-stat-twice", "reports one statistic twice", true, false, false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
        stats = {{{"test_zero", 0}, {"test_zero", 0}}};
        return vgc::bfs_seq(g, s);
      },
      nullptr},
-    {"test-stat-bad-key", "reports a statistic named 'a b'", true, false,
+    {"test-stat-bad-key", "reports a statistic named 'a b'", true, false, false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
        stats = {{{"a b", 1}}};
        return vgc::bfs_seq(g, s);
      },
      nullptr},
-    {"test-reach", "right reachability flags; takes --tau", true, true, nullptr,
-     reach_right},
+    {"test-reach", "right reachability flags; takes --tau", true, true, false,
+     nullptr, reach_right},
     {"test-reach-wrong", "reachability with reach[n - 1] flipped", true, true,
-     nullptr, reach_wrong},
+     false, nullptr, reach_wrong},
     {"test-reach-wrong-call-2", "reachability wrong on the 2nd call only", true,
-     true, nullptr, reach_wrong_on_call<2>},
+     true, false, nullptr, reach_wrong_on_call<2>},
     {"test-reach-wrong-call-3", "reachability wrong on the 3rd call only", true,
-     true, nullptr, reach_wrong_on_call<3>},
-    {"test-reach-short", "returns n - 1 reachability flags", true, true,
+     true, false, nullptr, reach_wrong_on_call<3>},
+    {"test-reach-short", "returns n - 1 reachability flags", true, true, false,
      nullptr,
      [](const Graph& g, VertexId s, const ImplParams& params,
         ImplStats& stats) {
@@ -291,7 +315,7 @@ static constexpr Impl TEST_IMPLS[] = {
        return parlay::sequence<Reach>(reach.begin(), reach.end() - 1);
      }},
     {"test-worker-slack", "reports the timer slack of the workers", false,
-     false, worker_slack, nullptr},
+     false, false, worker_slack, nullptr},
 };
 
 // ---- end of TEST ONLY ----
@@ -544,7 +568,7 @@ int main(int argc, char** argv) {
   check_num_threads();
   benchmark::init(argc, argv);
   benchmark::set_usage(usage);
-  std::vector<std::string> value_keys = {"i", "impl", "s", "tau"};
+  std::vector<std::string> value_keys = {"i", "impl", "s", "tau", "depth"};
   value_keys.insert(value_keys.end(), benchmark::RUN_VALUE_KEYS.begin(),
                     benchmark::RUN_VALUE_KEYS.end());
   benchmark::check_args(value_keys, {"no-check", "list", "os-timer-slack"});
@@ -570,6 +594,11 @@ int main(int argc, char** argv) {
   params.tau = benchmark::parse<size_t>("tau", DEFAULT_TAU);
   if (params.tau < 1)
     benchmark::usage_error("--tau must be at least 1");
+  if (benchmark::find_value("depth") && !impl.takes_depth)
+    benchmark::usage_error("--impl " + impl_name + " does not take --depth");
+  params.depth = benchmark::parse<Dist>("depth", vgc::VGC_DEPTH);
+  if (params.depth < 1)
+    benchmark::usage_error("--depth must be at least 1");
   set_timer_slack(benchmark::has_flag("os-timer-slack"));
 
   auto t0 = benchmark::Clock::now();
@@ -592,6 +621,8 @@ int main(int argc, char** argv) {
   printf("impl %s\n", impl.name);
   if (impl.takes_tau)
     printf("tau %zu\n", params.tau);
+  if (impl.takes_depth)
+    printf("depth %d\n", params.depth);
   printf("timer_slack_ns %d\n", prctl(PR_GET_TIMERSLACK, 0UL, 0UL, 0UL, 0UL));
   if (impl.sequential && parlay::num_workers() > 1)
     printf("warning sequential implementation timed with %zu workers; "

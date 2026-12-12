@@ -140,15 +140,16 @@ ASan, Debug with UBSan), and `scripts/lint.sh`.
 the answer and prints statistics about it. It is the program behind every measurement:
 
     PARLAY_NUM_THREADS=1 build/release/bench -i <graph.bin> --impl seq --warmup 2 --repeat 3
-    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
+    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
     build/release/bench --list    # the names for --impl, with descriptions
 
 | Option | Meaning |
 |---|---|
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
-| `--impl <name>` | the implementation to time (required): `seq`, `seq-prefetch`, `frontier` (BFS distances), `reach-vgc` (reachability flags) |
+| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `frontier`, `reach-vgc`, `bfs-vgc`; all return BFS distances but `reach-vgc`, which returns reachability flags |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
-| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc`) |
+| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc` and `bfs-vgc`) |
+| `--depth <n>` | depth cap of `bfs-vgc`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` included |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
@@ -194,6 +195,7 @@ rely on them.
 | `source_rule` | `max-degree` (the default rule) or `given` (`-s`) |
 | `impl` | the implementation |
 | `tau` | the value of `--tau`; only for an implementation that takes it |
+| `depth` | the value of `--depth`; only for an implementation that takes it |
 | `timer_slack_ns` | timer slack of the main thread in nanoseconds, which ParlayLib's workers inherit: 1, or the inherited one with `--os-timer-slack` |
 | `warning` | only for a sequential implementation run with more than one worker |
 | `threads` | number of ParlayLib workers |
@@ -201,7 +203,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
