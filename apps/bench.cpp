@@ -38,6 +38,7 @@
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "reach_vgc.h"
 
 using vgc::Dist;
 using vgc::EdgeId;
@@ -78,7 +79,7 @@ struct ImplStat {
   const char* key = nullptr; // nullptr: unused entry
   uint64_t value = 0;
 };
-using ImplStats = std::array<ImplStat, 4>;
+using ImplStats = std::array<ImplStat, 6>;
 
 // The command-line parameters of an implementation, the same for every call.
 struct ImplParams {
@@ -129,6 +130,20 @@ static constexpr Impl IMPLS[] = {
        return dist;
      },
      nullptr},
+    {"reach-vgc", "reachability with VGC local search (reach_vgc); takes --tau",
+     false, true, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams& params,
+        ImplStats& stats) {
+       vgc::ReachStats st;
+       parlay::sequence<Reach> reach = vgc::reach_vgc(g, s, params.tau, &st);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"frontier_total", st.frontier_total},
+                 {"edges_examined", st.edges_examined},
+                 {"budget_stops", st.budget_stops},
+                 {"max_search_edges", st.max_search_edges}}};
+       return reach;
+     }},
 };
 
 // ---- TEST ONLY: broken implementations for tests/test_bench.cpp ----
