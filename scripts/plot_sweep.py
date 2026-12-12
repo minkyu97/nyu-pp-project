@@ -6,7 +6,7 @@
 
 Usage: uv run scripts/plot_sweep.py [--stat minimum|average] [--out <dir>]
            [--host <host>] [--drop-noisy] [--bar-workers <n>]
-           [--tau-study <impl> [--param tau|depth] [--workers <n>]]
+           [--tau-study <impl> [--param tau|depth] [--workers <n,...>]]
            <sweep.csv>...
 
 Rows: every CSV row is one bench process. Rows of the same setting, i.e. the
@@ -37,9 +37,12 @@ Writes into --out (default: the first CSV's directory):
       seq-prefetch; speedup over seq, log axis, bars grow up or down from 1x.
       With --bar-workers <n>: speedup-at-<n>-workers.pdf at n workers.
   tau-study-<impl>.pdf        only with --tau-study <impl> (depth-study-<impl>.pdf
-      with --param depth): that impl at --workers (default: the largest count
-      it ran with), x = tau (log2) or depth, one column per graph, rows: time
-      (bfs_seq as a dashed line), rounds, edges_examined / m.
+      with --param depth): that impl at the --workers counts (comma-separated;
+      default: the largest it ran with), x = tau or depth (log2; an uncapped
+      depth, >= 2^30, sits one doubling past the largest finite one), one
+      column per graph, rows: time (bfs_seq as a dashed line), rounds,
+      edges_examined / m; one line style per worker count and per setting of
+      the other parameters, skipping settings with only one value.
 
 Plotting only; Python is not used for any implementation.
 """
@@ -545,11 +548,14 @@ def edges_per_m(p):
     return e / m if e is not None and m else None
 
 
+UNCAPPED = 2**30  # a depth at least this large means no cap
+
+
 def param_study(points, graphs, impl, param, workers, out):
     mine = [(k, p) for k, p in points.items() if k[0] == impl]
     if not mine:
         sys.exit(f"plot_sweep.py: no rows of impl {impl}")
-    t = workers or max(k[3] for k, _ in mine)
+    workers = workers or [max(k[3] for k, _ in mine)]
 
     def split(variant):  # (value of param, the rest of the variant)
         val, rest = None, []
@@ -560,15 +566,24 @@ def param_study(points, graphs, impl, param, workers, out):
                 rest.append(part)
         return val, tuple(rest)
 
-    lines = defaultdict(list)  # (graph, rest of the variant) -> [(value, point)]
-    for (_, v, g, tt), p in mine:
+    # (graph, (rest of the variant, workers)) -> [(value, point)]
+    lines = defaultdict(list)
+    for (_, v, g, t), p in mine:
         val, rest = split(v)
-        if tt == t and val is not None:
-            lines[(g, rest)].append((val, p))
+        if t in workers and val is not None:
+            lines[(g, (rest, t))].append((val, p))
+    # A group with one value is another study's point (e.g. the depth study's
+    # rows in the tau study): no line to draw.
+    lines = {k: v for k, v in lines.items() if len(v) > 1}
     if not lines:
-        sys.exit(f"plot_sweep.py: no {impl} rows with a {param} at {t} workers")
-    rests = sorted({r for _, r in lines})
+        sys.exit(f"plot_sweep.py: no {impl} rows varying {param} at {workers} workers")
+    series = sorted({s for _, s in lines}, key=lambda s: (s[1], s[0]))
     graphs = [g for g in graphs if any(gg == g for gg, _ in lines)]
+    values = sorted({x for v in lines.values() for x, _ in v})
+    finite = [x for x in values if x < UNCAPPED]
+    # Uncapped depth sits one doubling past the largest finite value.
+    pos = {x: (x if x < UNCAPPED else 2 * max(finite or [1])) for x in values}
+    tick_labels = [str(x) if x < UNCAPPED else "uncapped" for x in values]
     color, marker = slot(impl)
     metrics = [
         ("time (s)", lambda p: p.time, True),
@@ -579,14 +594,15 @@ def param_study(points, graphs, impl, param, workers, out):
         3, len(graphs), figsize=(2.3 * len(graphs) + 0.4, 6.6), squeeze=False
     )
     handles = {}
-    print(f"{impl} at {t} workers by {param}: time, rounds, edges_examined / m")
+    print(f"{impl} by {param} at {workers} workers: time, rounds, edges_examined / m")
     for c, g in enumerate(graphs):
         axes[0, c].set_title(g, fontsize=8, color=TEXT)
-        for rest in rests:
-            for x, p in sorted(lines.get((g, rest), [])):
+        for rest, t in series:
+            for x, p in sorted(lines.get((g, (rest, t)), [])):
                 e = edges_per_m(p)
+                label = ", ".join(rest + (f"{param}={tick_labels[values.index(x)]}",))
                 print(
-                    f"  {g:<20} {', '.join(rest + (f'{param}={x}',)):<24}"
+                    f"  {g:<20} {t:>2} workers  {label:<28}"
                     f" {p.time:9.4f}s  best of {p.best_of()}"
                     f"  rounds {p.row.get('rounds') or '-':>7}"
                     f"  edges/m {f'{e:.3f}' if e is not None else '-':>7}"
@@ -595,10 +611,10 @@ def param_study(points, graphs, impl, param, workers, out):
         for r, (name, get, log) in enumerate(metrics):
             ax = axes[r, c]
             ys = []
-            for k, rest in enumerate(rests):
+            for k, (rest, t) in enumerate(series):
                 xy = [
-                    (x, get(p))
-                    for x, p in sorted(lines.get((g, rest), []))
+                    (pos[x], get(p))
+                    for x, p in sorted(lines.get((g, (rest, t)), []))
                     if get(p) is not None
                 ]
                 if not xy:
@@ -606,34 +622,41 @@ def param_study(points, graphs, impl, param, workers, out):
                 xs, vals = zip(*xy)
                 ys += vals
                 ls = LINESTYLES[k % len(LINESTYLES)]
-                ax.plot(
-                    xs,
-                    vals,
-                    color=color,
-                    ls=ls,
-                    lw=2,
-                    marker=marker,
-                    ms=5.5,
-                    markeredgecolor="white",
-                    zorder=3,
-                )
+                noisy = [p.noisy for x, p in sorted(lines[(g, (rest, t))])]
+                ax.plot(xs, vals, color=color, ls=ls, lw=2, zorder=3)
+                for x, y, n in zip(xs, vals, noisy):
+                    ax.plot(
+                        x,
+                        y,
+                        marker=marker,
+                        ms=5,
+                        color=color,
+                        markerfacecolor="white" if n else color,
+                        markeredgecolor=color if n else "white",
+                        zorder=4,
+                    )
                 handles.setdefault(
-                    series_label(impl, rest) + f", {t} workers",
-                    Line2D([], [], color=color, ls=ls, lw=2, marker=marker, ms=5.5),
+                    series_label(impl, rest) + f", {t} worker{'s' if t > 1 else ''}",
+                    Line2D([], [], color=color, ls=ls, lw=2, marker=marker, ms=5),
                 )
-            seq_base = [baseline(points, "seq", rest, g) for rest in rests]
+            seq_base = [baseline(points, "seq", rest, g) for rest, _ in series]
             seq_base = next((x for x in seq_base if x is not None), None)
             if r == 0 and seq_base is not None:
-                seq = seq_base.time
-                ys.append(seq)
-                line = ax.axhline(seq, color=TEXT_2, lw=1, ls="--", zorder=2)
+                ys.append(seq_base.time)
+                line = ax.axhline(seq_base.time, color=TEXT_2, lw=1, ls="--", zorder=2)
                 handles.setdefault("bfs_seq, 1 worker", line)
-            xs_all = sorted({x for rest in rests for x, _ in lines.get((g, rest), [])})
-            if param == "tau":
-                ax.set_xscale("log", base=2)
-            ax.xaxis.set_major_locator(FixedLocator(xs_all))
+            ax.set_xscale("log", base=2)
+            ax.xaxis.set_major_locator(FixedLocator([pos[x] for x in values]))
             ax.xaxis.set_minor_locator(NullLocator())
-            ax.set_xticklabels([str(x) for x in xs_all])
+            # Every other label when crowded.
+            step = 2 if len(values) > 6 else 1
+            ax.set_xticklabels(
+                [
+                    lab if i % step == 0 or i == len(values) - 1 else ""
+                    for i, lab in enumerate(tick_labels)
+                ],
+                rotation=45 if len(values) > 6 else 0,
+            )
             if ys and log:
                 set_log_y(ax, min(ys), max(ys))
             elif ys:
@@ -670,7 +693,11 @@ def main():
     )
     ap.add_argument("--tau-study", metavar="IMPL", help="plot the tau/depth study")
     ap.add_argument("--param", choices=["tau", "depth"], default="tau")
-    ap.add_argument("--workers", type=int, help="worker count of the tau study")
+    ap.add_argument(
+        "--workers",
+        type=lambda v: [int(x) for x in v.split(",")],
+        help="worker counts of the tau study, e.g. 1,64 (default: the largest)",
+    )
     args = ap.parse_args()
     out = args.out or os.path.dirname(os.path.abspath(args.csv[0]))
     host, points, dropped = read_points(args.csv, args.stat, args.host, args.drop_noisy)

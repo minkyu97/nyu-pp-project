@@ -1,0 +1,124 @@
+# sweep study-retry1-bfsvgc-depth64-crunchy2
+# host crunchy2.cims.nyu.edu  rev ca5a206  bench /scratch/ml10160/vgc-work/vgc-all/build/release/bench
+# started 2026-12-12T22:33:17Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+# threads: 64  warmup 2  repeat 3  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 512 --depth 64
+# runs: 1
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  17:33:17 up 8 days, 22:14,  1 user,  load average: 4.40, 7.04, 8.16
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#      2480 root      20   0  667704  53952  22716 S  12.8   0.0   1418:40 BESClient
+#   1685692 ml10160   20   0  235552   5408   3900 R   8.3   0.0   0:00.25 top
+#      2062 root      20   0 2216772 422904 140684 S   1.8   0.2 366:52.37 pmd
+#   1454473 ml10160   20   0   25368  15200  11120 S   0.9   0.0   1:12.15 systemd
+#   1639679 root      20   0       0      0      0 I   0.9   0.0   0:05.71 kworker/0:0-events
+#   1684908 nobody    20   0   46072  18788  15304 S   0.9   0.0   0:01.92 BESClient
+# NOTE: 1-minute load average is 4.40 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 64 start 2026-12-12T22:33:19Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 3 --tau 512 --depth 64
+==== loadavg when the lock was taken: 4.40 7.04 8.16 2/1687 1685706
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.041807s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 64
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 3
+====== WARMUP ======
+warmup_run 0.053760s
+warmup_run 0.034411s
+warmup_run 0.034801s
+warmup_run 0.032498s
+warmup_run 0.033912s
+warmup_run 0.030499s
+warmup_run 0.030315s
+warmup_run 0.032809s
+warmup_run 0.032058s
+warmup_run 0.036708s
+warmup_run 0.031382s
+warmup_run 0.030880s
+warmup_run 0.030733s
+warmup_run 0.031552s
+warmup_run 0.031494s
+warmup_run 0.030568s
+warmup_run 0.032549s
+warmup_run 0.031563s
+warmup_run 0.030789s
+warmup_run 0.031772s
+warmup_run 0.030836s
+warmup_run 0.030540s
+warmup_run 0.031194s
+warmup_run 0.031535s
+warmup_run 0.031158s
+warmup_run 0.031625s
+warmup_run 0.031568s
+warmup_run 0.031350s
+warmup_run 0.031357s
+warmup_run 0.033486s
+warmup_run 0.061887s
+warmup_run 0.034930s
+warmup_run 0.031997s
+warmup_run 0.030988s
+warmup_run 0.033743s
+warmup_run 0.031224s
+warmup_run 0.032351s
+warmup_run 0.034576s
+warmup_run 0.030932s
+warmup_run 0.031949s
+warmup_run 0.032007s
+warmup_run 0.030638s
+warmup_run 0.030954s
+warmup_run 0.031208s
+warmup_run 0.035988s
+warmup_run 0.029788s
+warmup_run 0.031686s
+warmup_run 0.030646s
+warmup_run 0.030916s
+warmup_run 0.032944s
+warmup_run 0.032525s
+warmup_run 0.030390s
+warmup_run 0.031416s
+warmup_run 0.029853s
+warmup_run 0.032367s
+warmup_run 0.030484s
+warmup_run 0.031438s
+warmup_run 0.030872s
+warmup_run 0.031733s
+warmup_run 0.030583s
+warmup_run 0.031132s
+warmup_run 0.031537s
+==== END WARMUP ====
+time 0.031810s
+time 0.031196s
+time 0.030175s
+
+average 0.031060s
+minimum 0.030175s
+maximum 0.031810s
+std dev 0.000826s
+rounds 15
+max_frontier 5202
+edges_examined 8084335
+expansions 2860563
+decreases 953204
+capped 50303
+deferred 14474
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.008041s
+==== wall 2.683s  bench cpu 131.47s  other cpus 1.37
+# finished 2026-12-12T22:33:22Z  uptime:  17:33:22 up 8 days, 22:14,  1 user,  load average: 9.09, 7.97, 8.46

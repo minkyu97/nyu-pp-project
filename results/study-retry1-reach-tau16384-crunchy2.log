@@ -1,0 +1,174 @@
+# sweep study-retry1-reach-tau16384-crunchy2
+# host crunchy2.cims.nyu.edu  rev ca5a206  bench /scratch/ml10160/vgc-work/vgc-all/build/release/bench
+# started 2026-12-12T22:33:22Z
+# impls: reach-vgc
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+# threads: 64  warmup 2  repeat 3  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 16384
+# runs: 1
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  17:33:22 up 8 days, 22:14,  1 user,  load average: 9.09, 7.97, 8.46
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1685813 ml10160   20   0  235552   5412   3908 R   8.3   0.0   0:00.25 top
+#      2480 root      20   0  667704  53952  22716 S   7.3   0.0   1418:41 BESClient
+#      3307 pcp       20   0  484416  36220  14284 S   2.8   0.0  10:24.58 python3
+#      5401 ganglia   20   0  258812  18008   8000 S   2.8   0.0  39:41.83 gmond
+#    120941 splunkf+  20   0  663760 328192  85004 S   2.8   0.1  63:32.59 splunkd
+#      2465 root      20   0   19140   8260   6528 S   0.9   0.0   9:33.45 pmdalinux
+# NOTE: 1-minute load average is 9.09 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl reach-vgc graph roadNet-CA_sym threads 64 start 2026-12-12T22:33:24Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl reach-vgc --warmup 2 --repeat 3 --tau 16384
+==== loadavg when the lock was taken: 9.09 7.97 8.46 1/1687 1685831
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.033077s
+source 560701
+source_degree 12
+source_rule max-degree
+impl reach-vgc
+tau 16384
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 3
+====== WARMUP ======
+warmup_run 0.051941s
+warmup_run 0.021672s
+warmup_run 0.020101s
+warmup_run 0.015937s
+warmup_run 0.016366s
+warmup_run 0.015780s
+warmup_run 0.014895s
+warmup_run 0.016280s
+warmup_run 0.017672s
+warmup_run 0.017586s
+warmup_run 0.020119s
+warmup_run 0.017615s
+warmup_run 0.017509s
+warmup_run 0.016504s
+warmup_run 0.018607s
+warmup_run 0.017848s
+warmup_run 0.016468s
+warmup_run 0.019097s
+warmup_run 0.017565s
+warmup_run 0.018551s
+warmup_run 0.017822s
+warmup_run 0.015831s
+warmup_run 0.017658s
+warmup_run 0.017270s
+warmup_run 0.017406s
+warmup_run 0.015908s
+warmup_run 0.017383s
+warmup_run 0.015312s
+warmup_run 0.017658s
+warmup_run 0.015834s
+warmup_run 0.016063s
+warmup_run 0.014866s
+warmup_run 0.019189s
+warmup_run 0.017443s
+warmup_run 0.015884s
+warmup_run 0.016790s
+warmup_run 0.023082s
+warmup_run 0.017686s
+warmup_run 0.018319s
+warmup_run 0.019073s
+warmup_run 0.017261s
+warmup_run 0.017219s
+warmup_run 0.016150s
+warmup_run 0.016525s
+warmup_run 0.018579s
+warmup_run 0.017405s
+warmup_run 0.018196s
+warmup_run 0.017095s
+warmup_run 0.016961s
+warmup_run 0.027872s
+warmup_run 0.022962s
+warmup_run 0.017025s
+warmup_run 0.016778s
+warmup_run 0.016860s
+warmup_run 0.015365s
+warmup_run 0.017660s
+warmup_run 0.016849s
+warmup_run 0.016814s
+warmup_run 0.017009s
+warmup_run 0.018928s
+warmup_run 0.017803s
+warmup_run 0.018800s
+warmup_run 0.016751s
+warmup_run 0.017472s
+warmup_run 0.015806s
+warmup_run 0.017713s
+warmup_run 0.016145s
+warmup_run 0.014183s
+warmup_run 0.018422s
+warmup_run 0.016380s
+warmup_run 0.016947s
+warmup_run 0.018874s
+warmup_run 0.016668s
+warmup_run 0.013290s
+warmup_run 0.017130s
+warmup_run 0.015829s
+warmup_run 0.017746s
+warmup_run 0.016444s
+warmup_run 0.016859s
+warmup_run 0.014851s
+warmup_run 0.016205s
+warmup_run 0.015254s
+warmup_run 0.014984s
+warmup_run 0.017961s
+warmup_run 0.018339s
+warmup_run 0.016363s
+warmup_run 0.016551s
+warmup_run 0.017492s
+warmup_run 0.016568s
+warmup_run 0.015243s
+warmup_run 0.016880s
+warmup_run 0.016772s
+warmup_run 0.015352s
+warmup_run 0.016212s
+warmup_run 0.016560s
+warmup_run 0.015242s
+warmup_run 0.014959s
+warmup_run 0.014531s
+warmup_run 0.015829s
+warmup_run 0.016350s
+warmup_run 0.016215s
+warmup_run 0.016286s
+warmup_run 0.016718s
+warmup_run 0.016807s
+warmup_run 0.015895s
+warmup_run 0.018107s
+warmup_run 0.017533s
+warmup_run 0.015044s
+warmup_run 0.016329s
+warmup_run 0.015654s
+warmup_run 0.016031s
+warmup_run 0.018022s
+warmup_run 0.017728s
+warmup_run 0.015851s
+warmup_run 0.015298s
+==== END WARMUP ====
+time 0.016187s
+time 0.016559s
+time 0.017833s
+
+average 0.016860s
+minimum 0.016187s
+maximum 0.017833s
+std dev 0.000863s
+rounds 8
+max_frontier 4809
+frontier_total 19017
+edges_examined 5520776
+budget_stops 60
+max_search_edges 50726
+reached 1957027
+edges_traversed 5520776
+check ok
+check_time 0.097172s
+==== wall 2.281s  bench cpu 126.06s  other cpus 1.70
+# finished 2026-12-12T22:33:26Z  uptime:  17:33:26 up 8 days, 22:14,  1 user,  load average: 12.61, 8.72, 8.70
