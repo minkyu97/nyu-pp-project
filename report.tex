@@ -136,15 +136,15 @@ Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4,
 instead of waiting them out, and each process records \code{other\_cpus}, the
 CPUs others used meanwhile. Main sweep (crunchy2): two passes in opposite
 orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
-setting's value is its fastest process with $\code{other\_cpus}\le2$, which
-every setting has. Spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
+setting's value is its fastest process with $\code{other\_cpus}\le2$ (every
+setting has one). Spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
 settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, 13 of 16;
 $\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256;
 reachability sweep (crunchy5): 0.34, 1.31, 0 of 180.
 Each measures its own baselines.
-\emph{Timer slack.} Linux may delay an idle worker's wake-up by
-the timer slack (50\,$\mu$s); \code{bench} sets 1\,ns; under crunchy1's
-load the default made no measurable difference.
+\emph{Timer slack} (Linux's wake-up delay for an idle worker, default
+50\,$\mu$s): \code{bench} sets 1\,ns; under crunchy1's load the default had no
+measurable effect.
 
 \head{Results}
 Table~1, Figure~1 (crunchy2); all 260 processes passed the checker. Below 32
