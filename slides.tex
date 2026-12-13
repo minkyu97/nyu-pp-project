@@ -4,10 +4,7 @@
 % With speaker notes on a second screen (slides left, notes right):
 %   latexmk -pdf -outdir=build/docs -jobname=slides-notes \
 %     -usepretex='\def\withnotes{}' slides.tex
-% Figures come from results/ (scripts/plot_sweep.py on branch crunchy2-sweep);
-% until a file exists, its slide shows a red placeholder box instead.
-% Nothing marked PLACEHOLDER or TBD may be left for the talk:
-%   grep -n 'placeholder\|tbd' slides.tex
+% All figures are drawn in pgfplots from the committed results/ tables.
 \documentclass[aspectratio=169,10pt]{beamer}
 \usepackage[T1]{fontenc}
 \usepackage{microtype}
@@ -28,6 +25,10 @@
 \definecolor{muted}{HTML}{666666}
 \definecolor{warn}{HTML}{B03A2E}
 \definecolor{gafr}{HTML}{8E44AD}
+\definecolor{impla}{HTML}{257DE0}
+\definecolor{implb}{HTML}{F47230}
+\definecolor{implc}{HTML}{00B894}
+\definecolor{rfront}{HTML}{B03AB5}
 \definecolor{gna}{HTML}{A0522D}
 \usepgfplotslibrary{groupplots}
 \setbeamercolor{structure}{fg=accent}
@@ -42,18 +43,6 @@
 
 \newcommand{\dist}{\mathit{dist}}
 \newcommand{\code}[1]{\texttt{#1}}
-% \placeholder{width}{height}{what goes here}: a red box of the size the
-% final figure or table should take.
-\newcommand{\placeholder}[3]{%
-  \fcolorbox{warn}{white}{\parbox[c][#2][c]{#1}{\centering\color{warn}\footnotesize
-    \textsf{PLACEHOLDER}\\[0.3em]\raggedright #3}}}
-% \resultfig{file}{width}{height}{description}: includes results/<file> if it
-% exists, else the placeholder with the description.
-\newcommand{\resultfig}[4]{%
-  \IfFileExists{results/#1}%
-    {\includegraphics[width=#2,height=#3,keepaspectratio]{results/#1}}%
-    {\placeholder{#2}{#3}{\code{results/#1} --- #4}}}
-\newcommand{\tbd}{\textcolor{warn}{\textsf{TBD}}}
 
 \title{Vertical Granularity Control for Parallel\\BFS on Large-Diameter Graphs}
 \author{Minkyu Lee}
@@ -200,7 +189,8 @@
     \midrule
     \textbf{Baselines} &
       \code{bfs\_seq} (queue BFS, the baseline of PASGAL) and
-      \code{bfs\_seq\_prefetch} (software prefetching), 1 worker \\
+      \code{bfs\_seq\_prefetch} (software prefetching), 1 worker; for (b):
+      \code{reach\_seq} and \code{reach\_frontier}, the same with byte flags \\
     \textbf{Checker} &
       Certificate check in $O(n+m)$, in parallel, no second BFS:
       $\dist[s]=0$; every edge has $\dist[v]\le\dist[u]+1$; every reached
@@ -224,32 +214,53 @@
 % ---------------------------------------------------------------------------
 \begin{frame}{64 workers: VGC BFS 6.8--8.6$\times$ on the largest graphs}
   \centering
-  \resultfig{final/speedup-at-max-workers.pdf}{0.86\textwidth}{0.66\textheight}{%
-    bar chart of speedup over \code{bfs\_seq} at 64 workers per graph.}\\[0.2em]
+  \begin{tikzpicture}
+    \begin{axis}[
+        ybar=1pt, bar width=8.5pt, width=0.86\textwidth, height=0.50\textheight,
+        scale only axis, ymode=log, ymin=0.4, ymax=14, log origin=infty,
+        ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+        ylabel={speedup at 64 workers}, label style={font=\small},
+        symbolic x coords={roadNet,LiveJournal,africa,N.~America,grid},
+        xtick=data, tick label style={font=\scriptsize},
+        enlarge x limits=0.12, ymajorgrids, grid style={black!10},
+        axis line style={muted}, tick style={muted},
+        nodes near coords, nodes near coords style={font=\scriptsize},
+        point meta=rawy, nodes near coords={\pgfmathprintnumber[fixed, fixed zerofill, precision=1]{\pgfplotspointmeta}},
+        legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south,
+          legend columns=4, draw=none, /tikz/every even column/.append style={column sep=6pt}},
+        area legend]
+      \addplot[fill=impla, draw=none] coordinates {(roadNet,0.61) (LiveJournal,5.60) (africa,2.69) (N.~America,3.86) (grid,0.64)};
+      \addplot[fill=implc, draw=none] coordinates {(roadNet,3.26) (LiveJournal,4.16) (africa,6.81) (N.~America,8.63) (grid,6.79)};
+      \addplot[fill=rfront!70, draw=none] coordinates {(roadNet,0.82) (LiveJournal,4.01) (africa,2.04) (N.~America,2.43) (grid,0.71)};
+      \addplot[fill=implb, draw=none] coordinates {(roadNet,6.04) (LiveJournal,5.79) (africa,5.33) (N.~America,5.09) (grid,6.10)};
+      \legend{frontier BFS (a), VGC BFS (c), frontier reach., VGC reach. (b)}
+      \draw[black!60, dashed] ({rel axis cs:0,0}|-{axis cs:roadNet,1}) -- ({rel axis cs:1,0}|-{axis cs:roadNet,1});
+    \end{axis}
+  \end{tikzpicture}\\[0.1em]
   {\footnotesize
   \begin{tabular}{@{}l*{5}{c}@{}}
     Rounds & roadNet & LiveJournal & africa & N.~America & grid \\
     frontier (a) $\to$ VGC BFS (c) & 727\,$\to$\,24 & 14\,$\to$\,3 &
       3{,}312\,$\to$\,104 & 4{,}054\,$\to$\,128 & 59{,}049\,$\to$\,1{,}846 \\
   \end{tabular}}\\[0.1em]
-  {\scriptsize\color{muted} crunchy2, 64 cores, shared: run alongside other
-  users' jobs (\code{other\_cpus} median 0.82, max 9.18; 77 of 260 processes
-  above 2; every setting has a clean one). Time = fastest clean process, each
-  the minimum of 5 checked runs. At 48--64 workers processes differ by up to
-  1.5$\times$ (crunchy6), with others' load (Spearman $+0.41$) more than NUMA
-  ($+0.26$). Orange (b) is over \code{bfs\_seq} for now (\tbd: reach-seq).\par}
+  {\scriptsize\color{muted} BFS: over \code{bfs\_seq}, crunchy2, shared with
+  other users' jobs (\code{other\_cpus} median 0.82, max 9.18; 77 of 260
+  processes above 2), fastest clean process. Reachability: over
+  \code{reach\_seq} (82--92\% of \code{bfs\_seq}'s time), crunchy5, quiet
+  (median 0.34, max 1.31), best of 2. Each time: minimum of 5 checked runs. At
+  48--64 workers processes differ by up to 1.5$\times$ (crunchy6), with others'
+  load (Spearman $+0.41$) more than NUMA ($+0.26$).\par}
   \note{
-    \textbf{(60 s)} Speedup over the sequential BFS at 64 workers. Blue is
-    the frontier BFS: on the grid, with fifty-nine thousand rounds, it is
-    slower than sequential at every worker count, 0.64 times at 64 and 0.85
-    at best. Green is VGC BFS: 6.8
-    times on africa, 8.6 on north-america, 6.8 on the grid, and 4.9 to 7.5
-    times over the prefetching baseline. The line below says why: with a
-    depth cap of 32, VGC needs about thirty-two times fewer rounds. Orange,
-    reachability, solves the easier problem.
-    \textcolor{warn}{[TBD ckpt.23: (b) against reach-seq.]} The exception is LiveJournal:
-    only 14 levels, and the frontier BFS is better, 5.6 against 4.2. The
-    machine is shared, so at 48 to 64 workers runs vary by up to 1.5 times.
+    \textbf{(60 s)} Speedup at 64 workers. Blue is the frontier BFS: on the
+    grid, with fifty-nine thousand rounds, it is slower than sequential at
+    every worker count, 0.85 at best. Green is VGC BFS: 6.8 on africa, 8.6 on
+    north-america, 6.8 on the grid, and 4.9 to 7.5 over the prefetching
+    baseline. The line below says why: about thirty-two times fewer rounds.
+    On LiveJournal, with 14 levels, the frontier BFS wins, 5.6 against 4.2.
+    The right pair is reachability, against a sequential reachability on a
+    quieter machine: the frontier version again loses on roadNet and the
+    grid; VGC reachability gets 5 to 6. On the shared machine, runs at 48 to
+    64 workers vary by up to 1.5 times.
   }
 \end{frame}
 

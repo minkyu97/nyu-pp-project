@@ -27,21 +27,6 @@
 \newcommand{\reach}{\mathit{reach}}
 \newcommand{\code}[1]{\texttt{#1}}
 
-% Draft markers for content that waits on code or measurements. None may be
-% left at submission: grep -n 'placeholder\|tbd' report.tex
-% \placeholder[height]{what goes here}: a box on its own line; the optional
-% height reserves the space the final table or figure is expected to take.
-\newcommand{\placeholder}[2][]{%
-  \par\noindent\fbox{%
-    \if\relax\detokenize{#1}\relax
-      \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\placeholdertext{#2}}%
-    \else
-      \parbox[t][#1][t]{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\placeholdertext{#2}}%
-    \fi}\par}
-\newcommand{\placeholdertext}[1]{%
-  \color{red!70!black}\footnotesize\textsf{PLACEHOLDER:} #1}
-% Inline marker for a missing value, e.g. a table cell.
-\newcommand{\tbd}{\textcolor{red!70!black}{\textsf{TBD}}}
 
 \begin{document}
 
