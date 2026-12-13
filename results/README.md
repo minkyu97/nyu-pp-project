@@ -1,17 +1,121 @@
 # Measurement results
 
 CSV and log files written by `scripts/run_sweep.sh` (one CSV row per bench
-process; the log has each run's full output), and PDFs made from them by
-`scripts/plot_sweep.py`. All were measured on crunchy2 (AMD Opteron 6272,
-64 cores, 8 NUMA nodes); see bd memory `crunchy2`.
+process; the log has each run's full output, with `uptime` and `top` before
+each pass), and tables and PDFs made from them by `scripts/plot_sweep.py`.
 
-**Every file listed below is a C++17 build and is superseded.** On
-2026-12-12 the project moved to C++20 (PR #18), which changes ParlayLib's
-idle-worker wake path (`std::atomic_wait`), so all experiments are re-run on
-main under C++20 (nyu-pp-project-ckpt.21). These C++17 files are kept for
-reference only; the report and slides must not quote them.
+## C++20 results (ckpt.21, 2026-12-12): the report numbers
 
-## Preliminary files (2026-12-12; not report numbers)
+Bench rev d65f463 (main with #14-#18: C++20, `std::atomic_ref`), Release,
+`-std=c++20`, built and ctest-passed (10/10) on each host. `--warmup 2
+--repeat 5`, 1 ns timer slack (bench default) unless stated, defaults tau 512
+and depth 32; only `PARLAY_NUM_THREADS` varies. Files are named
+`cxx20-<experiment>-*-<host>`.
+
+One experiment per machine: the four hosts (crunchy1, crunchy2, crunchy5,
+crunchy6) are identical (4x AMD Opteron 6272, 64 cores, 8 NUMA nodes,
+251 GB, GCC 11.5), and each experiment measures its own seq and seq-prefetch
+baselines on its own host, so a speedup never divides numbers from two
+machines.
+
+Load: the hosts are shared with other users, and their load was not waited
+out. Each experiment ran exactly its planned processes; NOISY settings
+(no process with `other_cpus` <= 2) were not re-measured. A setting's value
+is the best over its processes: the fastest clean one, else the fastest noisy
+one, marked NOISY in the tables and `*` in the plots. `other_cpus` is the CPUs
+others used during a run; the 1-minute load average logged before a pass
+includes our own previous 64-worker runs, so it overstates others' load.
+
+### Final thread sweep (crunchy2)
+
+seq and seq-prefetch at 1 worker; frontier (a), reach-vgc (b, reachability
+only) and bfs-vgc (c) at 1, 2, 4, 8, 16, 32, 48 and 64 workers; the five
+checkpoint graphs: 130 settings, two passes in opposite orders (pass 2
+reverses graphs, impls and workers), 260 processes, all `check ok`.
+
+| Files | What |
+|---|---|
+| `cxx20-final-p1-crunchy2` | pass 1 (graph, impl, workers ascending) |
+| `cxx20-final-p2-crunchy2` | pass 2 (all three orders reversed) |
+| `final/table.txt`, `final/*.pdf` | `uv run scripts/plot_sweep.py --host crunchy2 --out results/final results/cxx20-final-*-crunchy2.csv` |
+
+Load: `other_cpus` median 0.82, max 9.18; 77 of 260 processes above 2 (root
+jobs such as a `find` over the file system, and other users); the 1-minute
+load was 3.4 before pass 1. No setting is NOISY: each has a clean process,
+53 settings are the best of 2 clean processes and 77 rest on one clean
+process (the other was noisy).
+
+At 48 and 64 workers a single process can be up to about 1.5x slower than
+another of the same setting (spread check above), so a value that rests on one
+or two processes is uncertain by that much there; below 32 workers processes
+agree within a few percent.
+
+### Spread check (crunchy6)
+
+5 rounds of frontier, reach-vgc and bfs-vgc at 48 and 64 workers on
+africa_sym, north-america_sym and grid_1000_100000 (impl, worker and graph
+order rotated per round), plus 3 rounds of seq and seq-prefetch: 5 processes
+per parallel setting, 3 per baseline, 108 processes, all `check ok`.
+
+| Files | What |
+|---|---|
+| `cxx20-spread-r{1..5}-crunchy6` | the parallel rounds |
+| `cxx20-spread-seq{1..3}-crunchy6` | the baseline rounds |
+| `spread/cxx20-spread-numa-crunchy6.txt` | NUMA samples, one per 48/64-worker process |
+| `spread/table.txt`, `spread/*.pdf` | `uv run scripts/plot_sweep.py --host crunchy6 --out results/spread results/cxx20-spread-*-crunchy6.csv` |
+| `spread/spread-stats.txt` | `scripts/spread_stats.py --numa results/spread/cxx20-spread-numa-crunchy6.txt results/cxx20-spread-*-crunchy6.csv` |
+
+Load: `other_cpus` median 2.28, max 4.83; 81 of 108 processes above 2.
+Another user's Julia job (one CPU at 100%, nice 10) and root daemons
+(about 0.3 CPU) ran throughout; the 1-minute load was 2.9 before our first
+run. 10 of 24 settings are NOISY (all 6 bfs-vgc settings, 4 of 6 frontier
+settings): their best value has `other_cpus` 2.1-3.1.
+
+Spread over the 5 processes of a setting (max/min of the per-process time):
+1.05-1.48 at 64 workers, 1.05-1.34 at 48 workers, 1.01-1.06 for the
+baselines. `spread_stats.py` joins each process to its NUMA sample (taken
+during the warmup, after the graph load; the sampler only reads `/proc` and
+`numastat`): frontier and bfs-vgc spread their memory evenly over the 8 nodes
+(largest node about 17%), reach-vgc places up to 67% on one node. Across
+processes at 64 workers, the time relative to its setting's median
+correlates with `other_cpus` (Spearman +0.41) more than with the largest
+node's memory share (+0.26); at 48 workers neither correlates (+0.05, 0.00).
+So the 64-worker spread is mostly other users' load (with 64 workers on 64
+cores, any other process takes a core from a worker), not NUMA placement.
+
+### Timer slack (crunchy1, ckpt.16)
+
+5 alternating pairs of passes (1 ns first in odd pairs, OS default first in
+even pairs), each pass frontier and bfs-vgc at 16 and 48 workers on
+africa_sym and grid_1000_100000: 5 processes per setting and slack, 80
+processes, all `check ok`. `timer_slack_ns` is 1 (bench default) or 50000
+(`--os-timer-slack`).
+
+| Files | What |
+|---|---|
+| `cxx20-slack-{1ns,os}-p{1..5}-crunchy1` | the passes |
+| `slack/slack-compare.txt` | `scripts/slack_compare.py results/cxx20-slack-*-crunchy1.csv` |
+
+Load: heavy. Another user's builds (`lean`, `lake`) ran throughout:
+`other_cpus` median 4.73, max 10.94; 76 of 80 processes above 2; the
+1-minute load was 5.2 before our first run. Every one of the 16 (setting,
+slack) cells is NOISY by the `other_cpus` > 2 rule.
+
+Result: no slack effect beyond the noise. OS / 1 ns is 0.94-1.02 on the best
+of 5 processes and 0.95-1.04 on the medians; single pairs range 0.82-1.20.
+ParlayLib's steal loop still sleeps with `sleep_for` (100 ns per worker) under
+C++20, so slack could matter on a quiet machine (the laptop showed 1.8x on the
+grid at 16 workers with C++17); under this load it is not measurable.
+
+## C++17 results (superseded)
+
+All files below were measured on crunchy2 with a C++17 build. **They are
+superseded.** On 2026-12-12 the project moved to C++20 (PR #18), which
+changes ParlayLib's idle-worker wake path (`std::atomic_wait`), so all
+experiments were re-run on main under C++20 (above). These C++17 files are
+kept for reference only; the report and slides must not quote them.
+
+### Preliminary files (2026-12-12; not report numbers)
 
 These come from earlier versions of `run_sweep.sh`, so their headers differ
 from the one it writes now: none has the `depth` column, and
@@ -43,7 +147,7 @@ the same rev:
 `plot_sweep.py` keeps it apart (os-slack, `rev=c516594`), and never divides
 f80131c runs by it.
 
-## Final sweep (ckpt.5, 2026-12-12; C++17, superseded)
+### Final sweep (ckpt.5, 2026-12-12; C++17, superseded)
 
 bench rev ca5a206 (branch `vgc-all`), 1 ns timer slack, `--warmup 2
 --repeat 5`. Implementations: seq and seq-prefetch at 1 worker; frontier (a),
@@ -56,14 +160,14 @@ at 1, 2, 4, 8, 16, 32, 48 and 64 workers. Graphs: the five checkpoint graphs.
 | `final-p1-crunchy2` | pass 1 over all settings (graph, impl, workers ascending) |
 | `final-p2-crunchy2` | pass 2 in reverse order (graphs, impls, workers descending) |
 | `final-retry1-*-crunchy2` | the 14 settings that had no row with `other_cpus` <= 2 after both passes, rerun on a quiet machine |
-| `final/table.txt`, `final/*.pdf` | `uv run scripts/plot_sweep.py --out results/final results/final-*.csv` |
+| (`final/`) | now holds the C++20 outputs; the C++17 table and PDFs are in git history (commit d65f463) |
 
 Every setting has at least one clean row (`other_cpus` <= 2), so the table
 has no NOISY entry. The value is the minimum over two clean processes for 33
 settings and over one for the other 97 (the other process was noisy, mostly
 another user's jobs during pass 1).
 
-## Tau and depth study (ckpt.6, 2026-12-12; C++17, superseded)
+### Tau and depth study (ckpt.6, 2026-12-12; C++17, superseded)
 
 Same build and slack as the final sweep (ca5a206, 1 ns), `--warmup 2
 --repeat 3`, one process per setting, parameter values in shuffled order.

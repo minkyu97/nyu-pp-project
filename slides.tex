@@ -177,7 +177,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{What I built (C++17, ParlayLib)}
+\begin{frame}{What I built (C++20, ParlayLib)}
   \small
   \begin{tabular}{@{}p{0.25\textwidth}p{0.70\textwidth}@{}}
     \toprule
@@ -220,9 +220,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Results: VGC BFS is 7--10$\times$ faster on the three largest graphs}
+\begin{frame}{64 workers: VGC BFS 6.8--8.6$\times$ on the largest graphs}
   \centering
-  \resultfig{final/speedup-at-max-workers.pdf}{0.86\textwidth}{0.66\textheight}{%
+  \resultfig{final/speedup-at-max-workers.pdf}{0.86\textwidth}{0.68\textheight}{%
     bar chart of speedup over \code{bfs\_seq} at 64 workers per graph.}\\[0.2em]
   {\footnotesize
   \begin{tabular}{@{}l*{5}{c}@{}}
@@ -230,19 +230,23 @@
     frontier (a) $\to$ VGC BFS (c) & 727\,$\to$\,24 & 14\,$\to$\,3 &
       3{,}312\,$\to$\,104 & 4{,}054\,$\to$\,128 & 59{,}049\,$\to$\,1{,}846 \\
   \end{tabular}}\\[0.1em]
-  {\scriptsize\color{muted} crunchy2, 64 cores; time = minimum over clean
-  processes, each the minimum of 5 timed runs; every run checked}
+  {\scriptsize\color{muted} crunchy2, 64 cores, shared: run alongside other
+  users' jobs (\code{other\_cpus} median 0.82, max 9.18; 77 of 260 processes
+  above 2; every setting has a clean one). Time = fastest clean process, each
+  the minimum of 5 checked runs. At 48--64 workers processes differ by up to
+  1.5$\times$ (crunchy6), with others' load (Spearman $+0.41$) more than NUMA
+  ($+0.26$).\par}
   \note{
     \textbf{(60 s)} Speedup over the sequential BFS at 64 workers. Blue is
     the frontier BFS: on the grid, with fifty-nine thousand rounds, it is
-    slower than sequential at every worker count, 0.6 times at 64 and 0.84 at
-    best; on roadNet it is below one at 64 too. Green is VGC BFS: 8.6 times on
-    africa, 9.9 on north-america, 7.1 on the grid, and still 6 to 8 times
-    over the prefetching baseline. The line below says why: with a depth cap
-    of 32, VGC needs about thirty-two times fewer rounds. Orange,
-    reachability, also wins everywhere, but solves the easier problem. The
-    exception is LiveJournal: only 14 levels, nothing to save, and there the
-    plain frontier BFS is better, 5.4 against 2.7.
+    slower than sequential at every worker count, 0.64 times at 64 and 0.85
+    at best; on roadNet it is below one at 64 too. Green is VGC BFS: 6.8
+    times on africa, 8.6 on north-america, 6.8 on the grid, and 4.9 to 7.5
+    times over the prefetching baseline. The line below says why: with a
+    depth cap of 32, VGC needs about thirty-two times fewer rounds. Orange,
+    reachability, solves the easier problem. The exception is LiveJournal:
+    only 14 levels, and the frontier BFS is better, 5.6 against 4.2. The
+    machine is shared, so at 48 to 64 workers runs vary by up to 1.5 times.
   }
 \end{frame}
 
@@ -273,13 +277,13 @@
   \begin{itemize}
     \setlength{\itemsep}{0.9em}
     \item \textbf{Rounds are the bottleneck.} On the grid (59{,}049 rounds)
-      the frontier BFS never beats sequential BFS: 0.84$\times$ at best
+      the frontier BFS never beats sequential BFS: 0.85$\times$ at best
     \item \textbf{VGC trades a little work for far fewer rounds.} About
-      32$\times$ fewer rounds for 3--14\% more edge visits on africa,
-      north-america and the grid: 7.1--9.9$\times$ over \code{bfs\_seq} at 64
-      workers (6.2--7.8$\times$ over the prefetching baseline)
+      32$\times$ fewer rounds for 3--15\% more edge visits on africa,
+      north-america and the grid: 6.8--8.6$\times$ over \code{bfs\_seq} at 64
+      workers (4.9--7.5$\times$ over the prefetching baseline)
     \item \textbf{Not for small diameters.} On LiveJournal (14 levels) the
-      frontier BFS is faster: 5.4$\times$ vs.\ 2.7$\times$
+      frontier BFS is faster: 5.6$\times$ vs.\ 4.2$\times$ at 64 workers
     \item \placeholder{0.85\textwidth}{2.4em}{What the knob study says about
       choosing $\tau$ (or the depth cap) automatically, the open problem
       from the VGC papers (ckpt.6).}
@@ -291,7 +295,7 @@
     the number of rounds, not the work, decides the time: the frontier BFS
     never beats the sequential one on the grid. Second, VGC fixes that
     cheaply: about thirty-two times fewer rounds for a few percent more edge
-    visits, which gives 7 to 10 times over sequential at 64 workers. Third,
+    visits, which gives 7 to 9 times over sequential at 64 workers. Third,
     it is not free: on a small-diameter graph there are no rounds to save.
     \textcolor{warn}{[One sentence on the knob study.]} Thank you, happy to
     take questions.
