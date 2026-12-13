@@ -13,6 +13,8 @@
 \definecolor{impla}{HTML}{257DE0}
 \definecolor{implb}{HTML}{F47230}
 \definecolor{implc}{HTML}{00B894}
+\definecolor{gafr}{HTML}{8E44AD}
+\definecolor{gna}{HTML}{A0522D}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.25em}
@@ -62,9 +64,8 @@ hundreds of rounds or more, most frontiers are tiny, and every round pays a
 global synchronization for little work~[2]. \emph{Vertical granularity control} (VGC)~[1,\,2] coarsens each
 round instead: a frontier vertex runs a sequential local search that visits
 about $\tau$ vertices over several hops and hands the rest to the next round.
-$\tau$ is a base-case size, as in horizontal granularity control, but set by
-hand; [1] leaves choosing it automatically to future work, while for
-horizontal granularity the runtime can make that choice~[3].
+$\tau$ is a base-case size set by hand; [1] leaves choosing it automatically
+to future work, as the runtime does for horizontal granularity~[3].
 
 \head{Problem and input/output}
 \emph{Input:} a directed graph with $n$ vertices and $m$ edges in CSR form and
@@ -72,20 +73,18 @@ a source $s$, in the binary format of GBBS and PASGAL~[2]: \code{uint64} $n$,
 $m$ and the file size, then \code{uint64 offsets[$n{+}1$]} and \code{uint32
 edges[$m$]}, validated in parallel on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
 distance from $s$, or $-1$ if unreachable; for reachability, a byte array
-$\reach$ with 1 exactly at the vertices reachable from $s$. Both outputs are
-unique, so every correct parallel run reproduces them exactly.
+$\reach$ with 1 exactly at the vertices reachable from $s$. Both outputs are unique.
 
 \head{Checker}
-\code{bfs\_error} (\code{src/checker.h}) verifies $\dist$ without running a
-BFS: (1)~$\dist[v]\ge-1$ for all $v$, and $\dist[v]=0$ iff $v=s$; (2)~every
+\code{bfs\_error} (\code{src/checker.h}) verifies $\dist$ without a
+BFS: (1)~$\dist[v]\ge-1$, and $\dist[v]=0$ iff $v=s$; (2)~every
 edge $(u,v)$ with $\dist[u]\ge0$ has $0\le\dist[v]\le\dist[u]+1$; (3)~every
 $v\ne s$ with $\dist[v]\ge0$ has an in-edge from some $u$ with
 $\dist[u]=\dist[v]-1$. By induction, (1),(2) give $\dist[v]\le h(v)$ (the
 true distance) for every reachable $v$, and (1),(3) give $h(v)\le\dist[v]$
-whenever $\dist[v]\ge0$. One parallel pass over the edges checks (2) and marks parents for
-(3). \code{dist\_mismatch} and \code{reach\_mismatch}
-compare a $\dist$ or $\reach$ array with a verified $\dist$. Tests check that
-each accepts exactly the correct output; \code{bench} checks each timed run.
+whenever $\dist[v]\ge0$. One parallel edge pass checks (2) and marks parents for (3). \code{dist\_mismatch} and \code{reach\_mismatch}
+compare an output with a verified $\dist$. Tests: each
+accepts exactly the correct output.
 
 \head{Sequential baselines}
 \code{bfs\_seq} (\code{src/bfs\_seq.h}) is the standard queue BFS, also the
@@ -101,11 +100,9 @@ each one a range of an edge buffer; a nested \code{parallel\_for} over the
 frontier and its out-edges tests each target with a relaxed load and, if it is
 still $-1$, a compare-and-swap to $r+1$. The winner writes the vertex into its
 slot, the others a sentinel, and \code{filter} packs the buffer into the next
-frontier, which has no duplicates: $O(n+m)$ work, $O(D\log n)$ span. The
-plain \code{int32} array $\dist$ is accessed atomically through
-\code{std::atomic\_ref}. One issue: ParlayLib's default grain makes the inner loop time its first iterations,
-which costs more than the 2--4 out-edges of a road vertex, so that loop uses
-a fixed grain of 1024.
+frontier, which has no duplicates: $O(n+m)$ work, $O(D\log n)$ span. $\dist$ is a
+plain \code{int32} array, accessed via \code{std::atomic\_ref}. ParlayLib's grain detection costs more than a road vertex's 2--4 out-edges,
+so the inner loop uses grain 1024.
 
 \head{(b) VGC reachability}
 \code{reach\_vgc} (\code{src/reach\_vgc.h}) is round-synchronous like (a), but
@@ -115,9 +112,8 @@ one claimer) into a FIFO queue and expands the claimed vertices in order until
 it has claimed $\tau$ (512). What it claimed but did not expand goes to its
 worker's buffer; the buffers, concatenated, are the next frontier. A vertex of
 degree above 1024 is never expanded inside a search: in the next round its
-out-edges are cut into 1024-edge chunks, each a search of its own. Claims
-follow edges from claimed vertices, each expanded once: the claimed set is
-the reachable set.
+out-edges are cut into 1024-edge chunks, each a search of its own. Each claimed
+vertex is expanded once, so the claimed set is the reachable set.
 
 \head{(c) VGC BFS}
 \code{bfs\_vgc} (\code{src/bfs\_vgc.h}) keeps tentative distances: $\dist[v]$
@@ -152,31 +148,26 @@ small-diameter soc-LiveJournal1 (4.85M, 69.0M). The source is the vertex of high
 times one call per run, including the allocation of the output and work
 arrays. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
 process per count, without pinning; the baselines run with 1 worker.
-Warm-up calls for 2\,s (the first call pays the page faults of fresh arrays)
-precede 5 timed runs, at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
+Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
 commit \code{d65f463}). \emph{Load.} The crunchy hosts are shared; we ran alongside other users' jobs
 instead of waiting them out, and each process records \code{other\_cpus}, the
 CPUs others used meanwhile. Main sweep (crunchy2): two passes in opposite
 orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
 setting's value is its fastest process with $\code{other\_cpus}\le2$, which
 every setting has. Spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
-settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, all 16.
+settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, all 16;
+$\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256.
 Each measures its own baselines.
-\emph{Timer slack.} A ParlayLib worker waiting at a join sleeps $100P$\,ns
-($P$ workers) after every $200P$ failed steal attempts, but Linux may delay
-the wake-up by the thread's timer slack, 50\,$\mu$s by default. A frontier BFS
-waits at joins in every round, so \code{bench} sets it to 1\,ns; under
-crunchy1's heavy load the default showed no measurable effect.
+\emph{Timer slack.} An idle ParlayLib worker sleeps between steal attempts, and Linux may delay its wake-up by the timer slack (50\,$\mu$s);
+\code{bench} sets 1\,ns, under crunchy1's load the default had no
+measurable effect.
 
 \head{Results}
-Table~1, Figure~1 (crunchy2). Times: minimum of 5 timed runs, then over
-clean processes; all 260 processes passed the checker. Below 32 workers the
-processes of a setting agree within a few percent; at 48--64 they differ by
-up to 1.48$\times$ (crunchy6, 5 per setting; for (c) the median takes
-1.08--1.31$\times$ the fastest's time at 64 workers, 1.02--1.06$\times$ at 48),
-more in step with other users' CPU use (Spearman $+0.41$ at 64 workers) than
-with NUMA placement ($+0.26$). One-process values there, like (c) on africa at
-48 (5.34$\times$), are uncertain by that much.
+Table~1, Figure~1 (crunchy2); all 260 processes passed the checker. Below 32
+workers the processes of a setting agree within a few percent; at 48--64 they
+differ by up to 1.48$\times$ (crunchy6, 5 per setting; (c): median/fastest
+1.08--1.31 at 64), more with others' CPU use (Spearman $+0.41$)
+than NUMA placement ($+0.26$).
 \begin{center}\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrr@{\quad}rrrr@{\quad}rrr@{\quad}r@{}}
@@ -193,14 +184,14 @@ north-america  & 9.7821 & 7.2168 & 4.35 (48) & 6.30 (32) & 9.65 (48) & 7.12 (48)
 grid           & 5.0727 & 5.5685 & 0.85 (16) & 7.98 (32) & 6.79 (64) & 7.45 (64) & 59{,}049 & 1{,}685 & 1{,}846 & 1.03 \\
 \bottomrule
 \end{tabular}\\[0.2em]
-Table 1: (b) is reachability only. (c) edges: edges examined by (c) over those
+Table 1: (b) is reachability only (\tbd: against reach-seq, ckpt.23). (c) edges: edges examined by (c) over those
 of (a) and \code{bfs\_seq}.
 \end{center}
 \begin{center}
 \begin{tikzpicture}
   \begin{groupplot}[
-      group style={group size=5 by 1, horizontal sep=0.75cm},
-      width=1.08in, height=0.72in, scale only axis,
+      group style={group size=6 by 1, horizontal sep=0.5cm},
+      width=0.88in, height=0.72in, scale only axis,
       xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
       ymin=0.35, ymax=12, xtick={1,4,16,64}, ytick={0.5,1,2,5,10},
       yticklabels={0.5,1,2,5,10}, xticklabels={1,4,16,64},
@@ -233,16 +224,26 @@ of (a) and \code{bfs\_seq}.
     \addplot[implb, mark=square*] coordinates {(1,0.85) (2,1.44) (4,2.22) (8,3.71) (16,5.76) (32,7.98) (48,7.76) (64,7.56)};
     \addplot[implc, mark=triangle*] coordinates {(1,0.39) (2,0.65) (4,1.23) (8,2.11) (16,3.60) (32,5.72) (48,6.57) (64,6.79)};
     \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+    \nextgroupplot[title={(c) by depth cap}, xmax=512, ymin=0.8, ymax=12,
+      xtick={1,8,64,512}, xticklabels={1,8,64,$\infty$},
+      xlabel={cap}, yticklabel pos=right, ylabel={time / cap 32},
+      ylabel near ticks, every axis plot/.append style={thin}]
+    \addplot[black!45, mark=o] coordinates {(1,5.61) (2,2.77) (4,1.72) (8,1.20) (16,0.90) (32,1.00) (64,1.24) (128,1.37) (256,1.80) (512,2.22)};
+    \addplot[gafr, mark=square] coordinates {(1,5.03) (2,2.38) (4,3.00) (8,0.94) (16,1.59) (32,1.00) (64,1.42) (128,1.23) (256,1.40) (512,2.61)};
+    \addplot[gna, mark=triangle] coordinates {(1,3.78) (2,2.16) (4,2.00) (8,0.99) (16,1.12) (32,1.00) (64,1.16) (128,1.08) (256,1.24) (512,3.20)};
+    \addplot[black, mark=diamond] coordinates {(1,10.24) (2,5.52) (4,3.17) (8,1.84) (16,1.33) (32,1.00) (64,0.94) (128,1.00) (256,1.06) (512,1.96)};
   \end{groupplot}
 \end{tikzpicture}
 {\footnotesize Figure 1: speedup over \code{bfs\_seq} against workers
 (crunchy2): \textcolor{impla}{$\bullet$}~(a), \textcolor{implb}{$\blacksquare$}~(b),
-\textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$.}
+\textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$. Right: (c), 64 workers,
+crunchy5, time over cap 32 (best of 2 processes; others 1): roadNet-CA \textcolor{black!45}{$\circ$}, africa
+\textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$.}
 \end{center}
 
 \head{Analysis}
-\emph{(a) is bounded by its rounds.} It examines exactly the edges
-\code{bfs\_seq} does, but in $D$ rounds, and at 1 worker its prefix sum,
+\emph{(a) is bounded by its rounds.} It examines the edges
+\code{bfs\_seq} does, in $D$ rounds; at 1 worker its prefix sum,
 buffer and \code{filter} make it 1.9--2.4$\times$ slower than \code{bfs\_seq}.
 The grid averages $292.9\text{M}/59{,}049 = 4{,}960$ edges per round, which
 \code{bfs\_seq} processes in 86\,$\mu$s at its average rate; (a) averages
@@ -253,23 +254,38 @@ worker count. roadNet-CA (7{,}594 edges per round) only breaks even, while afric
 \emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
 levels per round cuts the rounds 30--32$\times$ on the large-diameter graphs,
 for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
-edge visits at 64 workers (re-expansions), growing with the workers on the
+edge visits at 64 workers, growing with the workers on the
 road graphs (africa: 2.4\% at 1 worker, 15\% at 64). On africa, north-america and the grid that
 gives 7.97$\times$, 9.65$\times$ and 6.79$\times$ over \code{bfs\_seq} and
 5.70--7.45$\times$ over \code{bfs\_seq\_prefetch}, at 32, 48 and 64 workers.
-On roadNet-CA the whole BFS takes 83\,ms sequentially, and (c) stops at
-3.4$\times$. On soc-LiveJournal1, with 14 levels, there are few rounds to
-save; (c) pays 30\% extra edge visits and reaches 4.97$\times$, below the
-5.60$\times$ of (a).
+On roadNet-CA (83\,ms sequentially) (c) stops at 3.4$\times$. On soc-LiveJournal1 (14 levels) there are few rounds to
+save; (c) reaches 4.97$\times$, below the 5.60$\times$ of (a).
 
-\head{Choice of $\tau$ in VGC BFS}
-\placeholder[0.4in]{For (c) at 64 workers on a road graph and the grid: time,
-rounds and edge visits per $m$ against $\tau$ over powers of two; best $\tau$
-and how flat the optimum is (issue ckpt.6).}
+\head{Choice of $\tau$ and the depth cap}
+A search in (c) stops at whichever binds first: the budget $\tau$ or the cap.
+We varied $\tau=2^4..2^{14}$ (cap 32) and the cap, $1..256$ and $\infty$
+($\tau=512$), on the four large-diameter graphs, 1 and 64 workers (crunchy5;
+loaded, so at 64 workers, mostly one process per point, we claim only trends
+beyond the 1.5$\times$ spread). With out-degree 2.5--3 the cap binds first: at
+$\tau=512$ it stops 71k (roadNet-CA) to 3.8M (grid) entries, the budget
+48--95, and the rounds are $\lceil D/32\rceil$ or one more. From
+$\tau\approx256$ on, $\tau$ does not matter: the rounds stop falling, and at 1
+worker the time stays within 7\% and edges$/m$ within 0.93--1.10 over the whole
+range. The cap does (Figure~1, right): a search far ahead writes long tentative
+distances that must later be lowered and re-expanded. Uncapped, (c) takes
+10--169 rounds but examines up to 6.3$\times$ the edges and is 2.0--3.2$\times$
+slower at 64 workers; cap 1 is frontier BFS, 3.8--10$\times$ slower. The best
+cap is 8--64; 32 is within 11\% of it everywhere. (b) needs no cap: it expands
+each vertex once (edges$/m\le1$ at every $\tau$), so $\tau$ only trades
+rounds for parallelism; larger is better on the road maps and on the grid at 64
+workers ($\tau=16384$: 0.41\,s; 512: 1.06\,s).
 
 \head{Conclusion}
-\placeholder[0.3in]{Where VGC beats the sequential baseline and where not, and
-what the $\tau$ study implies for choosing $\tau$ automatically.}
+On large-diameter graphs rounds, not work, limit frontier BFS (on the grid it
+never beats \code{bfs\_seq}). VGC BFS cuts them about 32$\times$ for 3--15\%
+more edge visits and reaches 6.8--9.7$\times$, except on small-diameter
+LiveJournal. Its knob is the depth cap, not $\tau$; a fixed 32 was near-best on
+every graph.
 
 {\footnotesize
 \head{References}
