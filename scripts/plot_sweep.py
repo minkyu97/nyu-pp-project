@@ -81,11 +81,19 @@ BASELINES = ["seq", "seq-prefetch"]  # BFS baselines (1 worker), one figure each
 REACH_BASELINE = "reach-seq"  # the baseline of the reachability impls
 SEQUENTIAL = ("seq", "seq-prefetch", "reach-seq")  # run with 1 worker only
 # Base impls in legend order.
-IMPL_ORDER = ["frontier", "reach-frontier", "reach-vgc", "bfs-vgc", "seq-prefetch"]
+IMPL_ORDER = [
+    "frontier",
+    "reach-frontier",
+    "reach-vgc",
+    "reach-vgc-store",
+    "bfs-vgc",
+    "seq-prefetch",
+]
 LABELS = {
     "frontier": "frontier (a): BFS",
     "reach-frontier": "reach-frontier: reachability only",
     "reach-vgc": "reach-vgc (b): reachability only",
+    "reach-vgc-store": "reach-vgc-store: (b) claiming without CAS",
     "bfs-vgc": "bfs-vgc (c): BFS",
     "seq-prefetch": "seq-prefetch (1 worker)",
     "reach-seq": "reach-seq (1 worker): reachability only",
