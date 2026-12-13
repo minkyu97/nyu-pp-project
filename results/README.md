@@ -59,6 +59,30 @@ node's memory share (+0.26); at 48 workers neither correlates (+0.05, 0.00).
 So the 64-worker spread is mostly other users' load (with 64 workers on 64
 cores, any other process takes a core from a worker), not NUMA placement.
 
+### Timer slack (crunchy1, ckpt.16)
+
+5 alternating pairs of passes (1 ns first in odd pairs, OS default first in
+even pairs), each pass frontier and bfs-vgc at 16 and 48 workers on
+africa_sym and grid_1000_100000: 5 processes per setting and slack, 80
+processes, all `check ok`. `timer_slack_ns` is 1 (bench default) or 50000
+(`--os-timer-slack`).
+
+| Files | What |
+|---|---|
+| `cxx20-slack-{1ns,os}-p{1..5}-crunchy1` | the passes |
+| `slack/slack-compare.txt` | `scripts/slack_compare.py results/cxx20-slack-*-crunchy1.csv` |
+
+Load: heavy. Another user's builds (`lean`, `lake`) ran throughout:
+`other_cpus` median 4.73, max 10.94; 76 of 80 processes above 2; the
+1-minute load was 5.2 before our first run. Every one of the 16 (setting,
+slack) cells is NOISY by the `other_cpus` > 2 rule.
+
+Result: no slack effect beyond the noise. OS / 1 ns is 0.94-1.02 on the best
+of 5 processes and 0.95-1.04 on the medians; single pairs range 0.82-1.20.
+ParlayLib's steal loop still sleeps with `sleep_for` (100 ns per worker) under
+C++20, so slack could matter on a quiet machine (the laptop showed 1.8x on the
+grid at 16 workers with C++17); under this load it is not measurable.
+
 ## C++17 results (superseded)
 
 All files below were measured on crunchy2 with a C++17 build. **They are
