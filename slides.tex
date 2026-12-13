@@ -133,35 +133,33 @@
       \setlength{\tabcolsep}{3.5pt}
       \begin{tabular}{@{}llrrrr@{}}
         \toprule
-        graph & kind & $n$ / $m$ & $D$ & $m/D$ & (a) best \\
+        graph & kind & $n$ / $m$ & $D$ & $m/D$ & $\max(S)$ \\
         \midrule
-        grid & grid & 100M / 297M & 59{,}049 & 5.0K & \textcolor{accent}{\textbf{0.85$\times$}} (16) \\
+        com-orkut & social & 3.1M / 234M & 7 & 33M & 7.04$\times$ (48) \\
+        LiveJournal & social & 4.8M / 69M & 14 & 4.9M & 5.60$\times$ (64) \\
         roadNet & road & 2.0M / 5.5M & 727 & 7.6K & \textcolor{accent}{\textbf{1.04$\times$}} (16) \\
         africa & road & 34M / 89M & 3{,}312 & 27K & 3.05$\times$ (32) \\
         N.~America & road & 87M / 220M & 4{,}054 & 54K & 4.35$\times$ (48) \\
-        \midrule
-        \color{muted}LiveJournal & \color{muted}social & \color{muted}4.8M / 69M & \color{muted}14 & \color{muted}4.9M & \color{muted}5.60$\times$ (64) \\
-        \color{muted}com-orkut & \color{muted}social & \color{muted}3.1M / 234M & \color{muted}7 & \color{muted}33M & \color{muted}7.04$\times$ (48) \\
+        grid & grid & 100M / 297M & 59{,}049 & 5.0K & \textcolor{accent}{\textbf{0.85$\times$}} (16) \\
         \bottomrule
       \end{tabular}\\[0.4em]
       \parbox{\linewidth}{\raggedright\scriptsize\color{muted}
-      Sorted by edges per level. (a) best: frontier BFS over \code{bfs\_seq}
-      (workers), crunchy2; \textcolor{accent}{\textbf{violet}}: at best breaks even
-      with sequential. Source: highest-out-degree vertex. Grey: small-diameter
-      controls.}
+      Sorted by $D$, BFS levels from the source (highest out-degree).
+      $n$\,/\,$m$: vertices / edges; $m/D$: edges per level; $S$: speedup of
+      frontier BFS over \code{bfs\_seq}; $\max(S)$ over worker counts (workers).}
     \end{column}
   \end{columns}
   \note{
     \textbf{(50 s)} The problem: given a directed graph and a source, compute
     every vertex's hop distance, that is BFS, or just whether it is
     reachable. The parallel BFS from lecture goes one level per round, and
-    each round ends in a barrier. The table is sorted by edges per level, and
-    the last column, the frontier BFS's best speedup, rises with it, not with
-    the diameter. The grid and roadNet have five to eight thousand edges per
-    level, and frontier BFS never really beats sequential. Africa and
-    north-america, with tens of thousands, reach 3 to 4 times; the two social
-    controls, with millions, 5.6 and 7. So the goal: beat sequential BFS on
-    the graphs at the top, with 64 workers.
+    each round ends in a barrier. The table is sorted by the diameter D, but
+    the last column, the frontier BFS's best speedup, does not follow it:
+    roadNet has a smaller D than africa, yet frontier BFS only breaks even
+    there. What it follows is the edges per level. The grid and roadNet have
+    five to eight thousand, and frontier BFS never really beats sequential;
+    the others, with tens of thousands to millions, reach 3 to 7 times. So the goal: beat sequential
+    BFS on the road networks and the grid, with 64 workers.
   }
 \end{frame}
 
@@ -306,8 +304,8 @@
     \end{axis}
   \end{tikzpicture}\\[0.2em]
   {\scriptsize\color{muted} Rounds under each graph: frontier BFS (a) $\to$
-  VGC BFS (c). BFS: over \code{bfs\_seq}, crunchy2 (shared; fastest clean
-  process). Reachability: over \code{reach\_seq}, crunchy5 (identical,
+  VGC BFS (c). BFS: over \code{bfs\_seq} (shared host; fastest clean
+  process). Reachability: over \code{reach\_seq} (identical host,
   quiet). Minimum of 5 checked runs; at 64 workers processes differ by up to
   1.5$\times$.\par}
   \note{
@@ -364,7 +362,7 @@
   \end{tikzpicture}\\[0.3em]
   {\small At $\tau=512$ the cap stops 90k--3.4M entries per BFS (64 workers); the budget
   only 48--95.\\ On the social graphs (7--14 levels), caps from 8--16 up act like no cap.\par}
-  {\scriptsize\color{muted} Large-diameter graphs; crunchy5, heavily loaded: one process per point
+  {\scriptsize\color{muted} Large-diameter graphs; heavily loaded host: one process per point
   (default: mean of 2); only trends beyond 1.5$\times$ count.\par}
   \note{
     \textbf{(45 s)} A search stops at the budget tau or at the depth cap,
@@ -435,7 +433,7 @@
   \small
   \begin{itemize}
     \setlength{\itemsep}{0.35em}
-    \item Hosts crunchy1, 2, 5, 6 are identical: 4$\times$ AMD Opteron 6272,
+    \item All hosts are identical: 4$\times$ AMD Opteron 6272,
       64 cores, 8 NUMA nodes, 251\,GB, GCC 11.5, C++20. Each experiment
       measures its own baselines on its own host.
     \item \code{bench} at \code{d65f463} (reachability sweep at
@@ -443,12 +441,12 @@
       their minimum; workers set only by \code{PARLAY\_NUM\_THREADS}.
     \item Hosts are shared; we ran alongside other users' jobs.
       \code{other\_cpus} median / max / processes above 2:
-      main sweep (crunchy2) 0.82 / 9.18 / 77 of 260, every setting has a
-      clean process; reachability (crunchy5) 0.34 / 1.31 / 0 of 180;
-      $\tau$/cap study (crunchy5) 3.00 / 7.64 / 213 of 272; com-orkut
-      (crunchy2, \code{0a62711}) 3.05 / 18.2 / 69 of 70; control study
-      (crunchy5, \code{0a62711}) 2.87 / 6.12 / 140 of 144.
-    \item Spread (crunchy6, 5 processes per setting): up to 1.48$\times$ at
+      main sweep 0.82 / 9.18 / 77 of 260, every setting has a
+      clean process; reachability 0.34 / 1.31 / 0 of 180;
+      $\tau$/cap study 3.00 / 7.64 / 213 of 272; com-orkut
+      (\code{0a62711}) 3.05 / 18.2 / 69 of 70; control study
+      (\code{0a62711}) 2.87 / 6.12 / 140 of 144.
+    \item Spread (5 processes per setting): up to 1.48$\times$ at
       64 workers; correlates with others' CPU use (Spearman $+0.41$) more
       than NUMA placement ($+0.24$), at 64 workers.
     \item \code{reach\_seq} takes 82--92\% of \code{bfs\_seq}'s time, so (b)
