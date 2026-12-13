@@ -98,6 +98,8 @@ vgc_add_executable(test_bfs_frontier tests/test_bfs_frontier.cpp)
 vgc_add_executable(test_bfs_vgc tests/test_bfs_vgc.cpp)
 vgc_add_executable(test_bench tests/test_bench.cpp)
 vgc_add_executable(test_reach_vgc tests/test_reach_vgc.cpp)
+vgc_add_executable(test_reach_seq tests/test_reach_seq.cpp)
+vgc_add_executable(test_reach_frontier tests/test_reach_frontier.cpp)
 
 # Tests that run a tool from the build directory need it built first.
 if(TARGET gen AND TARGET test_generators)
