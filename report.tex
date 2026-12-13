@@ -92,7 +92,7 @@ unreached targets of its out-edges (byte compare-and-swap, so each vertex has
 one claimer) into a FIFO queue and expands the claimed vertices in order until
 it has claimed $\tau$ (512). What it claimed but did not expand goes to its
 worker's buffer; the buffers, concatenated, are the next frontier. A vertex of
-degree above 1024 is not expanded in a search; next round its out-edges are cut into 1024-edge searches. 
+degree above 1024 is not expanded in a search; next round its out-edges are cut into 1024-edge searches.
 
 \head{(c) VGC BFS}
 \code{bfs\_vgc} (\code{src/bfs\_vgc.h}) keeps tentative distances: $\dist[v]$
