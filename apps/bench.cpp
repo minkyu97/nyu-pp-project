@@ -6,6 +6,7 @@
 //   bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>]
 //         [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
 //   bench --list
+//   bench --version
 // Only the calls of the implementation are timed; loading, source selection,
 // the checks and the statistics run outside the timed region.
 #include <algorithm>
@@ -41,6 +42,7 @@
 #include "graph_io.h"
 #include "reach_frontier.h"
 #include "reach_vgc.h"
+#include "vgc_build_rev.h"
 
 using vgc::Dist;
 using vgc::EdgeId;
@@ -54,6 +56,7 @@ static const char* usage =
     " [--depth <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] "
     "[--os-timer-slack]\n"
     "       bench --list    (the names for --impl)\n"
+    "       bench --version (the git commit bench was built from)\n"
     "-s defaults to the vertex of highest out-degree, smallest id on ties.\n"
     "--tau (default 512) and --depth (default 32; 2147483647: no cap) are\n"
     "only for implementations that take them.\n"
@@ -591,11 +594,20 @@ int main(int argc, char** argv) {
   std::vector<std::string> value_keys = {"i", "impl", "s", "tau", "depth"};
   value_keys.insert(value_keys.end(), benchmark::RUN_VALUE_KEYS.begin(),
                     benchmark::RUN_VALUE_KEYS.end());
-  benchmark::check_args(value_keys, {"no-check", "list", "os-timer-slack"});
+  benchmark::check_args(value_keys,
+                        {"no-check", "list", "os-timer-slack", "version"});
   if (benchmark::has_flag("list")) {
     if (argc != 2)
       benchmark::usage_error("--list takes no other options");
     list_impls();
+    return 0;
+  }
+  // The commit of the source tree at build time (cmake/build_rev.cmake), with
+  // -dirty if tracked files had changes, or unknown without git.
+  if (benchmark::has_flag("version")) {
+    if (argc != 2)
+      benchmark::usage_error("--version takes no other options");
+    printf("build_rev %s\n", VGC_BUILD_REV);
     return 0;
   }
   std::string path = benchmark::parse<std::string>("i", "");

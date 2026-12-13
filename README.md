@@ -142,6 +142,13 @@ the answer and prints statistics about it. It is the program behind every measur
     PARLAY_NUM_THREADS=1 build/release/bench -i <graph.bin> --impl seq --warmup 2 --repeat 3
     build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
     build/release/bench --list    # the names for --impl, with descriptions
+    build/release/bench --version # build_rev <commit>: the git commit it was built from
+
+`--version` prints the commit of the source tree when `bench` was built, with
+`-dirty` if tracked files had uncommitted changes then, or `unknown` without
+git. Every build refreshes it (`cmake/build_rev.cmake`), so a stale binary
+shows an older commit; `scripts/reach_baselines_sweep.sh` refuses to time a
+`bench` whose `--version` is not the checkout's `HEAD`.
 
 | Option | Meaning |
 |---|---|

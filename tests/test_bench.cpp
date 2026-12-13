@@ -477,6 +477,22 @@ static void test_list() {
   EXPECT(c.out.find("test-") == std::string::npos);
 }
 
+// --version prints the commit bench was built from: 40 hex digits, with
+// -dirty if tracked files had changes then, or unknown without git.
+static void test_version() {
+  auto c = run_child(BENCH, {"--version"});
+  EXPECT(c.status == 0 && c.err.empty());
+  Lines out = parse(c.out);
+  EXPECT(out.size() == 1 && out[0].first == "build_rev");
+  std::string rev = out.empty() ? "" : out[0].second;
+  if (rev.ends_with("-dirty"))
+    rev.resize(rev.size() - 6);
+  bool hex = rev.size() == 40 &&
+             rev.find_first_not_of("0123456789abcdef") == std::string::npos;
+  EXPECT(hex || rev == "unknown");
+  printf("  bench --version: %s\n", c.out.substr(0, c.out.find('\n')).c_str());
+}
+
 // Expects bench args to exit 1 with an "ERROR: " message containing want.
 // Argument errors come before any output; a failing check after.
 static void expect_fail(const std::vector<std::string>& args,
@@ -550,6 +566,9 @@ static void test_errors() {
   expect_fail({"-i", chain, "--impl"}, "missing value for --impl" + usage);
   expect_fail({"-i", "--impl", "seq"}, "missing value for -i" + usage);
   expect_fail({"--list", "-i", chain}, "--list takes no other options" + usage);
+  expect_fail({"--version", "-i", chain},
+              "--version takes no other options" + usage);
+  expect_fail({"--version", "1"}, "unexpected argument '1'" + usage);
   expect_fail({"-i", chain, "--impl", "seq", "-s", "50"},
               "-s 50 is not a vertex: n = 50" + usage);
   expect_fail({"-i", chain, "--impl", "seq", "-s", "-1"},
@@ -910,6 +929,7 @@ int main() {
   test_vgc(cs);
   test_format();
   test_list();
+  test_version();
   printf("expected failures:\n");
   test_errors();
   test_wrong_answer(cs);

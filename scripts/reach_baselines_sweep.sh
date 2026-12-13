@@ -27,9 +27,10 @@
 # are not re-measured: each pass runs once, and the load is recorded
 # (other_cpus per run, uptime and top in each log, a summary at the end).
 # Never run it while one of our builds runs on the host. Build bench from the
-# same commit first (cmake --build build/release); the script refuses a
-# checkout with uncommitted changes to tracked files, so that the rev column
-# names the code that ran.
+# same commit first (cmake --build build/release): the script refuses a
+# checkout with uncommitted changes to tracked files, and a bench whose
+# --version is not HEAD's commit, so that the rev column names the code that
+# ran.
 set -euo pipefail
 
 die() {
@@ -47,6 +48,7 @@ threads=$plan_threads
 warmup=$plan_warmup
 repeat=$plan_repeat
 prefix=reach-baselines
+bench=$root/build/release/bench
 pass_through=()
 
 while [[ $# -gt 0 ]]; do
@@ -63,6 +65,10 @@ while [[ $# -gt 0 ]]; do
         --warmup) warmup=$2 ;;
         --repeat) repeat=$2 ;;
         --prefix) prefix=$2 ;;
+        --bench)
+          bench=$2
+          pass_through+=("$1" "$2")
+          ;;
         *) pass_through+=("$1" "$2") ;;
       esac
       shift 2
@@ -80,6 +86,16 @@ if [[ -n $(git -C "$root" status --porcelain --untracked-files=no) ]]; then
   die "the checkout has uncommitted changes (above); commit or discard them first"
 fi
 [[ -z ${VGC_REV:-} ]] || die "VGC_REV is set; this script takes the revision from git"
+
+# The binary must be built from HEAD: bench --version prints the commit of the
+# source tree when it was built (cmake/build_rev.cmake, refreshed on every
+# build), with -dirty if tracked files had changes. Comparing commits rather
+# than file times survives checkouts, rsync and touched files.
+head=$(git -C "$root" rev-parse HEAD)
+[[ -x $bench ]] || die "bench not found or not executable: $bench"
+built=$("$bench" --version 2>/dev/null | awk '$1 == "build_rev" { print $2 }') || true
+[[ $built == "$head" ]] ||
+  die "$bench was built from '${built:-?}' (bench --version), but HEAD is $head; rebuild it (cmake --build build/release) from this clean checkout"
 
 reverse() { # the words of $1 in reverse order
   local out=() w
