@@ -19,6 +19,6 @@ reach-vgc by tau
   com-orkut_sym      default 1.5641s (n=1)  best tau 256 at 0.98 of the default
     16:1.00*  32:1.01*  64:0.99*  128:0.99*  256:0.98*  512:1.00*  1024:1.02*  2048:1.18*  4096:1.01*  8192:1.03*  16384:1.01*
 
-frontier vs bfs-vgc at 1 workers (time ratio frontier / bfs-vgc; above 1: bfs-vgc faster)
-  soc-LiveJournal1   frontier min 1.5065s (n=2); bfs-vgc default 1.0397s -> 1.45; best bfs-vgc depth 8 0.9956s -> 1.51
-  com-orkut_sym      frontier min 3.0581s (n=2); bfs-vgc default 2.3146s -> 1.32; best bfs-vgc tau 16 2.1596s -> 1.42
+frontier vs bfs-vgc at 1 workers (time ratio frontier / bfs-vgc; above 1: bfs-vgc faster; each side the best (minimum) over its processes, not the mean used above)
+  soc-LiveJournal1   frontier best of 2 1.5065s; bfs-vgc default (best of 2) 1.0397s -> 1.45; best bfs-vgc depth 8 0.9956s -> 1.51
+  com-orkut_sym      frontier best of 2 3.0581s; bfs-vgc default (best of 2) 2.3146s -> 1.32; best bfs-vgc tau 16 2.1596s -> 1.42

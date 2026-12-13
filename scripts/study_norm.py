@@ -10,9 +10,11 @@ is the minimum of its timed runs. For each impl, graph and parameter, the
 default point (tau 512, depth 32) usually has several processes (bfs-vgc's
 default belongs to both its tau and its depth pass); every other point is one
 process, or the mean over its processes if there are more. Prints per graph
-the time / default ratio for every parameter value, the best value, and, if
-the CSVs have frontier rows at the same worker count, frontier's time over
-the bfs-vgc default and over the best bfs-vgc point (above 1: bfs-vgc wins).
+the time / default ratio for every parameter value (the default's time is
+the MEAN over its processes, as in the report), the best value, and, if the
+CSVs have frontier rows at the same worker count, frontier's time over the
+bfs-vgc default and over the best bfs-vgc point (above 1: bfs-vgc wins); in
+that comparison every side is the BEST (minimum) over its processes.
 Points from a process with other_cpus > 2 are marked *.
 """
 
@@ -110,7 +112,8 @@ def main():
     fr = [r for r in rows if r["impl"] == "frontier" and int(r["threads"]) == w]
     if fr:
         print(
-            f"\nfrontier vs bfs-vgc at {w} workers (time ratio frontier / bfs-vgc; above 1: bfs-vgc faster)"
+            f"\nfrontier vs bfs-vgc at {w} workers (time ratio frontier / bfs-vgc; above 1: bfs-vgc faster;"
+            " each side the best (minimum) over its processes, not the mean used above)"
         )
         for g in graphs:
             ft = [float(r["minimum_s"]) for r in fr if r["graph"] == g]
@@ -121,10 +124,11 @@ def main():
                 for v, rs in series(rows, "bfs-vgc", param, g, w).items():
                     pts[(param, v)] = min(float(r["minimum_s"]) for r in rs)
             dflt = pts.get(("tau", DEFAULT_TAU))
+            n_dflt = len(series(rows, "bfs-vgc", "tau", g, w).get(DEFAULT_TAU, []))
             bk = min(pts, key=pts.get)
             print(
-                f"  {g:18s} frontier min {min(ft):.4f}s (n={len(ft)});"
-                f" bfs-vgc default {dflt:.4f}s -> {min(ft) / dflt:.2f};"
+                f"  {g:18s} frontier best of {len(ft)} {min(ft):.4f}s;"
+                f" bfs-vgc default (best of {n_dflt}) {dflt:.4f}s -> {min(ft) / dflt:.2f};"
                 f" best bfs-vgc {bk[0]} {label(bk[0], bk[1])} {pts[bk]:.4f}s -> {min(ft) / pts[bk]:.2f}"
             )
 
