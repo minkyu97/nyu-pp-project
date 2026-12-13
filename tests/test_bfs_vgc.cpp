@@ -960,6 +960,29 @@ static void test_edge_budget(size_t workers) {
          sd.c_str(), static_cast<unsigned long long>(sv.w.edges),
          static_cast<unsigned long long>(se.w.edges), VGC_TAU_EDGES);
 
+  // Once the budget is gone, only seeds with d = low are popped: a semi-hub
+  // at low, which costs more than the whole budget of k (tau 1), then k - 1
+  // light seeds at low + 1, which must all be passed on unpopped, with the
+  // semi-hub's out-neighbors.
+  {
+    const size_t k = 10;
+    std::vector<VgcEntry> seeds = {{1, 3}};
+    for (VertexId v = semis + 1; seeds.size() < k; v++)
+      seeds.push_back({v, 4});
+    Search r = search(VgcBudget::Edges, seeds, k, 3, HEAVY_DEGREE);
+    size_t next_seeds = 0;
+    for (VgcEntry e : r.w.next)
+      next_seeds +=
+          e.v > semis && e.v <= semis + k && e.d == 4 && r.dist[e.v] == 4;
+    if (r.w.expansions != 1 || r.w.edges != g.degree(1) ||
+        next_seeds != k - 1 || r.w.deferred != r.w.next.size())
+      fail("%s: budget gone after a forced pop: %zu expansions, %llu edges "
+           "(want 1 and %llu), %zu of %zu later seeds passed on",
+           sd.c_str(), r.w.expansions,
+           static_cast<unsigned long long>(r.w.edges),
+           static_cast<unsigned long long>(g.degree(1)), next_seeds, k - 1);
+  }
+
   // Random seeds, small and large budgets, lower heavy thresholds. The hub
   // and the semi-hubs are among the candidates, so that seeds with d = low
   // are heavy or cost more than the whole budget.
