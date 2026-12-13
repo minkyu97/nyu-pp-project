@@ -104,6 +104,9 @@ add_custom_target(vgc_build_rev
   BYPRODUCTS "${VGC_BUILD_REV_DIR}/vgc_build_rev.h"
   VERBATIM)
 if(TARGET bench)
+  # After bench.cpp, so that the linker keeps bench.cpp's copy of any inline
+  # function that both files emit.
+  target_sources(bench PRIVATE apps/bench_hashbag.cpp)
   add_dependencies(bench vgc_build_rev)
   target_include_directories(bench PRIVATE "${VGC_BUILD_REV_DIR}")
 endif()

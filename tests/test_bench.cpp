@@ -10,7 +10,8 @@
 // bfs-vgc is checked with bfs-vgc itself), and that ParlayLib's workers
 // get bench's timer slack. The reachability baselines (reach-seq,
 // reach-frontier) are checked with the BFS ones, and the real VGC
-// implementations (reach-vgc, bfs-vgc) likewise, with their statistics.
+// implementations (reach-vgc, bfs-vgc, and their hash-bag variants
+// reach-vgc-hashbag, bfs-vgc-hashbag) likewise, with their statistics.
 // Children run with PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
@@ -53,16 +54,17 @@ using Lines = std::vector<std::pair<std::string, std::string>>;
 static const std::string BENCH =
     self_path().substr(0, self_path().rfind('/') + 1) + "bench";
 // Every implementation, in the order of --list.
-static const char* const IMPLS[] = {"seq",      "seq-prefetch",   "reach-seq",
-                                    "frontier", "reach-frontier", "reach-vgc",
-                                    "bfs-vgc"};
+static const char* const IMPLS[] = {
+    "seq",      "seq-prefetch",      "reach-seq",
+    "frontier", "reach-frontier",    "reach-vgc",
+    "bfs-vgc",  "reach-vgc-hashbag", "bfs-vgc-hashbag"};
 // Those that take neither --tau nor --depth.
 static const char* const PLAIN_IMPLS[] = {"seq", "seq-prefetch", "reach-seq",
                                           "frontier", "reach-frontier"};
 // The names --impl lists in its error messages.
 static const std::string IMPL_NAMES =
     "seq, seq-prefetch, reach-seq, frontier, reach-frontier, reach-vgc, "
-    "bfs-vgc";
+    "bfs-vgc, reach-vgc-hashbag, bfs-vgc-hashbag";
 
 // True for an implementation that returns reachability flags.
 static bool is_reach(const std::string& impl) {
@@ -290,22 +292,25 @@ static void test_outputs(const std::vector<Case>& cs) {
   }
 }
 
-// bfs-vgc (bfs_vgc): checked answers from every source with the defaults,
-// --tau and --depth reach it, and with --tau 1 every round is one BFS level,
-// so its statistics are those of frontier.
-static void test_vgc(const std::vector<Case>& cs) {
+// bfs-vgc (bfs_vgc) or bfs-vgc-hashbag (bfs_vgc_hashbag): checked answers
+// from every source with the defaults, --tau and --depth reach it, and with
+// --tau 1 every round is one BFS level, so its statistics are those of
+// frontier.
+static void test_vgc(const std::vector<Case>& cs, const std::string& impl) {
+  const bool bag = impl == "bfs-vgc-hashbag";
   for (const Case& c : cs) {
     std::string path = tmp_path(c.name + ".bin");
     for (VertexId s : c.sources) {
       Expected e = expected(c.g, s);
       std::string src = std::to_string(s);
-      Lines out = run_ok({"-i", path, "--impl", "bfs-vgc", "-s", src});
+      Lines out = run_ok({"-i", path, "--impl", impl, "-s", src});
       if (out.empty())
         continue;
       expect_output(out, path, c.g, e, true);
+      EXPECT(value(out, "impl") == impl);
       EXPECT(value(out, "tau") == "512" && value(out, "depth") == "32");
       EXPECT(value(out, "rounds") != "" && value(out, "decreases") != "");
-      out = run_ok({"-i", path, "--impl", "bfs-vgc", "-s", src, "--tau", "1",
+      out = run_ok({"-i", path, "--impl", impl, "-s", src, "--tau", "1",
                     "--depth", "2147483647", "--repeat", "2"});
       if (out.empty())
         continue;
@@ -315,49 +320,36 @@ static void test_vgc(const std::vector<Case>& cs) {
       EXPECT(value(out, "max_frontier") == num(e.max_frontier));
       EXPECT(value(out, "edges_examined") == num(e.edges));
       EXPECT(value(out, "expansions") == num(e.reached));
-      EXPECT(value(out, "decreases") == "0" && value(out, "capped") == "0" &&
-             value(out, "stale") == "0");
+      EXPECT(value(out, "decreases") == "0" && value(out, "stale") == "0");
+      if (bag)
+        EXPECT(value(out, "spilled") == "0" && value(out, "bag_slots") != "");
+      else
+        EXPECT(value(out, "capped") == "0");
     }
   }
 
   // The keys, in order: tau and depth after impl, the statistics between
   // the timing and the result lines.
-  const std::vector<std::string> want = {"graph",
-                                         "n",
-                                         "m",
-                                         "load_time",
-                                         "source",
-                                         "source_degree",
-                                         "source_rule",
-                                         "impl",
-                                         "tau",
-                                         "depth",
-                                         "timer_slack_ns",
-                                         "threads",
-                                         "warmup",
-                                         "repeat",
-                                         "time",
-                                         "average",
-                                         "minimum",
-                                         "maximum",
-                                         "std",
-                                         "rounds",
-                                         "max_frontier",
-                                         "edges_examined",
-                                         "expansions",
-                                         "decreases",
-                                         "capped",
-                                         "deferred",
-                                         "stale",
-                                         "reached",
-                                         "levels",
-                                         "edges_traversed",
-                                         "check",
-                                         "check_time"};
+  const std::vector<std::string> stats =
+      bag ? std::vector<std::string>{"rounds",         "max_frontier",
+                                     "edges_examined", "expansions",
+                                     "decreases",      "stale",
+                                     "bag_slots",      "spilled"}
+          : std::vector<std::string>{
+                "rounds",    "max_frontier", "edges_examined", "expansions",
+                "decreases", "capped",       "deferred",       "stale"};
+  std::vector<std::string> want = {
+      "graph",          "n",           "m",       "load_time", "source",
+      "source_degree",  "source_rule", "impl",    "tau",       "depth",
+      "timer_slack_ns", "threads",     "warmup",  "repeat",    "time",
+      "average",        "minimum",     "maximum", "std"};
+  want.insert(want.end(), stats.begin(), stats.end());
+  want.insert(want.end(),
+              {"reached", "levels", "edges_traversed", "check", "check_time"});
   std::string grid = tmp_path("grid.bin");
   setenv("PARLAY_NUM_THREADS", "2", 1);
-  Lines out = run_ok({"-i", grid, "--impl", "bfs-vgc", "--tau", "3", "--depth",
-                      "2", "--repeat", "3"});
+  Lines out = run_ok({"-i", grid, "--impl", impl, "--tau", "3", "--depth", "2",
+                      "--repeat", "3"});
   setenv("PARLAY_NUM_THREADS", "1", 1);
   EXPECT(keys(out) == want);
   EXPECT(value(out, "tau") == "3" && value(out, "depth") == "2");
@@ -543,6 +535,12 @@ static void test_errors() {
               "--impl test-reach does not take --depth" + usage);
   expect_fail({"-i", chain, "--impl", "reach-vgc", "--depth", "5"},
               "--impl reach-vgc does not take --depth" + usage);
+  expect_fail({"-i", chain, "--impl", "reach-vgc-hashbag", "--depth", "5"},
+              "--impl reach-vgc-hashbag does not take --depth" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-hashbag", "--depth", "0"},
+              "--depth must be at least 1" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-hashbag", "--tau", "0"},
+              "--tau must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "0"},
               "--depth must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "-1"},
@@ -771,12 +769,14 @@ static void test_reach(const std::vector<Case>& cs) {
          value(out, "edges_traversed") == "97");
 }
 
-// reach-vgc, the real reachability implementation, on every graph from the
-// default and the given sources with several values of --tau: the common
-// output lines, then its statistics. edges_examined is the same for every
-// tau; with --tau 1 the frontiers are the BFS levels. Also its key order, and
-// a run with several workers.
-static void test_reach_vgc(const std::vector<Case>& cs) {
+// reach-vgc or reach-vgc-hashbag, the real reachability implementations, on
+// every graph from the default and the given sources with several values of
+// --tau: the common output lines, then the statistics. edges_examined is the
+// same for every tau; with --tau 1 the frontiers are the BFS levels. Also the
+// key order, and a run with several workers.
+static void test_reach_vgc(const std::vector<Case>& cs,
+                           const std::string& impl) {
+  const bool bag = impl == "reach-vgc-hashbag";
   const char* const taus[] = {nullptr, "1", "7", "18446744073709551615"};
   for (const Case& c : cs) {
     std::string path = tmp_path(c.name + ".bin");
@@ -787,8 +787,8 @@ static void test_reach_vgc(const std::vector<Case>& cs) {
     for (auto [s, given] : runs) {
       Expected e = expected(c.g, s);
       for (const char* tau : taus) {
-        std::vector<std::string> args = {"-i",        path,       "--impl",
-                                         "reach-vgc", "--repeat", "2"};
+        std::vector<std::string> args = {"-i", path,       "--impl",
+                                         impl, "--repeat", "2"};
         if (given)
           args.insert(args.end(), {"-s", std::to_string(s)});
         if (tau != nullptr)
@@ -797,7 +797,9 @@ static void test_reach_vgc(const std::vector<Case>& cs) {
         if (out.empty())
           continue;
         expect_output(out, path, c.g, e, given, true);
-        EXPECT(value(out, "impl") == "reach-vgc");
+        EXPECT(value(out, "impl") == impl);
+        if (bag)
+          EXPECT(value(out, "spilled") == "0");
         EXPECT(value(out, "tau") == (tau == nullptr ? "512" : tau));
         EXPECT(value(out, "edges_examined") == num(e.edges));
         uint64_t rounds = std::stoull(value(out, "rounds"));
@@ -812,43 +814,42 @@ static void test_reach_vgc(const std::vector<Case>& cs) {
   }
 
   std::string chain = tmp_path("chain.bin");
-  const std::vector<std::string> want = {"graph",
-                                         "n",
-                                         "m",
-                                         "load_time",
-                                         "source",
-                                         "source_degree",
-                                         "source_rule",
-                                         "impl",
-                                         "tau",
-                                         "timer_slack_ns",
-                                         "threads",
-                                         "warmup",
-                                         "repeat",
-                                         "time",
-                                         "average",
-                                         "minimum",
-                                         "maximum",
-                                         "std",
-                                         "rounds",
-                                         "max_frontier",
-                                         "frontier_total",
-                                         "edges_examined",
-                                         "budget_stops",
-                                         "max_search_edges",
-                                         "reached",
-                                         "edges_traversed",
-                                         "check",
-                                         "check_time"};
+  std::vector<std::string> want = {"graph",
+                                   "n",
+                                   "m",
+                                   "load_time",
+                                   "source",
+                                   "source_degree",
+                                   "source_rule",
+                                   "impl",
+                                   "tau",
+                                   "timer_slack_ns",
+                                   "threads",
+                                   "warmup",
+                                   "repeat",
+                                   "time",
+                                   "average",
+                                   "minimum",
+                                   "maximum",
+                                   "std",
+                                   "rounds",
+                                   "max_frontier",
+                                   "frontier_total",
+                                   "edges_examined",
+                                   "budget_stops",
+                                   "max_search_edges"};
+  if (bag)
+    want.insert(want.end(), {"bag_slots", "spilled"});
+  want.insert(want.end(),
+              {"reached", "edges_traversed", "check", "check_time"});
   // From vertex 0 of the 50-vertex chain, each search walks tau hops.
-  Lines out =
-      run_ok({"-i", chain, "--impl", "reach-vgc", "-s", "0", "--tau", "7"});
+  Lines out = run_ok({"-i", chain, "--impl", impl, "-s", "0", "--tau", "7"});
   EXPECT(keys(out) == want);
   EXPECT(value(out, "rounds") == "8" && value(out, "max_frontier") == "1");
 
   setenv("PARLAY_NUM_THREADS", "2", 1);
-  Lines par = run_ok({"-i", tmp_path("grid.bin"), "--impl", "reach-vgc",
-                      "--tau", "2", "--repeat", "3"});
+  Lines par = run_ok({"-i", tmp_path("grid.bin"), "--impl", impl, "--tau", "2",
+                      "--repeat", "3"});
   setenv("PARLAY_NUM_THREADS", "1", 1);
   EXPECT(value(par, "threads") == "2" && count(par, "warning") == 0);
   EXPECT(value(par, "check") == "ok" && value(par, "reached") == "63");
@@ -926,7 +927,8 @@ int main() {
   printf("outputs:\n");
   test_outputs(cs);
   test_default_source(cs);
-  test_vgc(cs);
+  test_vgc(cs, "bfs-vgc");
+  test_vgc(cs, "bfs-vgc-hashbag");
   test_format();
   test_list();
   test_version();
@@ -937,7 +939,8 @@ int main() {
   test_broken_impls();
   test_stats_reset();
   test_reach(cs);
-  test_reach_vgc(cs);
+  test_reach_vgc(cs, "reach-vgc");
+  test_reach_vgc(cs, "reach-vgc-hashbag");
   test_timer_slack();
   test_num_threads();
   return finish();
