@@ -39,10 +39,11 @@ A series with no baseline of its rev and slack on a graph (e.g. reach-vgc rows
 of an older sweep next to new reach-seq rows) is left out of that panel or
 bar, and a "note:" line on stdout says so. The table also gives bfs-vgc-edges
 a "vs bfs-vgc" column: bfs-vgc's time over its own at the same worker count,
-graph, depth, rev and slack (tau and the heavy threshold differ by design;
-of several bfs-vgc series, the one of the default tau 512), '*' if either is
-NOISY, '-' if that series has no run there. --heavy-degree <n> is a variant part heavy=<n>,
-ignored by the baselines like tau and depth.
+graph, depth, rev and slack (tau, the heavy threshold and the task cap differ
+by design; of several bfs-vgc series, the one of the default tau 512), '*' if
+either is NOISY, '-' if that series has no run there. --heavy-degree <n> and
+--task-cap <n> are variant parts heavy=<n> and task_cap=<n>, which the
+baselines ignore like tau and depth.
 
 Writes into --out (default: the first CSV's directory; created if missing):
   speedup-vs-<baseline>.pdf   for baseline seq and seq-prefetch (1 worker):
@@ -166,7 +167,7 @@ def variant_of(row):
         parts.append("os-slack")
     args = (row.get("bench_args") or "").split()
     rest, i = [], 0
-    heavy = None
+    heavy = cap = None
     while i < len(args):
         if args[i] in ("--tau", "--depth"):
             i += 2
@@ -175,21 +176,30 @@ def variant_of(row):
             heavy = args[i + 1]
             i += 2
             continue
+        if args[i] == "--task-cap" and i + 1 < len(args):
+            cap = args[i + 1]
+            i += 2
+            continue
         if args[i] != "--os-timer-slack":
             rest.append(args[i])
         i += 1
     if heavy is not None:
         parts.append("heavy=" + heavy)
+    if cap is not None:
+        parts.append("task_cap=" + cap)
     if rest:
         parts.append(" ".join(rest))
     return tuple(parts)
 
 
+PARALLEL_PARTS = ("tau=", "depth=", "heavy=", "task_cap=")
+
+
 def seq_part(variant):
     """The parts of a variant that also apply to sequential code (rev, slack,
-    other options): a baseline must match these, while tau, depth and the
-    heavy threshold only concern the parallel impls."""
-    return tuple(p for p in variant if not p.startswith(("tau=", "depth=", "heavy=")))
+    other options): a baseline must match these, while tau, depth, the heavy
+    threshold and the task cap only concern the parallel impls."""
+    return tuple(p for p in variant if not p.startswith(PARALLEL_PARTS))
 
 
 def baseline(points, b, variant, g):
@@ -207,12 +217,13 @@ PEER_TAU = {"bfs-vgc": "512"}  # the peer's default tau, preferred among several
 def peer(points, impl, variant, g, t):
     """The point of PEERS[impl] that impl's run (variant, g, t) is compared
     with, or None. The peer series is chosen once for the whole series, not
-    per point: among the peer's variants with the same parts but tau and the
-    heavy threshold (the same depth, rev, slack and other options), the only
-    one, else the one with the peer's default tau; then its run at (g, t)."""
+    per point: among the peer's variants with the same parts but tau, the
+    heavy threshold and the task cap (the same depth, rev, slack and other
+    options), the only one, else the one with the peer's default tau; then its
+    run at (g, t)."""
 
     def key(v):
-        return tuple(x for x in v if not x.startswith(("tau=", "heavy=")))
+        return tuple(x for x in v if not x.startswith(("tau=", "heavy=", "task_cap=")))
 
     p_impl = PEERS[impl]
     vs = {v for (i, v, _, _) in points if i == p_impl and key(v) == key(variant)}
