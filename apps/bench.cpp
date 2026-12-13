@@ -39,6 +39,7 @@
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "reach_frontier.h"
 #include "reach_vgc.h"
 
 using vgc::Dist;
@@ -125,6 +126,13 @@ static constexpr Impl IMPLS[] = {
        return vgc::bfs_seq_prefetch(g, s);
      },
      nullptr},
+    {"reach-seq",
+     "single-threaded queue reachability (reach_seq), the reachability "
+     "baseline",
+     true, false, false, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams&, ImplStats&) {
+       return vgc::reach_seq(g, s);
+     }},
     {"frontier", "round-synchronous parallel BFS (bfs_frontier)", false, false,
      false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
@@ -136,6 +144,17 @@ static constexpr Impl IMPLS[] = {
        return dist;
      },
      nullptr},
+    {"reach-frontier",
+     "round-synchronous parallel reachability (reach_frontier)", false, false,
+     false, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
+       vgc::BfsStats st;
+       parlay::sequence<Reach> reach = vgc::reach_frontier(g, s, &st);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"edges_examined", st.edges_examined}}};
+       return reach;
+     }},
     {"reach-vgc", "reachability with VGC local search (reach_vgc); takes --tau",
      false, true, false, nullptr,
      [](const Graph& g, VertexId s, const ImplParams& params,

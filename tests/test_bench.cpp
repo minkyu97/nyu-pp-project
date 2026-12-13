@@ -8,9 +8,10 @@
 // reachability flags, that wrong-length output and bad statistic keys end the
 // run, that --tau reaches the implementation (--tau and --depth reaching
 // bfs-vgc is checked with bfs-vgc itself), and that ParlayLib's workers
-// get bench's timer slack. The real VGC implementations (reach-vgc, bfs-vgc)
-// are checked like the BFS ones, with their statistics. Children run with
-// PARLAY_NUM_THREADS=1 unless a case sets it.
+// get bench's timer slack. The reachability baselines (reach-seq,
+// reach-frontier) are checked with the BFS ones, and the real VGC
+// implementations (reach-vgc, bfs-vgc) likewise, with their statistics.
+// Children run with PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -52,10 +53,26 @@ using Lines = std::vector<std::pair<std::string, std::string>>;
 static const std::string BENCH =
     self_path().substr(0, self_path().rfind('/') + 1) + "bench";
 // Every implementation, in the order of --list.
-static const char* const IMPLS[] = {"seq", "seq-prefetch", "frontier",
-                                    "reach-vgc", "bfs-vgc"};
+static const char* const IMPLS[] = {"seq",      "seq-prefetch",   "reach-seq",
+                                    "frontier", "reach-frontier", "reach-vgc",
+                                    "bfs-vgc"};
 // Those that take neither --tau nor --depth.
-static const char* const PLAIN_IMPLS[] = {"seq", "seq-prefetch", "frontier"};
+static const char* const PLAIN_IMPLS[] = {"seq", "seq-prefetch", "reach-seq",
+                                          "frontier", "reach-frontier"};
+// The names --impl lists in its error messages.
+static const std::string IMPL_NAMES =
+    "seq, seq-prefetch, reach-seq, frontier, reach-frontier, reach-vgc, "
+    "bfs-vgc";
+
+// True for an implementation that returns reachability flags.
+static bool is_reach(const std::string& impl) {
+  return impl.starts_with("reach-");
+}
+
+// True for a sequential implementation (bench warns with several workers).
+static bool is_sequential(const std::string& impl) {
+  return impl == "seq" || impl == "seq-prefetch" || impl == "reach-seq";
+}
 
 static Graph from_edges(size_t n, const EdgeList& es) {
   Graph g;
@@ -250,17 +267,23 @@ static void test_outputs(const std::vector<Case>& cs) {
         Lines out = run_ok(args);
         if (out.empty())
           continue;
-        printf("  %-14s %-13s source %-3s %-10s reached %s levels %s\n",
+        bool reach = is_reach(impl);
+        printf("  %-14s %-15s source %-3s %-10s reached %s levels %s\n",
                c.name.c_str(), impl, value(out, "source").c_str(),
                value(out, "source_rule").c_str(), value(out, "reached").c_str(),
-               value(out, "levels").c_str());
-        expect_output(out, path, c.g, e, given);
+               reach ? "-" : value(out, "levels").c_str());
+        expect_output(out, path, c.g, e, given, reach);
         EXPECT(value(out, "impl") == impl);
-        EXPECT(count(out, "tau") == 0);
-        if (std::string(impl) == "frontier") {
+        EXPECT(count(out, "tau") == 0 && count(out, "depth") == 0);
+        // reach-frontier reports the statistics of frontier: one round per
+        // BFS level.
+        if (std::string(impl) == "frontier" ||
+            std::string(impl) == "reach-frontier") {
           EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
           EXPECT(value(out, "max_frontier") == num(e.max_frontier));
           EXPECT(value(out, "edges_examined") == num(e.edges));
+        } else {
+          EXPECT(count(out, "rounds") == 0);
         }
       }
     }
@@ -395,6 +418,15 @@ static void test_format() {
       {"rounds", "max_frontier", "edges_examined"});
   out = run_ok({"-i", path, "--impl", "frontier"});
   EXPECT(keys(out) == want_frontier);
+  // The reachability baselines print the same keys but levels.
+  auto without_levels = [](std::vector<std::string> k) {
+    k.erase(std::find(k.begin(), k.end(), "levels"));
+    return k;
+  };
+  out = run_ok({"-i", path, "--impl", "reach-seq"});
+  EXPECT(keys(out) == without_levels(want));
+  out = run_ok({"-i", path, "--impl", "reach-frontier"});
+  EXPECT(keys(out) == without_levels(want_frontier));
 
   out = run_ok({"--repeat", "3", "-i", path, "--impl", "seq-prefetch"});
   EXPECT(count(out, "time") == 3);
@@ -410,19 +442,30 @@ static void test_format() {
   EXPECT(count(out, "check_time") == 0);
   EXPECT(value(out, "reached") == "50");
 
-  // Several workers: a sequential implementation gets a warning.
+  // Several workers: a sequential implementation gets a warning, a parallel
+  // one does not; with one worker, neither does.
+  for (const char* impl : IMPLS) {
+    setenv("PARLAY_NUM_THREADS", "2", 1);
+    Lines par = run_ok({"-i", path, "--impl", impl, "-s", "0"});
+    setenv("PARLAY_NUM_THREADS", "1", 1);
+    Lines one = run_ok({"-i", path, "--impl", impl, "-s", "0"});
+    EXPECT(value(par, "threads") == "2" && value(par, "check") == "ok");
+    if (is_sequential(impl))
+      EXPECT(value(par, "warning").find("PARLAY_NUM_THREADS=1") !=
+             std::string::npos);
+    else
+      EXPECT(count(par, "warning") == 0);
+    EXPECT(value(one, "threads") == "1" && count(one, "warning") == 0);
+  }
   setenv("PARLAY_NUM_THREADS", "2", 1);
-  out = run_ok({"-i", path, "--impl", "seq"});
   Lines par =
       run_ok({"-i", path, "--impl", "frontier", "-s", "0", "--repeat", "3"});
+  Lines rpar = run_ok(
+      {"-i", path, "--impl", "reach-frontier", "-s", "0", "--repeat", "3"});
   setenv("PARLAY_NUM_THREADS", "1", 1);
-  EXPECT(value(out, "threads") == "2");
-  EXPECT(value(out, "warning").find("PARLAY_NUM_THREADS=1") !=
-         std::string::npos);
-  EXPECT(value(out, "check") == "ok");
-  // A parallel one does not.
-  EXPECT(value(par, "threads") == "2" && count(par, "warning") == 0);
   EXPECT(value(par, "check") == "ok" && value(par, "rounds") == "50");
+  EXPECT(value(rpar, "check") == "ok" && value(rpar, "rounds") == "50");
+  EXPECT(value(rpar, "reached") == "50");
 }
 
 static void test_list() {
@@ -456,13 +499,9 @@ static void test_errors() {
   expect_fail({}, "missing -i" + usage);
   expect_fail({"--impl", "seq"}, "missing -i" + usage);
   expect_fail({"-i", chain},
-              "missing --impl (one of: seq, seq-prefetch, frontier, "
-              "reach-vgc, bfs-vgc)" +
-                  usage);
+              "missing --impl (one of: " + IMPL_NAMES + ")" + usage);
   expect_fail({"-i", chain, "--impl", "bfs"},
-              "unknown --impl 'bfs'; valid names: seq, seq-prefetch, "
-              "frontier, reach-vgc, bfs-vgc" +
-                  usage);
+              "unknown --impl 'bfs'; valid names: " + IMPL_NAMES + usage);
   expect_fail({"-i", chain, "--impl", "seq", "--threads", "4"},
               "unknown option '--threads'" + usage);
   expect_fail({"-i", chain, "-impl", "seq"}, "unknown option '-impl'" + usage);

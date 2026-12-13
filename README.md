@@ -146,7 +146,7 @@ the answer and prints statistics about it. It is the program behind every measur
 | Option | Meaning |
 |---|---|
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
-| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `frontier`, `reach-vgc`, `bfs-vgc`; all return BFS distances but `reach-vgc`, which returns reachability flags |
+| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `reach-seq`, `frontier`, `reach-frontier`, `reach-vgc`, `bfs-vgc` (see [Implementations](#implementations)); the `reach-*` ones return reachability flags, the others BFS distances |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
 | `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc` and `bfs-vgc`) |
 | `--depth <n>` | depth cap of `bfs-vgc`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` included |
@@ -203,7 +203,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
@@ -268,8 +268,8 @@ Measurement rules:
   asked, which slows down round-synchronous BFS on graphs with many rounds.
   `--os-timer-slack` keeps the slack `bench` inherits (normally that
   default), to measure that effect.
-- Time sequential implementations (`seq*`) with `PARLAY_NUM_THREADS=1`;
-  `bench` prints a `warning` line otherwise. Extra workers cannot help them
+- Time sequential implementations (`seq`, `seq-prefetch`, `reach-seq`) with
+  `PARLAY_NUM_THREADS=1`; `bench` prints a `warning` line otherwise. Extra workers cannot help them
   and can only hurt. With ParlayLib's default elastic scheduler an idle worker
   goes to sleep after 10 ms without finding work, and on this project's
   laptop (Ryzen AI 9 HX 370, one NUMA node) 24 workers left `seq` and
@@ -282,3 +282,41 @@ Measurement rules:
 - Other load on the machine matters far more: `seq` on africa took 2.2 s per
   run on a quiet machine and 4-8 s while other jobs ran, with either number
   of workers. Check `uptime` before measuring and repeat runs that look off.
+
+### Implementations
+
+| `--impl` | Function | Output | Parallel | Statistics | Compare with |
+|---|---|---|---|---|---|
+| `seq` | `bfs_seq` (`src/bfs_seq.h`) | distances | no | none | (the BFS baseline) |
+| `seq-prefetch` | `bfs_seq_prefetch` (`src/bfs_seq.h`) | distances | no | none | (a faster BFS baseline) |
+| `reach-seq` | `reach_seq` (`src/bfs_seq.h`) | flags | no | none | (the reachability baseline) |
+| `frontier` | `bfs_frontier` (`src/bfs_frontier.h`), (a) | distances | yes | `rounds`, `max_frontier`, `edges_examined` | `seq`, `seq-prefetch` |
+| `reach-frontier` | `reach_frontier` (`src/reach_frontier.h`) | flags | yes | as `frontier` | `reach-seq` |
+| `reach-vgc` | `reach_vgc` (`src/reach_vgc.h`), (b) | flags | yes | see the keys below | `reach-seq` |
+| `bfs-vgc` | `bfs_vgc` (`src/bfs_vgc.h`), (c) | distances | yes | see the keys below | `seq`, `seq-prefetch` |
+
+A speedup divides only by a baseline with the same output. A BFS writes a
+4-byte distance per vertex (and `bfs_seq` loads `dist[u]` for every vertex it
+expands), a reachability search a 1-byte flag, so a reachability search has
+less memory traffic, and dividing `reach-vgc` (b) by `seq` would credit (b)
+with that difference. Hence the two reachability baselines:
+
+- `reach-seq` is `bfs_seq` with a byte flag in place of the distance: the
+  same queue, the same order of visits. There is no prefetching variant of
+  it (`bfs_seq_prefetch` is the only one), so reachability has no
+  counterpart of `seq-prefetch`.
+- `reach-frontier` is `bfs_frontier` with the distance compare-and-swap
+  replaced by a byte claim (`reach_claim`); the prefix sum, the nested loops
+  with the same grain and the filter are the same. Its frontiers are the BFS
+  levels, so it reports exactly the statistics of `frontier` from the same
+  source: `rounds` = `levels`, `max_frontier` the largest level, and
+  `edges_examined` = `edges_traversed`, the sum of the out-degrees of the
+  reached vertices.
+
+So compare reachability with reachability and BFS with BFS: `reach-vgc` (b)
+and `reach-frontier` against `reach-seq`; `bfs-vgc` (c) and `frontier` (a)
+against `seq` (and `seq-prefetch`). `reach-frontier` against `frontier`, and
+`reach-seq` against `seq`, show what computing distances costs. Neither
+reachability baseline takes `--tau` or `--depth`. `scripts/plot_sweep.py`
+divides that way (see its docstring), and `scripts/reach_baselines_sweep.sh`
+runs the measurement for it.
