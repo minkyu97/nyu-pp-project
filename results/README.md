@@ -143,8 +143,9 @@ How to read it:
   1846) and `edges_examined` is within 0.2%; the largest search scans 0.1-1.2M
   edges (africa) and 7-119K (grid) with many seeds, so the budget does not
   bind. The 5-12% edge of bfs-vgc-edges at 1 worker, the same in both passes,
-  is therefore compiled code (the variant is its own translation unit), not
-  the budget. At 48-64 workers on africa the two passes of each impl differ
+  is then most likely compiled code (the variant is its own translation unit,
+  inlined differently), not the budget; this is an inference from equal work,
+  not measured (the asm comparison covers only bfs-vgc's code). At 48-64 workers on africa the two passes of each impl differ
   by up to 25% (e.g. bfs-vgc at 64: 0.445 and 0.568 s), so ratios there are
   within noise.
 - **LiveJournal: the budget binds in the first local-search round**, whose
