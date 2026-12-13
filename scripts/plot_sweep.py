@@ -26,21 +26,34 @@ divides by the baseline (1 worker) of the same rev, slack and other options,
 ignoring tau and depth; a NOISY baseline is marked with '*' in the table, in
 the panel title and on the bar.
 
+Baselines by output: speedups never divide a reachability impl by a BFS
+baseline or the other way round. Distance impls (frontier, bfs-vgc) divide by
+seq (and seq-prefetch); reachability impls (reach-frontier, reach-vgc)
+divide by reach-seq. Without any reach-seq row in the CSVs, the reachability
+impls fall back to the old behaviour, divided by seq and seq-prefetch, and
+their labels say "vs BFS seq (no reach-seq run)". With reach-seq rows, they
+are left out of the seq-prefetch figure (there is no prefetching reach-seq),
+and the table shows each reach-seq time divided by the seq time of the same
+graph (reach-seq/seq: what distances cost sequentially).
+
 Writes into --out (default: the first CSV's directory):
   speedup-vs-<baseline>.pdf   for baseline seq and seq-prefetch (1 worker):
       one panel per graph, worker count on x, speedup = baseline time / impl
       time on y (both log), one line per parallel impl and variant (color by
       impl, line style by variant; hollow markers: other_cpus > 2); with the
-      seq baseline, seq-prefetch is a dotted horizontal line.
+      seq baseline, seq-prefetch is a dotted horizontal line. In the seq
+      figure, reachability impls divide by reach-seq (see above).
   speedup-at-max-workers.pdf  for slides: per graph, one bar per parallel impl
       and variant (hatch by variant) at the largest worker count, plus
-      seq-prefetch; speedup over seq, log axis, bars grow up or down from 1x.
+      seq-prefetch; speedup over seq (reach-seq for reachability impls), log
+      axis, bars grow up or down from 1x.
       With --bar-workers <n>: speedup-at-<n>-workers.pdf at n workers.
   tau-study-<impl>.pdf        only with --tau-study <impl> (depth-study-<impl>.pdf
       with --param depth): that impl at the --workers counts (comma-separated;
       default: the largest it ran with), x = tau or depth (log2; an uncapped
       depth, >= 2^30, sits one doubling past the largest finite one), one
-      column per graph, rows: time (bfs_seq as a dashed line), rounds,
+      column per graph, rows: time (the baseline as a dashed line: reach-seq
+      for a reachability impl if there is one, else seq), rounds,
       edges_examined / m; one line style per worker count and per setting of
       the other parameters, skipping settings with only one value.
 
@@ -61,18 +74,30 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import FixedLocator, NullLocator
 
 NOISY = 2.0  # other_cpus above this: the machine was not quiet
-BASELINES = ["seq", "seq-prefetch"]
-# Base impls in legend order, each with its own color and marker in every
-# figure; other impls share the last slot.
-IMPL_ORDER = ["frontier", "reach-vgc", "bfs-vgc", "seq-prefetch"]
+BASELINES = ["seq", "seq-prefetch"]  # BFS baselines (1 worker), one figure each
+REACH_BASELINE = "reach-seq"  # the baseline of the reachability impls
+SEQUENTIAL = ("seq", "seq-prefetch", "reach-seq")  # run with 1 worker only
+# Base impls in legend order.
+IMPL_ORDER = ["frontier", "reach-frontier", "reach-vgc", "bfs-vgc", "seq-prefetch"]
 LABELS = {
     "frontier": "frontier (a): BFS",
+    "reach-frontier": "reach-frontier: reachability only",
     "reach-vgc": "reach-vgc (b): reachability only",
     "bfs-vgc": "bfs-vgc (c): BFS",
     "seq-prefetch": "seq-prefetch (1 worker)",
+    "reach-seq": "reach-seq (1 worker): reachability only",
 }
-COLORS = ["#257de0", "#f47230", "#00b894", "#008a17", "#ee7fac"]
-MARKERS = ["o", "s", "^", "D", "v"]
+# Fixed color and marker of each base impl in every figure; other impls share
+# OTHER_SLOT. Every impl has its own marker as well, since frontier's blue and
+# reach-frontier's purple are close for deuteranopes (CVD delta E 7.3).
+SLOTS = {
+    "frontier": ("#257de0", "o"),
+    "reach-frontier": ("#b03ab8", "P"),
+    "reach-vgc": ("#f47230", "s"),
+    "bfs-vgc": ("#00b894", "^"),
+    "seq-prefetch": ("#008a17", "D"),
+}
+OTHER_SLOT = ("#ee7fac", "v")
 LINESTYLES = ["-", "--", ":", "-."]  # by variant, within an impl
 HATCHES = ["", "//", "..", "xx", "\\\\"]
 SHORT = {
@@ -149,6 +174,39 @@ def baseline(points, b, variant, g):
     return points.get((b, seq_part(variant), g, 1))
 
 
+def sequential(impl):
+    return impl in SEQUENTIAL
+
+
+def reachability(impl):
+    """True for an impl that returns reachability flags, not distances."""
+    return impl.startswith("reach-")
+
+
+def has_reach_seq(points):
+    return any(k[0] == REACH_BASELINE for k in points)
+
+
+def divisor(points, impl, b):
+    """The baseline that impl's speedups in the figure of BFS baseline b
+    divide by: b for a distance impl; reach-seq for a reachability impl in
+    the seq figure and None (left out) in the seq-prefetch figure, or b if
+    the CSVs have no reach-seq row at all (the old behaviour)."""
+    if reachability(impl) and has_reach_seq(points):
+        return REACH_BASELINE if b == "seq" else None
+    return b
+
+
+def vs_label(points, impl, b):
+    """What a series' label says about its baseline: nothing for a distance
+    impl, else which baseline a reachability impl divides by."""
+    if not reachability(impl) or sequential(impl):
+        return ""
+    if has_reach_seq(points):
+        return ", vs reach-seq"
+    return f", vs BFS {b} (no reach-seq run)"
+
+
 class Point:
     """The chosen row of one setting."""
 
@@ -210,8 +268,7 @@ def read_points(paths, stat, host, drop_noisy):
 
 
 def slot(impl):
-    k = IMPL_ORDER.index(impl) if impl in IMPL_ORDER else len(IMPL_ORDER)
-    return COLORS[k], MARKERS[k]
+    return SLOTS.get(impl, OTHER_SLOT)
 
 
 def series_label(impl, variant):
@@ -295,17 +352,37 @@ def set_log_y(ax, lo, hi, suffix=""):
 # ---- Table ------------------------------------------------------------------
 
 
+def table_columns(points, impl, baselines):
+    """The ratio columns of impl's table: (header, baseline, ratio) with
+    ratio "speedup" (baseline time / time) or "time" (time / baseline time)."""
+    if impl == REACH_BASELINE:
+        return [("reach-seq/seq", "seq", "time")]
+    if reachability(impl) and has_reach_seq(points):
+        return [("vs reach-seq", REACH_BASELINE, "speedup")]
+    if reachability(impl):  # no reach-seq run: BFS baselines, marked
+        return [(f"vs {b} (BFS)", b, "speedup") for b in baselines]
+    return [(f"vs {b}", b, "speedup") for b in baselines]
+
+
 def print_table(host, points, graphs, stat, baselines, dropped):
     print(f"host {host}; time = {stat} of the timed runs (s); best of n: the")
     print(f"fastest of n processes; NOISY: other_cpus > {NOISY:g}; speedups divide")
-    print("by the baseline of the same rev and slack; '*': that baseline is NOISY")
+    print("by the baseline of the same rev and slack; '*': that baseline is NOISY;")
+    if has_reach_seq(points):
+        print("reachability impls divide by reach-seq, distance impls by seq and")
+        print("seq-prefetch; reach-seq/seq: reach-seq time / seq time")
+    else:
+        print("no reach-seq rows: reachability impls divide by the BFS baselines")
+        print("(the '(BFS)' columns), which favours them")
     if dropped:
         print(f"--drop-noisy: dropped {dropped} rows")
     for impl, variant in series_order({(i, v) for i, v, _, _ in points}):
+        cols = table_columns(points, impl, baselines)
         print(f"\n{series_label(impl, variant)}")
         print(
             f"  {'graph':<20} {'workers':>7} {'time':>10} {'best of':>22}"
-            f" {'other_cpus':>10}  " + "  ".join(f"{'vs ' + b:>16}" for b in baselines)
+            f" {'other_cpus':>10}  "
+            + "  ".join(f"{h:>{max(16, len(h))}}" for h, _, _ in cols)
         )
         mine = sorted(
             (graphs.index(k[2]), k[3], p)
@@ -315,13 +392,17 @@ def print_table(host, points, graphs, stat, baselines, dropped):
         for gi, t, p in mine:
             g = graphs[gi]
             sp = []
-            for b in baselines:
+            for h, b, ratio in cols:
+                w = max(16, len(h))  # column width
                 base = baseline(points, b, variant, g)
                 if base is None:
-                    sp.append(f"{'-':>16}")
+                    sp.append(f"{'-':>{w}}")
+                elif ratio == "time":
+                    mark = "*" if base.noisy or p.noisy else " "
+                    sp.append(f"{p.time / base.time:{w - 1}.3f}{mark}")
                 else:
                     mark = "*" if base.noisy else " "
-                    sp.append(f"{base.time / p.time:14.2f}x{mark}")
+                    sp.append(f"{base.time / p.time:{w - 2}.2f}x{mark}")
             oc = f"{p.other_cpus:.2f}" if p.other_cpus is not None else "-"
             print(
                 f"  {g:<20} {t:>7} {p.time:10.4f} {p.best_of():>22} {oc:>10}  "
@@ -335,8 +416,15 @@ def print_table(host, points, graphs, stat, baselines, dropped):
 
 def speedup_panels(points, graphs, b, out):
     parallel = series_order(
-        {(i, v) for i, v, _, _ in points if not i.startswith("seq")}
+        {
+            (i, v)
+            for i, v, _, _ in points
+            if not sequential(i) and divisor(points, i, b) is not None
+        }
     )
+    if not parallel:
+        print(f"no parallel impls to divide by {b}: no speedup-vs-{b}.pdf")
+        return
     vidx = variant_index(parallel)
     all_threads = sorted({t for i, v, _, t in points if (i, v) in parallel})
     ncols = min(3, len(graphs))
@@ -350,12 +438,14 @@ def speedup_panels(points, graphs, b, out):
     for ax, g in zip(axes.flat, graphs):
         ax.axhline(1, color=TEXT, lw=1, zorder=2)
         ys = [1.0]
-        # Each series is divided by the baseline of its own rev and slack.
+        # Each series is divided by the baseline of its own output (seq or
+        # reach-seq), rev and slack.
         bases = {}
         for impl, variant in parallel:
-            base = baseline(points, b, variant, g)
+            d = divisor(points, impl, b)
+            base = baseline(points, d, variant, g)
             if base is not None:
-                bases[seq_part(variant)] = base
+                bases[(d, seq_part(variant))] = base
         if not bases:
             ax.text(0.5, 0.5, f"no {b} run", transform=ax.transAxes, ha="center")
         if any(base.noisy for base in bases.values()):
@@ -363,9 +453,9 @@ def speedup_panels(points, graphs, b, out):
             ax.set_title(f"{g} (noisy {b}*)", fontsize=8, color=TEXT)
         else:
             ax.set_title(g, fontsize=8, color=TEXT)
-        for part, base in bases.items():
+        for (d, part), base in bases.items():
             pf = points.get(("seq-prefetch", part, g, 1))
-            if b != "seq" or pf is None:
+            if b != "seq" or d != "seq" or pf is None:
                 continue
             sp = base.time / pf.time
             ys.append(sp)
@@ -373,7 +463,7 @@ def speedup_panels(points, graphs, b, out):
             line = ax.axhline(sp, color=color, lw=1.5, ls=(0, (1, 1.5)), zorder=2)
             handles.setdefault(series_label("seq-prefetch", part), line)
         for impl, variant in parallel:
-            base = bases.get(seq_part(variant))
+            base = bases.get((divisor(points, impl, b), seq_part(variant)))
             pts = sorted(
                 (k[3], p) for k, p in points.items() if k[:3] == (impl, variant, g)
             )
@@ -399,7 +489,7 @@ def speedup_panels(points, graphs, b, out):
                     zorder=4,
                 )
             handles.setdefault(
-                series_label(impl, variant),
+                series_label(impl, variant) + vs_label(points, impl, b),
                 Line2D(
                     [],
                     [],
@@ -425,8 +515,11 @@ def speedup_panels(points, graphs, b, out):
     for k, ax in enumerate(axes.flat[: len(graphs)]):
         if k + ncols >= len(graphs):  # nothing below it
             ax.set_xlabel("workers (PARLAY_NUM_THREADS)")
+    by_reach_seq = any(divisor(points, i, b) == REACH_BASELINE for i, _ in parallel)
     for ax in axes[:, 0]:
-        ax.set_ylabel(f"speedup over {b}")
+        ax.set_ylabel(
+            f"speedup over {b} / reach-seq" if by_reach_seq else f"speedup over {b}"
+        )
     if any_noisy:
         handles[f"hollow marker: other_cpus > {NOISY:g}"] = Line2D(
             [], [], ls="", marker="o", ms=4.5, color=TEXT_2, markerfacecolor="white"
@@ -444,13 +537,14 @@ def speedup_panels(points, graphs, b, out):
 
 
 def speedup_bars(host, points, graphs, stat, out, workers):
-    parallel = series_order(
-        {(i, v) for i, v, _, _ in points if not i.startswith("seq")}
-    )
+    parallel = series_order({(i, v) for i, v, _, _ in points if not sequential(i)})
     tmax = workers or max(t for i, v, _, t in points if (i, v) in parallel)
 
+    def base_of(impl, variant, g):
+        return baseline(points, divisor(points, impl, "seq"), variant, g)
+
     def has(impl, variant, g, t):
-        return (impl, variant, g, t) in points and baseline(points, "seq", variant, g)
+        return (impl, variant, g, t) in points and base_of(impl, variant, g)
 
     graphs = [g for g in graphs if any(has(*s, g, tmax) for s in parallel)]
     bars = [s for s in parallel if any(has(*s, g, tmax) for g in graphs)]
@@ -474,7 +568,7 @@ def speedup_bars(host, points, graphs, stat, out, workers):
         t = 1 if impl == "seq-prefetch" else tmax
         for j, g in enumerate(graphs):
             p = points.get((impl, variant, g, t))
-            base = baseline(points, "seq", variant, g)
+            base = base_of(impl, variant, g)
             if p is None or base is None:
                 continue
             flag = p.noisy or base.noisy
@@ -505,7 +599,7 @@ def speedup_bars(host, points, graphs, stat, out, workers):
                 fontsize=9 if vertical else 11,
                 color=TEXT,
             )
-        handles[series_label(impl, variant)] = Patch(
+        handles[series_label(impl, variant) + vs_label(points, impl, "seq")] = Patch(
             facecolor=color, hatch=hatch, edgecolor="white"
         )
     hi = max(values + [1.0]) * (1.4 if vertical else 1)
@@ -516,7 +610,13 @@ def speedup_bars(host, points, graphs, stat, out, workers):
     ax.set_xticklabels([SHORT.get(g, g) for g in graphs], fontsize=13)
     ax.tick_params(axis="x", length=0)
     ax.tick_params(axis="y", labelsize=12)
-    ax.set_ylabel("speedup over bfs_seq (1 worker)", fontsize=13)
+    by_reach_seq = any(divisor(points, i, "seq") == REACH_BASELINE for i, _ in bars)
+    ax.set_ylabel(
+        "speedup over bfs_seq / reach_seq (1 worker)"
+        if by_reach_seq
+        else "speedup over bfs_seq (1 worker)",
+        fontsize=13,
+    )
     ax.grid(True, axis="y", color=GRID, lw=0.8, zorder=0)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
@@ -531,7 +631,8 @@ def speedup_bars(host, points, graphs, stat, out, workers):
             fontsize=10,
             color=TEXT_2,
         )
-    title = f"{tmax} workers vs sequential BFS ({host}, {stat} time)"
+    what = "sequential BFS / reachability" if by_reach_seq else "sequential BFS"
+    title = f"{tmax} workers vs {what} ({host}, {stat} time)"
     top = legend_on_top(
         fig, list(handles.values()), list(handles.keys()), 12, title=title
     )
@@ -639,12 +740,14 @@ def param_study(points, graphs, impl, param, workers, out):
                     series_label(impl, rest) + f", {t} worker{'s' if t > 1 else ''}",
                     Line2D([], [], color=color, ls=ls, lw=2, marker=marker, ms=5),
                 )
-            seq_base = [baseline(points, "seq", rest, g) for rest, _ in series]
+            d = divisor(points, impl, "seq")
+            seq_base = [baseline(points, d, rest, g) for rest, _ in series]
             seq_base = next((x for x in seq_base if x is not None), None)
             if r == 0 and seq_base is not None:
                 ys.append(seq_base.time)
                 line = ax.axhline(seq_base.time, color=TEXT_2, lw=1, ls="--", zorder=2)
-                handles.setdefault("bfs_seq, 1 worker", line)
+                fn = "reach_seq" if d == REACH_BASELINE else "bfs_seq"
+                handles.setdefault(f"{fn}, 1 worker", line)
             ax.set_xscale("log", base=2)
             ax.xaxis.set_major_locator(FixedLocator([pos[x] for x in values]))
             ax.xaxis.set_minor_locator(NullLocator())
@@ -719,13 +822,17 @@ def main():
         param_study(points, graphs, args.tau_study, args.param, args.workers, out)
         return 0
     print_table(host, points, graphs, args.stat, baselines, dropped)
-    if not any(not i.startswith("seq") for i, _, _, _ in points):
+    if not any(not sequential(i) for i, _, _, _ in points):
         print("\nno parallel impls in the CSVs: no plots")
         return 0
     print()
-    for b in baselines:
+    # The seq figure also holds the reachability impls divided by reach-seq.
+    figures = baselines
+    if has_reach_seq(points) and "seq" not in figures:
+        figures = ["seq"] + figures
+    for b in figures:
         speedup_panels(points, graphs, b, out)
-    if "seq" in baselines:
+    if "seq" in figures:
         speedup_bars(host, points, graphs, args.stat, out, args.bar_workers)
     return 0
 

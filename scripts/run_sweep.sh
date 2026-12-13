@@ -30,7 +30,8 @@
 # Each (impl, graph, thread count) is one bench process, since ParlayLib fixes
 # its worker count at startup. Parallelism varies only through
 # PARLAY_NUM_THREADS: no taskset or numactl. Sequential implementations
-# (names starting with "seq") run only with 1 worker. Every process is run as
+# (seq, seq-prefetch, reach-seq: names starting with "seq" or "reach-seq") run
+# only with 1 worker. Every process is run as
 #   flock <lock> env PARLAY_NUM_THREADS=<t> <bench> -i <graph> --impl <impl>
 #       --warmup <w> --repeat <r> <bench-args>
 # so timed runs of different sweeps and agents never overlap. A run counts only
@@ -115,6 +116,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# True for a sequential implementation, which runs only with 1 worker.
+sequential() {
+  [[ $1 == seq* || $1 == reach-seq* ]]
+}
+
 read -r -a impl_list <<<"$impls"
 read -r -a graph_list <<<"$graphs"
 read -r -a thread_list <<<"$threads"
@@ -168,7 +174,7 @@ plan=()
 for graph_path in "${graph_paths[@]}"; do
   for impl in "${impl_list[@]}"; do
     for t in "${thread_list[@]}"; do
-      if [[ $impl == seq* && $t != 1 ]]; then continue; fi
+      if sequential "$impl" && [[ $t != 1 ]]; then continue; fi
       plan+=("$impl|$graph_path|$t")
     done
   done
@@ -177,7 +183,7 @@ done
   die "no runs: sequential impls run only with 1 worker, and --threads has no 1"
 if [[ " ${thread_list[*]} " != *" 1 "* ]]; then
   for impl in "${impl_list[@]}"; do
-    if [[ $impl == seq* ]]; then
+    if sequential "$impl"; then
       echo "run_sweep.sh: warning: skipping $impl: sequential impls run only with 1 worker, and --threads has no 1" >&2
     fi
   done
