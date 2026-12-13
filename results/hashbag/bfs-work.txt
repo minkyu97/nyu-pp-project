@@ -80,4 +80,3 @@
   soc-LiveJournal1            48 bfs-vgc-hashbag    0.153465      5476038    1465110     389419        0   192101
   soc-LiveJournal1            64 bfs-vgc            0.191692      6037795    2322651     685203        0   494795
   soc-LiveJournal1            64 bfs-vgc-hashbag    0.140669      5653921    1506709     253135        0   130215
-
