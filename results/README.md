@@ -163,6 +163,35 @@ ParlayLib's steal loop still sleeps with `sleep_for` (100 ns per worker) under
 C++20, so slack could matter on a quiet machine (the laptop showed 1.8x on the
 grid at 16 workers with C++17); under this load it is not measurable.
 
+### Reachability baselines (crunchy5, ckpt.23, 2026-12-13)
+
+Bench rev 61b9efa (main with #20: reach-seq and reach-frontier), Release,
+`-std=c++20`, ctest 12/12 on crunchy5, `bench --version` 61b9efa without
+`-dirty`. `scripts/reach_baselines_sweep.sh` as written: seq and reach-seq at
+1 worker, reach-frontier and reach-vgc (tau 512) at 1, 2, 4, 8, 16, 32, 48
+and 64 workers, the five checkpoint graphs, `--warmup 2 --repeat 5`, 1 ns
+slack; two passes (pass 2 reverses graphs, impls and workers). 90 settings,
+180 processes, all `check ok`. Run with
+`VGC_DATA_DIR=/scratch/ml10160/vgc-data`.
+
+| Files | What |
+|---|---|
+| `reach-baselines-p1-crunchy5` | pass 1 |
+| `reach-baselines-p2-crunchy5` | pass 2 (reversed) |
+| `reach-baselines/table.txt`, `reach-baselines/*.pdf` | `uv run scripts/plot_sweep.py --host crunchy5 --out results/reach-baselines results/reach-baselines-p1-crunchy5.csv results/reach-baselines-p2-crunchy5.csv` |
+
+Load: a quiet machine. `other_cpus` median 0.34, max 1.31; no process above
+2, so no setting is NOISY and every value is the best of 2 clean processes.
+The 1-minute load was 2.4 before pass 1 (1.1-44 at run start, the high
+values right after our own 64-worker runs).
+
+reach-seq takes 0.82 (LiveJournal) to 0.92 of seq's time. The reachability
+impls divide by reach-seq in `table.txt` and the PDFs (`speedup-vs-seq.pdf`
+holds those panels despite its name). reach-vgc's times agree with the
+crunchy2 final sweep's within 1-3% at 1 and 16 workers; at 32-64 workers they
+differ by up to 1.4x in either direction (single processes, see the spread
+check).
+
 ## C++17 results (superseded)
 
 All files below were measured on crunchy2 with a C++17 build. **They are
