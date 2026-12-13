@@ -1,0 +1,216 @@
+# sweep cxx20-ctrl-study-bfsvgc-depth32-crunchy5
+# host crunchy5.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/main/build/release/bench
+# started 2026-12-13T20:20:33Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/com-orkut_sym.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 512 --depth 32
+# runs: 4
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  15:20:33 up 6 days, 17:46,  1 user,  load average: 10.55, 11.71, 9.14
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1698452 ag11163   20   0 5536552   5.1g   3020 R 382.6   2.0   2:45.18 main
+#      2461 root      20   0  666268  53184  23036 S   9.2   0.0   1074:29 BESClient
+#   1698741 ml10160   20   0  235560   5528   4060 R   7.3   0.0   0:00.25 top
+#   1698745 root      15  -5   11676   1076    828 S   6.4   0.0   0:00.07 gpm
+#   1318127 ml10160   20   0   25392  15468  11352 S   1.8   0.0   2:02.99 systemd
+#      1314 root      20   0  241752 176380 174712 S   0.9   0.1   1:15.44 systemd-journal
+# NOTE: 1-minute load average is 10.55 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph soc-LiveJournal1 threads 1 start 2026-12-13T20:20:35Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 10.55 11.71 9.14 6/1180 1698761
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.391868s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.343822s
+warmup_run 1.416426s
+==== END WARMUP ====
+time 1.039719s
+time 1.046215s
+time 1.110663s
+time 1.131652s
+time 1.068775s
+
+average 1.079405s
+minimum 1.039719s
+maximum 1.131652s
+std dev 0.040300s
+rounds 3
+max_frontier 20292
+edges_examined 74090932
+expansions 4854771
+decreases 454424
+capped 0
+deferred 0
+stale 0
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 1.160629s
+==== wall 10.053s  bench cpu 9.94s  other cpus 4.10
+
+==== run: impl bfs-vgc graph soc-LiveJournal1 threads 64 start 2026-12-13T20:20:45Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 9.69 11.49 9.10 6/1179 1698786
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.114729s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.264881s
+warmup_run 0.200017s
+warmup_run 0.190095s
+warmup_run 0.180769s
+warmup_run 0.218059s
+warmup_run 0.229288s
+warmup_run 0.393636s
+warmup_run 0.239535s
+warmup_run 0.259077s
+==== END WARMUP ====
+time 0.254652s
+time 0.270338s
+time 0.235134s
+time 0.251745s
+time 0.251337s
+
+average 0.252641s
+minimum 0.235134s
+maximum 0.270338s
+std dev 0.012512s
+rounds 3
+max_frontier 769005
+edges_examined 86826964
+expansions 5831572
+decreases 2533365
+capped 143
+deferred 827896
+stale 1102140
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 0.085719s
+==== wall 4.002s  bench cpu 155.42s  other cpus 5.09
+
+==== run: impl bfs-vgc graph com-orkut_sym threads 1 start 2026-12-13T20:20:49Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 13.80 12.31 9.38 7/1183 1698915
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 1.110272s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 3.409606s
+==== END WARMUP ====
+time 2.447609s
+time 2.326964s
+time 2.315836s
+time 2.343516s
+time 2.321649s
+
+average 2.351115s
+minimum 2.315836s
+maximum 2.447609s
+std dev 0.054920s
+rounds 4
+max_frontier 151774
+edges_examined 278227368
+expansions 3751007
+decreases 678569
+capped 0
+deferred 0
+stale 3
+reached 3072441
+levels 7
+edges_traversed 234370166
+check ok
+check_time 3.220393s
+==== wall 19.777s  bench cpu 19.56s  other cpus 4.24
+
+==== run: impl bfs-vgc graph com-orkut_sym threads 64 start 2026-12-13T20:21:09Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 11.52 11.89 9.30 5/1181 1699104
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 0.213467s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.288559s
+warmup_run 0.254801s
+warmup_run 0.321578s
+warmup_run 0.306329s
+warmup_run 0.327707s
+warmup_run 0.319203s
+warmup_run 0.267125s
+==== END WARMUP ====
+time 0.282891s
+time 0.281375s
+time 0.297985s
+time 0.316962s
+time 0.302072s
+
+average 0.296257s
+minimum 0.281375s
+maximum 0.316962s
+std dev 0.014711s
+rounds 4
+max_frontier 151774
+edges_examined 278779458
+expansions 3799966
+decreases 1010384
+capped 0
+deferred 0
+stale 282859
+reached 3072441
+levels 7
+edges_traversed 234370166
+check ok
+check_time 0.238245s
+==== wall 4.499s  bench cpu 206.93s  other cpus 2.42
+# finished 2026-12-13T20:21:14Z  uptime:  15:21:14 up 6 days, 17:47,  1 user,  load average: 15.97, 12.80, 9.61

@@ -1,0 +1,211 @@
+# sweep cxx20-ctrl-study-reach-tau8192-crunchy5
+# host crunchy5.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/main/build/release/bench
+# started 2026-12-13T20:17:46Z
+# impls: reach-vgc
+# graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/com-orkut_sym.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 8192
+# runs: 4
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  15:17:46 up 6 days, 17:43,  1 user,  load average: 12.73, 11.04, 8.38
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1697116 ag11163   20   0 1054900 976140   3020 R 162.4   0.4   0:32.47 main
+#      2461 root      20   0  666268  53184  23036 R  10.1   0.0   1074:12 BESClient
+#   1697260 ml10160   20   0  235560   5528   4060 R   9.2   0.0   0:00.25 top
+#   1697265 root      15  -5   11676   1108    860 S   7.3   0.0   0:00.08 gpm
+#      3121 splunkf+  20   0  735440 384232  90260 S   2.8   0.1  60:40.13 splunkd
+#   1696599 nobody    20   0   46072  18796  15316 R   2.8   0.0   0:01.22 BESClient
+# NOTE: 1-minute load average is 11.87 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl reach-vgc graph soc-LiveJournal1 threads 1 start 2026-12-13T20:17:48Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl reach-vgc --warmup 2 --repeat 5 --tau 8192
+==== loadavg when the lock was taken: 11.87 10.89 8.34 4/1180 1697280
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.288842s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl reach-vgc
+tau 8192
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.407108s
+warmup_run 0.999162s
+==== END WARMUP ====
+time 0.962146s
+time 0.955814s
+time 0.954547s
+time 0.961143s
+time 0.959587s
+
+average 0.958647s
+minimum 0.954547s
+maximum 0.962146s
+std dev 0.003324s
+rounds 3
+max_frontier 1516260
+frontier_total 1665081
+edges_examined 68175771
+budget_stops 298
+max_search_edges 187281
+reached 4400347
+edges_traversed 68175771
+check ok
+check_time 1.249900s
+==== wall 8.881s  bench cpu 8.80s  other cpus 2.20
+
+==== run: impl reach-vgc graph soc-LiveJournal1 threads 64 start 2026-12-13T20:17:57Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl reach-vgc --warmup 2 --repeat 5 --tau 8192
+==== loadavg when the lock was taken: 11.16 10.76 8.32 4/1180 1697318
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.092296s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl reach-vgc
+tau 8192
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.133320s
+warmup_run 0.121824s
+warmup_run 0.139581s
+warmup_run 0.126255s
+warmup_run 0.120495s
+warmup_run 0.135109s
+warmup_run 0.134929s
+warmup_run 0.129736s
+warmup_run 0.116275s
+warmup_run 0.115991s
+warmup_run 0.113083s
+warmup_run 0.117914s
+warmup_run 0.117405s
+warmup_run 0.113447s
+warmup_run 0.125963s
+warmup_run 0.115230s
+warmup_run 0.121355s
+==== END WARMUP ====
+time 0.115825s
+time 0.119302s
+time 0.115283s
+time 0.114431s
+time 0.120598s
+
+average 0.117088s
+minimum 0.114431s
+maximum 0.120598s
+std dev 0.002699s
+rounds 3
+max_frontier 1583531
+frontier_total 1731052
+edges_examined 68175771
+budget_stops 308
+max_search_edges 181465
+reached 4400347
+edges_traversed 68175771
+check ok
+check_time 1.126604s
+==== wall 4.073s  bench cpu 167.62s  other cpus 2.84
+
+==== run: impl reach-vgc graph com-orkut_sym threads 1 start 2026-12-13T20:18:01Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl reach-vgc --warmup 2 --repeat 5 --tau 8192
+==== loadavg when the lock was taken: 15.63 11.69 8.63 3/1180 1697403
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 0.932167s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl reach-vgc
+tau 8192
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.815576s
+warmup_run 1.657000s
+==== END WARMUP ====
+time 1.669471s
+time 1.653326s
+time 1.656501s
+time 1.630480s
+time 1.607711s
+
+average 1.643498s
+minimum 1.607711s
+maximum 1.669471s
+std dev 0.024446s
+rounds 3
+max_frontier 2015638
+frontier_total 2284735
+edges_examined 234370166
+budget_stops 320
+max_search_edges 163851
+reached 3072441
+edges_traversed 234370166
+check ok
+check_time 2.477201s
+==== wall 15.340s  bench cpu 15.19s  other cpus 2.17
+
+==== run: impl reach-vgc graph com-orkut_sym threads 64 start 2026-12-13T20:18:17Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl reach-vgc --warmup 2 --repeat 5 --tau 8192
+==== loadavg when the lock was taken: 12.83 11.27 8.54 4/1181 1697458
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 0.208964s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl reach-vgc
+tau 8192
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.243591s
+warmup_run 0.235048s
+warmup_run 0.226696s
+warmup_run 0.235830s
+warmup_run 0.228244s
+warmup_run 0.226889s
+warmup_run 0.228048s
+warmup_run 0.230800s
+warmup_run 0.230870s
+==== END WARMUP ====
+time 0.231197s
+time 0.225050s
+time 0.237314s
+time 0.229357s
+time 0.229056s
+
+average 0.230395s
+minimum 0.225050s
+maximum 0.237314s
+std dev 0.004471s
+rounds 3
+max_frontier 1961179
+frontier_total 2229764
+edges_examined 234370166
+budget_stops 310
+max_search_edges 354808
+reached 3072441
+edges_traversed 234370166
+check ok
+check_time 2.576164s
+==== wall 6.276s  bench cpu 207.32s  other cpus 2.67
+# finished 2026-12-13T20:18:23Z  uptime:  15:18:23 up 6 days, 17:44,  1 user,  load average: 16.37, 12.04, 8.82

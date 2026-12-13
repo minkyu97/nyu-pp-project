@@ -1,0 +1,24 @@
+time / mean of the default's processes (tau 512, depth 32), 1 workers;
+'*': a process with other_cpus > 2; n: processes of the default
+
+bfs-vgc by tau (depth 32)
+  soc-LiveJournal1   default 1.0922s (n=2)  best tau 16384 at 0.91 of the default
+    16:1.03*  32:1.09*  64:1.05*  128:0.97*  256:0.93*  512:1.00*  1024:0.97*  2048:0.95*  4096:0.96*  8192:0.97*  16384:0.91*
+  com-orkut_sym      default 2.3152s (n=2)  best tau 16 at 0.93 of the default
+    16:0.93*  32:1.23*  64:1.00*  128:1.02*  256:0.99  512:1.00*  1024:0.99*  2048:1.01*  4096:1.01*  8192:1.00  16384:1.00*
+
+bfs-vgc by depth (tau 512)
+  soc-LiveJournal1   default 1.0922s (n=2)  best depth 8 at 0.91 of the default
+    1:1.30*  2:1.20*  4:1.06*  8:0.91*  16:0.96*  32:1.00*  64:1.11*  128:1.08*  256:1.16*  uncapped:0.93*
+  com-orkut_sym      default 2.3152s (n=2)  best depth 8 at 0.98 of the default
+    1:1.33*  2:1.01*  4:1.00*  8:0.98*  16:1.01*  32:1.00*  64:1.21*  128:1.01*  256:0.99*  uncapped:1.02*
+
+reach-vgc by tau
+  soc-LiveJournal1   default 0.9865s (n=1)  best tau 4096 at 0.96 of the default
+    16:1.01  32:1.36*  64:0.98*  128:0.99*  256:0.99*  512:1.00*  1024:0.97*  2048:0.98  4096:0.96*  8192:0.97*  16384:0.97*
+  com-orkut_sym      default 1.5641s (n=1)  best tau 256 at 0.98 of the default
+    16:1.00*  32:1.01*  64:0.99*  128:0.99*  256:0.98*  512:1.00*  1024:1.02*  2048:1.18*  4096:1.01*  8192:1.03*  16384:1.01*
+
+frontier vs bfs-vgc at 1 workers (time ratio frontier / bfs-vgc; above 1: bfs-vgc faster; each side the best (minimum) over its processes, not the mean used above)
+  soc-LiveJournal1   frontier best of 2 1.5065s; bfs-vgc default (best of 2) 1.0397s -> 1.45; best bfs-vgc depth 8 0.9956s -> 1.51
+  com-orkut_sym      frontier best of 2 3.0581s; bfs-vgc default (best of 2) 2.3146s -> 1.32; best bfs-vgc tau 16 2.1596s -> 1.42

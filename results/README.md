@@ -34,6 +34,21 @@ Implementations), measured with `scripts/reach_baselines_sweep.sh`
 (nyu-pp-project-ckpt.23, below). Given reach-seq rows, `plot_sweep.py`
 divides the reachability impls by reach-seq only.
 
+Graphs covered by each experiment (R = roadNet-CA_sym, L = soc-LiveJournal1,
+O = com-orkut_sym, A = africa_sym, N = north-america_sym, G =
+grid_1000_100000; L and O are the small-diameter controls, the others have
+large diameters):
+
+| Experiment | Host | Rev | Graphs |
+|---|---|---|---|
+| Final thread sweep | crunchy2 | d65f463 | R L A N G |
+| com-orkut thread sweep | crunchy2 | 0a62711 | O |
+| Tau and depth study | crunchy5 | d65f463 | R A N G |
+| Tau and depth study, controls | crunchy5 | 0a62711 | L O |
+| Spread check | crunchy6 | d65f463 | A N G |
+| Timer slack | crunchy1 | d65f463 | A G |
+| Reachability baselines | crunchy5 | 61b9efa | R L A N G |
+
 ### Final thread sweep (crunchy2)
 
 seq and seq-prefetch at 1 worker; frontier (a), reach-vgc (b, reachability
@@ -57,6 +72,38 @@ At 48 and 64 workers a single process can be up to about 1.5x slower than
 another of the same setting (spread check below), so a value that rests on one
 or two processes is uncertain by that much there; below 32 workers processes
 agree within a few percent.
+
+### com-orkut thread sweep (crunchy2, ckpt.25, 2026-12-13)
+
+com-orkut_sym (n 3,072,627, m 234,370,166, symmetric; 7 BFS levels from the
+default source) as a second small-diameter control. Bench rev 0a62711 (main
+after #20 and #21; the impls' hot loops are unchanged since d65f463),
+Release with `-DVGC_WERROR=ON`, GCC 11.5, `-std=c++20`, ctest 12/12,
+`bench --version` 0a62711 without `-dirty`. Every bench impl: seq,
+seq-prefetch and reach-seq at 1 worker; frontier (a), reach-frontier,
+reach-vgc (b) and bfs-vgc (c) at 1, 2, 4, 8, 16, 32, 48 and 64 workers;
+`--warmup 2 --repeat 5`, tau 512, depth 32. Two passes, the second with
+impls and workers reversed: 35 settings, 70 processes, all `check ok`.
+Every ratio divides by this sweep's own baselines: BFS impls by seq and
+seq-prefetch, reachability impls by reach-seq.
+
+| Files | What |
+|---|---|
+| `cxx20-orkut-p{1,2}-crunchy2` | the two passes |
+| `orkut/table.txt`, `orkut/*.pdf` | `uv run scripts/plot_sweep.py --host crunchy2 --out results/orkut results/cxx20-orkut-p*-crunchy2.csv` |
+| `final/table-with-orkut.txt` | the same command with `results/cxx20-final-*-crunchy2.csv` added (each rev its own setting with its own baselines; its PDFs are not kept, their legend would double) |
+
+Load: heavy. Another user's `lean` builds took 1-2 CPUs and more
+throughout: `other_cpus` median 3.05, max 18.19; 69 of 70 processes above 2;
+the 1-minute load was 18.9 before pass 1. 34 of the 35 settings are NOISY,
+including all three baselines (seq 4.81, seq-prefetch 17.82, reach-seq 5.64
+in their best processes); only reach-frontier at 1 worker has a clean
+process. So every ratio is marked `*`; noise inflates times, mostly at 64
+workers.
+
+Rounds: frontier and reach-frontier 7, reach-vgc and bfs-vgc 4; bfs-vgc
+examines 1.19x the edges at 64 workers (279.8M of 234.4M). reach-seq takes
+0.68 of seq's time.
 
 ### Tau and depth study (crunchy5)
 
@@ -87,7 +134,8 @@ best of 2 processes; every other setting is one process.
 Load: another user's Julia jobs ran throughout: `other_cpus` median 3.00,
 max 7.64; 213 of 272 processes above 2; the 1-minute load was 4.8 before
 the first run. NOISY settings: 84 of 88 in the bfs-vgc tau study, 34 of 80
-in the depth study, 81 of 88 in the reach-vgc tau study. Single-process
+in the depth study, 81 of 88 in the reach-vgc tau study, and 2 of the 8
+baseline settings (seq on grid_1000_100000, seq-prefetch on roadNet-CA_sym). Single-process
 points at 64 workers can be off by up to about 1.5x (spread check), so only
 trends larger than that, or consistent over several parameter values, are
 meaningful there; 1-worker points agree within a few percent.
@@ -105,6 +153,56 @@ Findings (the same as with C++17):
   faster on the road maps and, at 64 workers, on the grid, where tau 16384
   takes 0.41 s against 1.06 s at tau 512 (a steady fall over the whole range,
   so beyond the noise).
+
+### Tau and depth study on the controls (crunchy5, ckpt.26, 2026-12-13)
+
+The plan of the study above on the two small-diameter controls,
+soc-LiveJournal1 and com-orkut_sym: bfs-vgc with tau = 2^4 .. 2^14 (depth
+32), bfs-vgc with depth 1, 2, 4, ..., 256 and uncapped at tau 512, reach-vgc
+with tau = 2^4 .. 2^14, each at 1 and 64 workers, one pass per value in the
+same shuffled order. Baseline rounds before and after (`base1`, `base2`):
+seq and seq-prefetch at 1 worker, and, added to the plan, frontier at 1 and
+64 workers, so that bfs-vgc can be compared with frontier on the same host.
+Bench rev 0a62711, built as for the com-orkut sweep (`-DVGC_WERROR=ON`,
+ctest 12/12). 144 processes, all `check ok`.
+
+| Files | What |
+|---|---|
+| `cxx20-ctrl-study-bfsvgc-tau<T>-crunchy5` | bfs-vgc by tau |
+| `cxx20-ctrl-study-bfsvgc-depth<D>-crunchy5` | bfs-vgc by depth |
+| `cxx20-ctrl-study-reach-tau<T>-crunchy5` | reach-vgc by tau |
+| `cxx20-ctrl-study-base{1,2}-crunchy5` | seq, seq-prefetch, frontier |
+| `study-controls/*.pdf`, `study-controls/*-study-*.txt` | the commands of the study above with `--out results/study-controls` and `S="results/cxx20-ctrl-study-*-crunchy5.csv"` |
+| `study-controls/normalized-{64,1}-workers.txt` | `scripts/study_norm.py --workers <w> $S`: each point over the mean of the default's 2 processes, as in the report, and frontier vs bfs-vgc |
+
+Load: heavy. Another user's jobs (`main`) ran throughout: `other_cpus`
+median 2.87, max 6.12; 140 of 144 processes above 2; the 1-minute load was
+2.6 before the first run. NOISY settings: 42 of 44 in the bfs-vgc tau study,
+40 of 40 in the depth study, 42 of 44 in the reach-vgc tau study, and all 8
+baseline settings (seq, seq-prefetch, frontier at 1 and 64 workers). Points
+at 64 workers scatter between 0.59 and 1.26 of the default without a trend,
+inside the 1.5x process spread, so only the 1-worker points and the round
+and edge counts (which do not depend on load) support conclusions.
+
+Findings:
+- The depth cap stops mattering from about 8 levels: with 7 (com-orkut)
+  and 14 (LiveJournal) BFS levels, bfs-vgc takes 4 and 3 rounds from depth
+  8-16 up, the same as uncapped, and examines 1.17-1.21x (com-orkut) and
+  1.22-1.31x (LiveJournal) the edges. Depth 1 is round-synchronous BFS
+  (7 and 14 rounds, 1.0x the edges) and is the slowest point at 1 worker
+  (1.30-1.33 of the default).
+- At 1 worker most tau values and depths from 4 up are within 0.9-1.1 of
+  the default; the exceptions are single points without a trend, up to 1.36
+  (com-orkut: bfs-vgc tau 32 1.23, depth 64 1.21, reach-vgc tau 2048 1.18;
+  LiveJournal: bfs-vgc depth 256 1.16, reach-vgc tau 32 1.36). The best
+  points are 0.91-0.98 of the default.
+- At 64 workers no setting is distinguishable from the default.
+- frontier vs bfs-vgc at 64 workers (frontier's best of 2 over bfs-vgc):
+  LiveJournal 0.78 at the default (frontier faster, as on crunchy2) and 1.29
+  at the fastest single bfs-vgc point (tau 32); com-orkut 1.04 at the
+  default and 1.25 at the fastest (tau 16384). Those fastest points are the
+  minimum of about 30 noisy single processes, inside the spread, so no
+  setting reliably makes bfs-vgc beat frontier on LiveJournal.
 
 ### Spread check (crunchy6)
 
@@ -194,9 +292,10 @@ values right after our own 64-worker runs).
 reach-seq takes 0.82 (LiveJournal) to 0.92 of seq's time. The reachability
 impls divide by reach-seq in `table.txt` and the PDFs (`speedup-vs-seq.pdf`
 holds those panels despite its name). reach-vgc's times agree with the
-crunchy2 final sweep's within 1-3% at 1 and 16 workers; at 32-64 workers they
-differ by up to 1.4x in either direction (single processes, see the spread
-check).
+crunchy2 final sweep's within 1% at 1 worker and within about 7% at 2-16
+workers (largest: north-america at 2 and 4 workers, LiveJournal at 2 and 8,
+africa at 16, crunchy5 / crunchy2 0.93-1.06); at 32-64 workers they differ by
+up to 1.4x in either direction (single processes, see the spread check).
 
 ## C++17 results (superseded)
 

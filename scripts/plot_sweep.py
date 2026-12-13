@@ -337,6 +337,12 @@ def legend_on_top(fig, handles, labels, fontsize, title=None, ncol_max=3):
     h = fig.get_figheight()
     line = fontsize * 1.9 / 72  # inches per legend row
     title_h = fontsize * 2.2 / 72 if title else 0
+    # A legend taller than 40% of the figure (few panels, many series) gets
+    # room of its own: the figure grows by the legend's height.
+    legend_h = 0.16 + title_h + rows * line
+    if legend_h > 0.4 * h:
+        h += legend_h
+        fig.set_figheight(h)
     if title:
         fig.suptitle(title, y=1 - 0.08 / h, va="top", fontsize=fontsize * 1.2)
     fig.legend(
@@ -453,7 +459,7 @@ def speedup_panels(points, graphs, b, out):
     ncols = min(3, len(graphs))
     nrows = math.ceil(len(graphs) / ncols)
     fig, axes = plt.subplots(
-        nrows, ncols, figsize=(2.4 * ncols, 2.1 * nrows + 0.3), squeeze=False
+        nrows, ncols, figsize=(max(2.4 * ncols, 5.6), 2.1 * nrows + 0.3), squeeze=False
     )
     handles = {}
     any_noisy = False

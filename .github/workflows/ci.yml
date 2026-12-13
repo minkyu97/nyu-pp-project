@@ -31,18 +31,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ThreadSanitizer is not here yet: GCC's -Wtsan warnings from ParlayLib
-        # would fail the -Werror build.
         include:
           - name: release
-            cmake-flags: -DCMAKE_BUILD_TYPE=Release
+            cmake-flags: -DCMAKE_BUILD_TYPE=Release -DVGC_WERROR=ON
           - name: asan
-            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=address
+            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=address -DVGC_WERROR=ON
           - name: ubsan
-            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=undefined
+            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=undefined -DVGC_WERROR=ON
+          # No -Werror here: GCC warns (-Wtsan) that ThreadSanitizer does not
+          # model the atomic_thread_fence in ParlayLib's scheduler
+          # (work_stealing_deque.h, pop_bottom). Every test is TSan-clean
+          # without suppressions, so ctest runs them all.
+          - name: tsan
+            cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=thread
     env:
-      # Make UBSan findings fail the test instead of only printing them.
+      # Make UBSan and TSan findings fail the test instead of only printing
+      # them. A test or test child that TSan stops exits with status 66,
+      # which ctest or the child's parent reports as a failure.
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      TSAN_OPTIONS: halt_on_error=1
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,8 +60,17 @@ jobs:
           nproc
           free -h
           echo "vm.overcommit_memory = $(cat /proc/sys/vm/overcommit_memory)"
+          echo "vm.mmap_rnd_bits = $(sudo sysctl -n vm.mmap_rnd_bits)"
+      # GCC 13's ThreadSanitizer runtime dies with "unexpected memory mapping"
+      # when the kernel randomizes mmap addresses with more than 28 bits.
+      - name: Limit ASLR for ThreadSanitizer
+        if: matrix.name == 'tsan'
+        run: |
+          if [ "$(sudo sysctl -n vm.mmap_rnd_bits)" -gt 28 ]; then
+            sudo sysctl -w vm.mmap_rnd_bits=28
+          fi
       - name: Configure
-        run: cmake -S . -B build -DVGC_WERROR=ON ${{ matrix.cmake-flags }}
+        run: cmake -S . -B build ${{ matrix.cmake-flags }}
       - name: Build
         run: cmake --build build -j "$(nproc)"
       - name: Test
