@@ -172,7 +172,11 @@ timed run is verified, right after its `time` line and outside the timed
 region. Distances: the first with `bfs_error` from `src/checker.h` (a
 certificate check, not a second BFS), each later one by comparing it with a
 copy of the first. Flags: each with `reach_mismatch` against the distances of
-`bfs_seq`, computed once before timing (its time counts in `check_time`). A
+`bfs_seq`, computed once before timing (its time counts in `check_time`).
+Since that reference is a BFS, a checked run of any implementation, the
+reachability ones included, needs n to fit in `Dist` (n < 2^31; `bfs_seq`
+dies otherwise), although `reach_seq`, `reach_frontier` and `reach_vgc`
+themselves have no such limit; with `--no-check` no reference is computed. A
 wrong answer prints `check failed`, then on stderr which timed run failed and
 the checker's message, and exits with status 1. A script that uses `bench` must therefore:
 

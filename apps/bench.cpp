@@ -462,10 +462,12 @@ static ResultStats result_stats(const Graph& g,
 // the first with bfs_error, every later one against a copy of the first.
 // Reachability flags (T = Reach): every one with reach_mismatch against
 // bfs_seq's distances, computed once before timing starts (counted in
-// seconds). The copy and the reference go into buffers allocated before
-// timing starts, so that each run's output goes back to ParlayLib's pool and
-// the next run reuses it rather than taking fresh pages in the timed region.
-// Wrong-length output is a bug that ends the run even with check = false.
+// seconds); so a checked run needs n to fit in Dist, even for an
+// implementation that returns flags. The copy and the reference go into buffers
+// allocated before timing starts, so that each run's output goes back to
+// ParlayLib's pool and the next run reuses it rather than taking fresh pages in
+// the timed region. Wrong-length output is a bug that ends the run even with
+// check = false.
 template <typename T> struct Verifier {
   const Graph& g;
   VertexId source;
