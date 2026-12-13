@@ -102,6 +102,26 @@ echo "  threads: $threads  warmup $warmup  repeat $repeat  passes 2 (pass 2 reve
 [[ $planned == yes ]] || echo "  NOTE: options differ from the plan: not the planned sweep (smoke test)"
 echo "  uptime: $(uptime)"
 
+# run_sweep.sh runs in the background and is waited for, so that a signal to
+# this script (kill by PID, timeout, Ctrl-C, hang-up) reaches the trap at once.
+# The trap sends TERM to run_sweep.sh, whose own handler stops the running
+# bench and its flock, so no bench keeps taking the lock; then it waits for
+# run_sweep.sh and exits. TERM in every case: a background job of a
+# non-interactive shell ignores SIGINT and cannot trap it.
+sweep_pid=""
+on_signal() {
+  trap - INT TERM HUP
+  if [[ -n $sweep_pid ]]; then
+    kill -TERM "$sweep_pid" 2>/dev/null || true
+    wait "$sweep_pid" 2>/dev/null || true
+  fi
+  echo "reach_baselines_sweep.sh: interrupted by SIG$1; the sweep was stopped" >&2
+  exit $((128 + $2))
+}
+trap 'on_signal INT 2' INT
+trap 'on_signal TERM 15' TERM
+trap 'on_signal HUP 1' HUP
+
 csvs=()
 for pass in 1 2; do
   name=$prefix-p$pass-$host
@@ -114,7 +134,12 @@ for pass in 1 2; do
   echo "==== pass $pass: results/$name.csv"
   "$root/scripts/run_sweep.sh" --name "$name" --impls "$i" --graphs "$g" \
     --threads "$t" --warmup "$warmup" --repeat "$repeat" \
-    ${pass_through[@]+"${pass_through[@]}"}
+    ${pass_through[@]+"${pass_through[@]}"} &
+  sweep_pid=$!
+  status=0
+  wait "$sweep_pid" || status=$?
+  sweep_pid=""
+  [[ $status -eq 0 ]] || die "pass $pass failed (run_sweep.sh exit $status)"
   csvs+=("$root/results/$name.csv")
 done
 
