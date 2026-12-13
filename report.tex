@@ -257,7 +257,7 @@ distances that must later be lowered and re-expanded. Uncapped, (c) takes
 10--169 rounds but examines up to 6.3$\times$ the edges and is 1.9--3.0$\times$
 slower at 64 workers; cap 1 is frontier BFS, 3.5--9.7$\times$ slower. The best
 cap is 8--64; 32 is within 12\% of it on all four. On the loaded controls (64 workers: 0.59--1.26, no trend), with 7--14 levels, caps
-from 8--16 on act like no cap; cap 1 is slowest at 1 worker (1.30--1.33$\times$), the default within 2--9\% of the best. (b) needs no cap: it expands
+from 8--16 on act like no cap; cap 1 is slowest at 1 worker (1.30--1.33$\times$), the default within 2--10\% of the best. (b) needs no cap: it expands
 each vertex once (edges$/m\le1$), so its $\tau$ only trades rounds for
 parallelism (grid, 64 workers: 0.41\,s at $\tau=16384$, 1.06\,s at 512).
 
