@@ -87,7 +87,8 @@ best of 2 processes; every other setting is one process.
 Load: another user's Julia jobs ran throughout: `other_cpus` median 3.00,
 max 7.64; 213 of 272 processes above 2; the 1-minute load was 4.8 before
 the first run. NOISY settings: 84 of 88 in the bfs-vgc tau study, 34 of 80
-in the depth study, 81 of 88 in the reach-vgc tau study. Single-process
+in the depth study, 81 of 88 in the reach-vgc tau study, and 2 of the 8
+baseline settings (seq on grid_1000_100000, seq-prefetch on roadNet-CA_sym). Single-process
 points at 64 workers can be off by up to about 1.5x (spread check), so only
 trends larger than that, or consistent over several parameter values, are
 meaningful there; 1-worker points agree within a few percent.
@@ -194,9 +195,10 @@ values right after our own 64-worker runs).
 reach-seq takes 0.82 (LiveJournal) to 0.92 of seq's time. The reachability
 impls divide by reach-seq in `table.txt` and the PDFs (`speedup-vs-seq.pdf`
 holds those panels despite its name). reach-vgc's times agree with the
-crunchy2 final sweep's within 1-3% at 1 and 16 workers; at 32-64 workers they
-differ by up to 1.4x in either direction (single processes, see the spread
-check).
+crunchy2 final sweep's within 1% at 1 worker and within about 7% at 2-16
+workers (largest: north-america at 2 and 4 workers, LiveJournal at 2 and 8,
+africa at 16, crunchy5 / crunchy2 0.93-1.06); at 32-64 workers they differ by
+up to 1.4x in either direction (single processes, see the spread check).
 
 ## C++17 results (superseded)
 
