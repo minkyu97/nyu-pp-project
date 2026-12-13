@@ -251,8 +251,8 @@ $\tau\approx256$ on the rounds stop falling, and at 1 worker the time stays
 within 7\% and edges$/m$ within 0.93--1.10 over the whole range. At 64 workers
 roadNet-CA, north-america and the grid scatter within the spread, but africa
 takes 1.15--1.69$\times$ the default's time at every other $\tau$ (above
-1.5$\times$ at 16 and 2048--8192), but its default (0.41, 0.42\,s) beat all
-five crunchy6 runs (0.44--0.65\,s). The cap does (Figure~1, right): a search far ahead writes long tentative
+1.5$\times$ at 16 and 2048--8192); its default (0.41, 0.42\,s), however, beat all
+five crunchy6 runs (0.44--0.65\,s). The cap, not $\tau$, matters (Figure~1, right): a search far ahead writes long tentative
 distances that must later be lowered and re-expanded. Uncapped, (c) takes
 10--169 rounds but examines up to 6.3$\times$ the edges and is 1.9--3.0$\times$
 slower at 64 workers; cap 1 is frontier BFS, 3.5--9.7$\times$ slower. The best
