@@ -83,6 +83,8 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import FixedLocator, NullLocator
 
 NOISY = 2.0  # other_cpus above this: the machine was not quiet
+DEFAULT_HEAVY = "1024"  # bench's --heavy-degree default (HEAVY_DEGREE)
+NO_TASK_CAP = str(2**64 - 1)  # bench's --task-cap default: no cap (SIZE_MAX)
 BASELINES = ["seq", "seq-prefetch"]  # BFS baselines (1 worker), one figure each
 REACH_BASELINE = "reach-seq"  # the baseline of the reachability impls
 SEQUENTIAL = ("seq", "seq-prefetch", "reach-seq")  # run with 1 worker only
@@ -183,9 +185,11 @@ def variant_of(row):
         if args[i] != "--os-timer-slack":
             rest.append(args[i])
         i += 1
-    if heavy is not None:
+    # bench's defaults given explicitly are the default setting, not a series
+    # of their own.
+    if heavy is not None and heavy != DEFAULT_HEAVY:
         parts.append("heavy=" + heavy)
-    if cap is not None:
+    if cap is not None and cap != NO_TASK_CAP:
         parts.append("task_cap=" + cap)
     if rest:
         parts.append(" ".join(rest))
