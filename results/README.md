@@ -26,6 +26,30 @@ one, marked NOISY in the tables and `*` in the plots. `other_cpus` is the CPUs
 others used during a run; the 1-minute load average logged before a pass
 includes our own previous 64-worker runs, so it overstates others' load.
 
+### Final thread sweep (crunchy2)
+
+seq and seq-prefetch at 1 worker; frontier (a), reach-vgc (b, reachability
+only) and bfs-vgc (c) at 1, 2, 4, 8, 16, 32, 48 and 64 workers; the five
+checkpoint graphs: 130 settings, two passes in opposite orders (pass 2
+reverses graphs, impls and workers), 260 processes, all `check ok`.
+
+| Files | What |
+|---|---|
+| `cxx20-final-p1-crunchy2` | pass 1 (graph, impl, workers ascending) |
+| `cxx20-final-p2-crunchy2` | pass 2 (all three orders reversed) |
+| `final/table.txt`, `final/*.pdf` | `uv run scripts/plot_sweep.py --host crunchy2 --out results/final results/cxx20-final-*-crunchy2.csv` |
+
+Load: `other_cpus` median 0.82, max 9.18; 77 of 260 processes above 2 (root
+jobs such as a `find` over the file system, and other users); the 1-minute
+load was 3.4 before pass 1. No setting is NOISY: each has a clean process,
+53 settings are the best of 2 clean processes and 77 rest on one clean
+process (the other was noisy).
+
+At 48 and 64 workers a single process can be up to about 1.5x slower than
+another of the same setting (spread check above), so a value that rests on one
+or two processes is uncertain by that much there; below 32 workers processes
+agree within a few percent.
+
 ### Spread check (crunchy6)
 
 5 rounds of frontier, reach-vgc and bfs-vgc at 48 and 64 workers on
@@ -136,7 +160,7 @@ at 1, 2, 4, 8, 16, 32, 48 and 64 workers. Graphs: the five checkpoint graphs.
 | `final-p1-crunchy2` | pass 1 over all settings (graph, impl, workers ascending) |
 | `final-p2-crunchy2` | pass 2 in reverse order (graphs, impls, workers descending) |
 | `final-retry1-*-crunchy2` | the 14 settings that had no row with `other_cpus` <= 2 after both passes, rerun on a quiet machine |
-| `final/table.txt`, `final/*.pdf` | `uv run scripts/plot_sweep.py --out results/final results/final-*.csv` |
+| (`final/`) | now holds the C++20 outputs; the C++17 table and PDFs are in git history (commit d65f463) |
 
 Every setting has at least one clean row (`other_cpus` <= 2), so the table
 has no NOISY entry. The value is the minimum over two clean processes for 33
