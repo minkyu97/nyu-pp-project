@@ -866,8 +866,9 @@ static void test_reach_vgc(const std::vector<Case>& cs,
     uint64_t edges = std::stoull(value(par, "edges_examined"));
     uint64_t traversed = std::stoull(value(par, "edges_traversed"));
     uint64_t expansions = std::stoull(value(par, "expansions"));
+    uint64_t reached = std::stoull(value(par, "reached"));
     EXPECT(edges >= traversed && edges <= 2 * traversed);
-    EXPECT(expansions >= 63 && expansions <= 2 * 63);
+    EXPECT(expansions >= reached && expansions <= 2 * reached);
   }
 }
 
