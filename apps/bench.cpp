@@ -174,7 +174,7 @@ static constexpr Impl IMPLS[] = {
        return reach;
      }},
     {"reach-vgc-store",
-     "reach_vgc claiming with a plain store, no CAS (reach_vgc_store); a "
+     "reach_vgc with a relaxed load + store, no CAS (reach_vgc_store); a "
      "vertex may be expanded twice; takes --tau",
      false, true, false, nullptr,
      [](const Graph& g, VertexId s, const ImplParams& params,
