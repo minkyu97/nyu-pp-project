@@ -84,21 +84,30 @@ done
 # tracked files (untracked files, such as earlier results, do not matter).
 git -C "$root" rev-parse --git-dir >/dev/null 2>&1 ||
   die "$root is not a git checkout; run from a clone so that the revision is known"
-if [[ -n $(git -C "$root" status --porcelain --untracked-files=no) ]]; then
-  git -C "$root" status --short --untracked-files=no >&2
-  die "the checkout has uncommitted changes (above); commit or discard them first"
-fi
 [[ -z ${VGC_REV:-} ]] || die "VGC_REV is set; this script takes the revision from git"
 
 # The binary must be built from HEAD: bench --version prints the commit of the
 # source tree when it was built (cmake/build_rev.cmake, refreshed on every
 # build), with -dirty if tracked files had changes. Comparing commits rather
-# than file times survives checkouts, rsync and touched files.
+# than file times survives checkouts, rsync and touched files. Checked again
+# before each pass, since run_sweep.sh takes the rev column from git: a commit
+# or edit during the sweep would label pass 2 with code that did not run.
 head=$(git -C "$root" rev-parse HEAD)
-[[ -x $bench ]] || die "bench not found or not executable: $bench"
-built=$("$bench" --version 2>/dev/null | awk '$1 == "build_rev" { print $2 }') || true
-[[ $built == "$head" ]] ||
-  die "$bench was built from '${built:-?}' (bench --version), but HEAD is $head; rebuild it (cmake --build build/release) from this clean checkout"
+check_checkout() {
+  if [[ -n $(git -C "$root" status --porcelain --untracked-files=no) ]]; then
+    git -C "$root" status --short --untracked-files=no >&2
+    die "the checkout has uncommitted changes (above); commit or discard them first"
+  fi
+  local now
+  now=$(git -C "$root" rev-parse HEAD)
+  [[ $now == "$head" ]] || die "HEAD moved from $head to $now during the sweep"
+  [[ -x $bench ]] || die "bench not found or not executable: $bench"
+  local built
+  built=$("$bench" --version 2>/dev/null | awk '$1 == "build_rev" { print $2 }') || true
+  [[ $built == "$head" ]] ||
+    die "$bench was built from '${built:-?}' (bench --version), but HEAD is $head; rebuild it (cmake --build build/release) from this clean checkout"
+}
+check_checkout
 "$bench" --list | awk '$1 == "bfs-vgc-edges" { found = 1 } END { exit !found }' ||
   die "$bench has no --impl bfs-vgc-edges"
 
@@ -145,6 +154,7 @@ trap 'on_signal HUP 1' HUP
 
 csvs=()
 for pass in 1 2; do
+  check_checkout
   name=$prefix-p$pass-$host
   if [[ $pass == 1 ]]; then
     g=$graphs i=$impls t=$threads
