@@ -1,0 +1,214 @@
+start 2026-12-13T13:47:35Z
+bfs_vgc_edges_sweep.sh: host crunchy2, rev 46a92fd
+  impls: seq frontier bfs-vgc bfs-vgc-edges
+  graphs: soc-LiveJournal1 africa_sym grid_1000_100000
+  threads: 1 2 4 8 16 32 48 64  warmup 2  repeat 5  passes 2 (pass 2 reversed)
+  uptime:  08:47:35 up 9 days, 13:28,  1 user,  load average: 3.82, 2.31, 1.08
+
+==== pass 1: results/bfs-vgc-edges-p1-crunchy2.csv
+sweep bfs-vgc-edges-p1-crunchy2
+host crunchy2.cims.nyu.edu  rev 46a92fd  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T13:47:36Z
+impls: seq frontier bfs-vgc bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 2 4 8 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 75
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  08:47:36 up 9 days, 13:28,  1 user,  load average: 3.67, 2.31, 1.08
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1854335 ml10160   20   0  235552   5448   3952 R   8.3   0.0   0:00.25 top
+     2480 root      20   0  668256  54856  22716 S   7.3   0.0   1519:46 BESClient
+      511 root      20   0       0      0      0 S   0.9   0.0   0:08.57 kcompactd1
+     2062 root      20   0 2526164 473188 140832 S   0.9   0.2 399:23.79 pmd
+   120941 splunkf+  20   0  663760 328424  85004 S   0.9   0.1  71:26.03 splunkd
+  1845978 root      20   0       0      0      0 I   0.9   0.0   0:00.12 kworker/u258:2-events_unbound
+NOTE: 1-minute load average is 3.67 before the sweep; others may be running jobs (see other_cpus per run)
+seq            soc-LiveJournal1     threads 1   min 0.751520s  avg 0.762408s  other_cpus 0.29  check ok
+frontier       soc-LiveJournal1     threads 1   min 1.381924s  avg 1.419990s  other_cpus 0.62  check ok
+frontier       soc-LiveJournal1     threads 2   min 0.926884s  avg 0.982959s  other_cpus 0.22  check ok
+frontier       soc-LiveJournal1     threads 4   min 0.554779s  avg 0.575178s  other_cpus 0.32  check ok
+frontier       soc-LiveJournal1     threads 8   min 0.309866s  avg 0.313779s  other_cpus 0.42  check ok
+frontier       soc-LiveJournal1     threads 16  min 0.182217s  avg 0.186545s  other_cpus 0.56  check ok
+frontier       soc-LiveJournal1     threads 32  min 0.175474s  avg 0.198113s  other_cpus 0.80  check ok
+frontier       soc-LiveJournal1     threads 48  min 0.120440s  avg 0.123365s  other_cpus 0.98  check ok
+frontier       soc-LiveJournal1     threads 64  min 0.160990s  avg 0.167377s  other_cpus 1.12  check ok
+bfs-vgc        soc-LiveJournal1     threads 1   min 1.052657s  avg 1.059051s  other_cpus 0.23  check ok
+bfs-vgc        soc-LiveJournal1     threads 2   min 0.793921s  avg 0.806131s  other_cpus 0.29  check ok
+bfs-vgc        soc-LiveJournal1     threads 4   min 0.668863s  avg 0.676993s  other_cpus 0.31  check ok
+bfs-vgc        soc-LiveJournal1     threads 8   min 0.428815s  avg 0.473056s  other_cpus 0.32  check ok
+bfs-vgc        soc-LiveJournal1     threads 16  min 0.333286s  avg 0.353014s  other_cpus 0.40  check ok
+bfs-vgc        soc-LiveJournal1     threads 32  min 0.260220s  avg 0.295472s  other_cpus 0.62  check ok
+bfs-vgc        soc-LiveJournal1     threads 48  min 0.178363s  avg 0.191919s  other_cpus 0.84  check ok
+bfs-vgc        soc-LiveJournal1     threads 64  min 0.204208s  avg 0.219683s  other_cpus 1.17  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 1   min 1.313072s  avg 1.315611s  other_cpus 0.26  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 2   min 0.897085s  avg 0.903015s  other_cpus 0.23  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 4   min 0.557364s  avg 0.621368s  other_cpus 0.30  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 8   min 0.325789s  avg 0.342989s  other_cpus 0.64  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.199897s  avg 0.212794s  other_cpus 0.61  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.162007s  avg 0.165994s  other_cpus 0.78  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.140743s  avg 0.146067s  other_cpus 0.88  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.205615s  avg 0.210346s  other_cpus 1.28  check ok
+seq            africa_sym           threads 1   min 3.377553s  avg 3.379676s  other_cpus 0.21  check ok
+frontier       africa_sym           threads 1   min 7.318618s  avg 7.323132s  other_cpus 0.22  check ok
+frontier       africa_sym           threads 2   min 4.567960s  avg 4.612024s  other_cpus 0.28  check ok
+frontier       africa_sym           threads 4   min 3.107219s  avg 3.163102s  other_cpus 0.27  check ok
+frontier       africa_sym           threads 8   min 2.004759s  avg 2.025559s  other_cpus 0.34  check ok
+frontier       africa_sym           threads 16  min 1.387965s  avg 1.425395s  other_cpus 0.44  check ok
+frontier       africa_sym           threads 32  min 1.209052s  avg 1.241251s  other_cpus 0.68  check ok
+frontier       africa_sym           threads 48  min 0.951410s  avg 0.970905s  other_cpus 1.27  check ok
+frontier       africa_sym           threads 64  min 1.009718s  avg 1.077227s  other_cpus 1.02  check ok
+bfs-vgc        africa_sym           threads 1   min 5.162397s  avg 5.174239s  other_cpus 0.20  check ok
+bfs-vgc        africa_sym           threads 2   min 3.113253s  avg 3.192356s  other_cpus 0.29  check ok
+bfs-vgc        africa_sym           threads 4   min 1.770469s  avg 1.797306s  other_cpus 0.31  check ok
+bfs-vgc        africa_sym           threads 8   min 1.031881s  avg 1.052449s  other_cpus 0.36  check ok
+bfs-vgc        africa_sym           threads 16  min 0.642206s  avg 0.677338s  other_cpus 0.48  check ok
+bfs-vgc        africa_sym           threads 32  min 0.425198s  avg 0.455957s  other_cpus 0.63  check ok
+bfs-vgc        africa_sym           threads 48  min 0.431879s  avg 0.435223s  other_cpus 0.85  check ok
+bfs-vgc        africa_sym           threads 64  min 0.445497s  avg 0.458941s  other_cpus 1.14  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.592714s  avg 4.608673s  other_cpus 0.37  check ok
+bfs-vgc-edges  africa_sym           threads 2   min 2.816082s  avg 2.907112s  other_cpus 0.26  check ok
+bfs-vgc-edges  africa_sym           threads 4   min 1.597116s  avg 1.631131s  other_cpus 0.44  check ok
+bfs-vgc-edges  africa_sym           threads 8   min 0.942476s  avg 0.955088s  other_cpus 0.31  check ok
+bfs-vgc-edges  africa_sym           threads 16  min 0.574940s  avg 0.608838s  other_cpus 0.49  check ok
+bfs-vgc-edges  africa_sym           threads 32  min 0.398886s  avg 0.426672s  other_cpus 0.64  check ok
+bfs-vgc-edges  africa_sym           threads 48  min 0.483633s  avg 0.503870s  other_cpus 0.93  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.363753s  avg 0.373518s  other_cpus 1.14  check ok
+seq            grid_1000_100000     threads 1   min 5.076223s  avg 5.081130s  other_cpus 0.29  check ok
+frontier       grid_1000_100000     threads 1   min 11.665504s  avg 11.846007s  other_cpus 0.31  check ok
+frontier       grid_1000_100000     threads 2   min 7.999332s  avg 8.289164s  other_cpus 0.23  check ok
+frontier       grid_1000_100000     threads 4   min 7.689920s  avg 7.738294s  other_cpus 0.30  check ok
+frontier       grid_1000_100000     threads 8   min 6.385943s  avg 6.456251s  other_cpus 0.65  check ok
+frontier       grid_1000_100000     threads 16  min 5.878968s  avg 5.915546s  other_cpus 0.77  check ok
+frontier       grid_1000_100000     threads 32  min 6.383394s  avg 6.451130s  other_cpus 0.70  check ok
+frontier       grid_1000_100000     threads 48  min 6.055190s  avg 6.140647s  other_cpus 0.85  check ok
+frontier       grid_1000_100000     threads 64  min 6.664880s  avg 6.863673s  other_cpus 0.85  check ok
+bfs-vgc        grid_1000_100000     threads 1   min 12.896890s  avg 12.900610s  other_cpus 0.22  check ok
+bfs-vgc        grid_1000_100000     threads 2   min 7.991582s  avg 8.263323s  other_cpus 0.26  check ok
+bfs-vgc        grid_1000_100000     threads 4   min 4.128999s  avg 4.170913s  other_cpus 0.25  check ok
+bfs-vgc        grid_1000_100000     threads 8   min 2.407159s  avg 2.447871s  other_cpus 0.33  check ok
+bfs-vgc        grid_1000_100000     threads 16  min 1.406409s  avg 1.436036s  other_cpus 0.41  check ok
+bfs-vgc        grid_1000_100000     threads 32  min 0.905650s  avg 0.922212s  other_cpus 0.72  check ok
+bfs-vgc        grid_1000_100000     threads 48  min 0.799186s  avg 0.855524s  other_cpus 0.73  check ok
+bfs-vgc        grid_1000_100000     threads 64  min 0.659312s  avg 0.742700s  other_cpus 0.93  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.356987s  avg 12.379289s  other_cpus 0.28  check ok
+bfs-vgc-edges  grid_1000_100000     threads 2   min 7.036277s  avg 7.147087s  other_cpus 0.22  check ok
+bfs-vgc-edges  grid_1000_100000     threads 4   min 3.963954s  avg 4.006377s  other_cpus 0.34  check ok
+bfs-vgc-edges  grid_1000_100000     threads 8   min 2.328249s  avg 2.355103s  other_cpus 0.33  check ok
+bfs-vgc-edges  grid_1000_100000     threads 16  min 1.393151s  avg 1.409570s  other_cpus 0.43  check ok
+bfs-vgc-edges  grid_1000_100000     threads 32  min 0.895679s  avg 0.961674s  other_cpus 0.66  check ok
+bfs-vgc-edges  grid_1000_100000     threads 48  min 0.791814s  avg 0.814843s  other_cpus 0.81  check ok
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.714670s  avg 0.731007s  other_cpus 0.87  check ok
+run_sweep.sh: 75 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-p1-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-p1-crunchy2.log
+
+==== pass 2: results/bfs-vgc-edges-p2-crunchy2.csv
+sweep bfs-vgc-edges-p2-crunchy2
+host crunchy2.cims.nyu.edu  rev 46a92fd  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T14:11:14Z
+impls: bfs-vgc-edges bfs-vgc frontier seq
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 64 48 32 16 8 4 2 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 75
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  09:11:14 up 9 days, 13:52,  1 user,  load average: 18.38, 11.81, 9.30
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  667956  54556  22716 R  10.1   0.0   1522:29 BESClient
+  1862741 ml10160   20   0  235552   5452   3952 R   8.3   0.0   0:00.26 top
+     5231 root      20   0  923748  77924  17996 S   6.4   0.0  70:39.53 /opt/saltstack/
+     2062 root      20   0 2239304 440032 140832 S   1.8   0.2 400:37.56 pmd
+   120941 splunkf+  20   0  663760 328248  85004 S   0.9   0.1  71:41.26 splunkd
+  1222288 root      20   0 2863208  22672   9864 S   0.9   0.0   0:51.04 rapid7_agent_co
+NOTE: 1-minute load average is 18.38 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.687762s  avg 0.704734s  other_cpus 0.89  check ok
+bfs-vgc-edges  grid_1000_100000     threads 48  min 0.788247s  avg 0.820624s  other_cpus 0.73  check ok
+bfs-vgc-edges  grid_1000_100000     threads 32  min 0.888344s  avg 0.911684s  other_cpus 0.65  check ok
+bfs-vgc-edges  grid_1000_100000     threads 16  min 1.383031s  avg 1.419927s  other_cpus 0.71  check ok
+bfs-vgc-edges  grid_1000_100000     threads 8   min 2.337354s  avg 2.383089s  other_cpus 0.45  check ok
+bfs-vgc-edges  grid_1000_100000     threads 4   min 4.057197s  avg 4.133141s  other_cpus 0.26  check ok
+bfs-vgc-edges  grid_1000_100000     threads 2   min 7.326706s  avg 7.589427s  other_cpus 0.41  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.336679s  avg 12.348142s  other_cpus 0.22  check ok
+bfs-vgc        grid_1000_100000     threads 64  min 0.667621s  avg 0.718628s  other_cpus 0.91  check ok
+bfs-vgc        grid_1000_100000     threads 48  min 0.787448s  avg 0.821330s  other_cpus 0.73  check ok
+bfs-vgc        grid_1000_100000     threads 32  min 0.879422s  avg 0.949952s  other_cpus 0.89  check ok
+bfs-vgc        grid_1000_100000     threads 16  min 1.407946s  avg 1.470214s  other_cpus 0.46  check ok
+bfs-vgc        grid_1000_100000     threads 8   min 2.411343s  avg 2.493530s  other_cpus 0.33  check ok
+bfs-vgc        grid_1000_100000     threads 4   min 4.133756s  avg 4.201902s  other_cpus 0.34  check ok
+bfs-vgc        grid_1000_100000     threads 2   min 7.666097s  avg 8.298439s  other_cpus 0.26  check ok
+bfs-vgc        grid_1000_100000     threads 1   min 12.898078s  avg 12.931748s  other_cpus 0.27  check ok
+frontier       grid_1000_100000     threads 64  min 6.431357s  avg 6.867534s  other_cpus 0.92  check ok
+frontier       grid_1000_100000     threads 48  min 6.427208s  avg 7.087497s  other_cpus 0.74  check ok
+frontier       grid_1000_100000     threads 32  min 5.678054s  avg 5.725183s  other_cpus 0.71  check ok
+frontier       grid_1000_100000     threads 16  min 5.880014s  avg 5.999778s  other_cpus 0.48  check ok
+frontier       grid_1000_100000     threads 8   min 6.456570s  avg 6.548134s  other_cpus 0.32  check ok
+frontier       grid_1000_100000     threads 4   min 7.610198s  avg 7.708630s  other_cpus 0.29  check ok
+frontier       grid_1000_100000     threads 2   min 8.128326s  avg 8.489777s  other_cpus 0.31  check ok
+frontier       grid_1000_100000     threads 1   min 11.815641s  avg 11.828167s  other_cpus 0.29  check ok
+seq            grid_1000_100000     threads 1   min 5.078721s  avg 5.082067s  other_cpus 0.25  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.362171s  avg 0.368777s  other_cpus 1.15  check ok
+bfs-vgc-edges  africa_sym           threads 48  min 0.412440s  avg 0.445456s  other_cpus 0.84  check ok
+bfs-vgc-edges  africa_sym           threads 32  min 0.403720s  avg 0.453054s  other_cpus 0.65  check ok
+bfs-vgc-edges  africa_sym           threads 16  min 0.568928s  avg 0.579366s  other_cpus 0.48  check ok
+bfs-vgc-edges  africa_sym           threads 8   min 0.944191s  avg 0.965401s  other_cpus 0.55  check ok
+bfs-vgc-edges  africa_sym           threads 4   min 1.612218s  avg 1.636408s  other_cpus 0.36  check ok
+bfs-vgc-edges  africa_sym           threads 2   min 2.827251s  avg 2.896390s  other_cpus 0.32  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.602575s  avg 4.632441s  other_cpus 0.26  check ok
+bfs-vgc        africa_sym           threads 64  min 0.567754s  avg 0.624020s  other_cpus 1.13  check ok
+bfs-vgc        africa_sym           threads 48  min 0.486702s  avg 0.519021s  other_cpus 0.98  check ok
+bfs-vgc        africa_sym           threads 32  min 0.426193s  avg 0.441193s  other_cpus 0.77  check ok
+bfs-vgc        africa_sym           threads 16  min 0.627179s  avg 0.642023s  other_cpus 0.48  check ok
+bfs-vgc        africa_sym           threads 8   min 1.032191s  avg 1.057938s  other_cpus 0.88  check ok
+bfs-vgc        africa_sym           threads 4   min 1.773944s  avg 1.816487s  other_cpus 0.40  check ok
+bfs-vgc        africa_sym           threads 2   min 3.078720s  avg 3.113589s  other_cpus 0.25  check ok
+bfs-vgc        africa_sym           threads 1   min 5.176814s  avg 5.192211s  other_cpus 0.26  check ok
+frontier       africa_sym           threads 64  min 1.005590s  avg 1.071748s  other_cpus 1.01  check ok
+frontier       africa_sym           threads 48  min 0.927440s  avg 0.946747s  other_cpus 0.81  check ok
+frontier       africa_sym           threads 32  min 1.015317s  avg 1.025798s  other_cpus 0.65  check ok
+frontier       africa_sym           threads 16  min 1.564833s  avg 1.583171s  other_cpus 0.43  check ok
+frontier       africa_sym           threads 8   min 2.018484s  avg 2.056490s  other_cpus 0.60  check ok
+frontier       africa_sym           threads 4   min 3.107994s  avg 3.134451s  other_cpus 0.39  check ok
+frontier       africa_sym           threads 2   min 4.638407s  avg 4.745716s  other_cpus 0.31  check ok
+frontier       africa_sym           threads 1   min 7.201400s  avg 7.205987s  other_cpus 0.27  check ok
+seq            africa_sym           threads 1   min 3.372601s  avg 3.374344s  other_cpus 0.24  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.197180s  avg 0.209538s  other_cpus 1.49  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.175287s  avg 0.178733s  other_cpus 1.05  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.205748s  avg 0.220485s  other_cpus 1.00  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.189731s  avg 0.206318s  other_cpus 0.47  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 8   min 0.311684s  avg 0.338839s  other_cpus 0.35  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 4   min 0.525369s  avg 0.581209s  other_cpus 0.29  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 2   min 0.939368s  avg 1.039927s  other_cpus 0.21  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 1   min 1.353713s  avg 1.492937s  other_cpus 0.52  check ok
+bfs-vgc        soc-LiveJournal1     threads 64  min 0.169934s  avg 0.181403s  other_cpus 1.13  check ok
+bfs-vgc        soc-LiveJournal1     threads 48  min 0.174222s  avg 0.182542s  other_cpus 1.25  check ok
+bfs-vgc        soc-LiveJournal1     threads 32  min 0.289104s  avg 0.306860s  other_cpus 1.59  check ok
+bfs-vgc        soc-LiveJournal1     threads 16  min 0.296736s  avg 0.341964s  other_cpus 1.00  check ok
+bfs-vgc        soc-LiveJournal1     threads 8   min 0.394075s  avg 0.419011s  other_cpus 1.01  check ok
+bfs-vgc        soc-LiveJournal1     threads 4   min 0.605282s  avg 0.686137s  other_cpus 0.76  check ok
+bfs-vgc        soc-LiveJournal1     threads 2   min 0.855804s  avg 0.915365s  other_cpus 0.78  check ok
+bfs-vgc        soc-LiveJournal1     threads 1   min 1.023526s  avg 1.023966s  other_cpus 0.69  check ok
+frontier       soc-LiveJournal1     threads 64  min 0.159780s  avg 0.174655s  other_cpus 1.42  check ok
+frontier       soc-LiveJournal1     threads 48  min 0.131971s  avg 0.133377s  other_cpus 1.61  check ok
+frontier       soc-LiveJournal1     threads 32  min 0.139715s  avg 0.149520s  other_cpus 1.72  check ok
+frontier       soc-LiveJournal1     threads 16  min 0.210472s  avg 0.220476s  other_cpus 0.82  check ok
+frontier       soc-LiveJournal1     threads 8   min 0.309093s  avg 0.315348s  other_cpus 0.30  check ok
+frontier       soc-LiveJournal1     threads 4   min 0.544544s  avg 0.562748s  other_cpus 0.29  check ok
+frontier       soc-LiveJournal1     threads 2   min 0.884479s  avg 0.914018s  other_cpus 0.22  check ok
+frontier       soc-LiveJournal1     threads 1   min 1.381999s  avg 1.427174s  other_cpus 0.34  check ok
+seq            soc-LiveJournal1     threads 1   min 0.752287s  avg 0.752830s  other_cpus 0.23  check ok
+run_sweep.sh: 75 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-p2-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-p2-crunchy2.log
+
+==== load (other_cpus per bench process; NOISY above 2)
+  150 processes: other_cpus median 0.48, max 1.72, 0 above 2; load1 1.56..41.04
+
+Table and plots (settings without a clean process are marked NOISY):
+  uv run scripts/plot_sweep.py --host crunchy2 --out results/bfs-vgc-edges-crunchy2 \
+    results/bfs-vgc-edges-p1-crunchy2.csv results/bfs-vgc-edges-p2-crunchy2.csv
+end 2026-12-13T14:35:00Z rc 0

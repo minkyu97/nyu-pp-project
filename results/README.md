@@ -100,3 +100,63 @@ africa at the defaults: 0.390, 0.434 and 0.608 s), while the repeats within a
 process agree to a few percent. Differences smaller than that between
 single-process points on those graphs are not significant. roadNet-CA and all
 1-worker runs are stable to a few percent.
+
+## Edge budget: bfs-vgc vs bfs-vgc-edges (ckpt.20, 2026-12-13; C++20)
+
+Host crunchy2 only. bench rev 46a92fd (PR #25 head, a clean clone under
+`/scratch/ml10160/vgc-work/bfs-vgc-edges`; `bench --version` 46a92fd, not
+dirty). GCC 11.5, Release, `-DVGC_WERROR=ON`; ctest 12/12 on the host before
+the sweep. `scripts/bfs_vgc_edges_sweep.sh` as written: 1 ns timer slack,
+`--warmup 2 --repeat 5`, 2 passes (pass 2 reverses graphs, impls and worker
+counts), every bench process under `/scratch/ml10160/vgc-bench.lock`. seq at
+1 worker; frontier, bfs-vgc (tau 512, depth 32) and bfs-vgc-edges (tau 2048
+edges, depth 32, heavy degree 1024) at 1, 2, 4, 8, 16, 32, 48 and 64
+workers; soc-LiveJournal1, africa_sym and grid_1000_100000. 2 x 75
+processes, 2026-12-13 13:47-14:35 UTC, all `check ok`.
+
+| Files | What |
+|---|---|
+| `bfs-vgc-edges-p1-crunchy2`, `bfs-vgc-edges-p2-crunchy2` | pass 1 and pass 2 (CSV and log) |
+| `bfs-vgc-edges/sweep-crunchy2.out` | the driver's output: plan, uptime and top per pass, load summary |
+| `bfs-vgc-edges/table.txt`, `bfs-vgc-edges/*.pdf` | the commands below |
+
+    S="results/bfs-vgc-edges-p1-crunchy2.csv results/bfs-vgc-edges-p2-crunchy2.csv"
+    uv run scripts/plot_sweep.py --host crunchy2 --out results/bfs-vgc-edges $S
+    uv run scripts/plot_sweep.py --host crunchy2 --out results/bfs-vgc-edges --bar-workers 48 $S
+
+Load: `other_cpus` median 0.48, max 1.72 over the 150 processes, none above
+2, so no setting is NOISY. Every value is the best of 2 clean processes. The
+1-minute load average ranged 1.56-41.04; the high end is our own 64-worker
+bench (other_cpus, which excludes it, stayed below 2).
+
+The "vs bfs-vgc" column of the table is bfs-vgc's time over bfs-vgc-edges's
+at the same worker count (best of 2 each):
+
+| Graph | 1 | 16 | 48 | 64 workers |
+|---|---|---|---|---|
+| soc-LiveJournal1 | 0.78x | 1.56x | 1.24x | 0.86x |
+| africa_sym | 1.12x | 1.10x | 1.05x | 1.23x |
+| grid_1000_100000 | 1.05x | 1.02x | 1.00x | 0.96x |
+
+How to read it:
+- **africa and grid: the budget changes nothing.** Rounds are equal (104 and
+  1846) and `edges_examined` is within 0.2%; the largest search scans 0.1-1.2M
+  edges (africa) and 7-119K (grid) with many seeds, so the budget does not
+  bind. The 5-12% edge of bfs-vgc-edges at 1 worker, the same in both passes,
+  is therefore compiled code (the variant is its own translation unit), not
+  the budget. At 48-64 workers on africa the two passes of each impl differ
+  by up to 25% (e.g. bfs-vgc at 64: 0.445 and 0.568 s), so ratios there are
+  within noise.
+- **LiveJournal: the budget binds in the first local-search round**, whose
+  seeds are the source's 20,292 neighbours. With the vertex budget a task
+  covers almost everything reachable (3 rounds, `deferred` 0 at 1 worker);
+  with the edge budget a task stops at seeds x 2048 edges and defers the rest
+  (`deferred` 1.4-2.5M, 4 rounds, `max_frontier` 1.4-1.8M instead of
+  20K-890K). That spreads the work over more parallel tasks: 1.15-1.61x at
+  4-48 workers. At 1-2 workers it costs one more round and about 15% more
+  edges, hence 0.78-0.89x.
+- **LiveJournal at 64 workers: no gain (0.86x; passes 1.01x and 0.86x).** In
+  the large round the budget does not bind: the largest search has 14-15K
+  seeds, a budget of about 29M edges, and scans 2.0-2.2M (`max_search_edges`;
+  2.6-2.7M at 48 workers, 4.5-5.6M at 16), against 86M edges in the whole
+  run, i.e. 675K per task on average over 128 tasks.
