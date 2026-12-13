@@ -29,6 +29,19 @@ the sanitizer sees overruns past their end.
 Other options: `-DVGC_WERROR=ON` turns compiler warnings into errors (CI uses
 it); `-DVGC_NATIVE=OFF` drops `-march=native`.
 
+ThreadSanitizer build, run as CI runs it:
+
+    cmake -S . -B build/tsan -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=thread
+    cmake --build build/tsan -j
+    TSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/tsan --output-on-failure
+
+Leave `-DVGC_WERROR` off here: GCC warns (`-Wtsan`) that TSan does not model
+the `atomic_thread_fence` in ParlayLib's work-stealing deque. Every test is
+TSan-clean without suppressions. The parallel tests run their suites with 1, 2,
+3 and 8 workers, and a data race in a child makes it exit with status 66, which
+fails the test. TSan only sees races that happen, so a race in code that only
+runs with one worker goes unnoticed.
+
 ### Writing tests
 
 A test is a program `tests/test_<name>.cpp` using `tests/testing.h` (and
@@ -132,7 +145,8 @@ version 20, else `uvx --from clang-tidy==20.1.0 clang-tidy`. On Ubuntu 24.04,
 
 `.github/workflows/ci.yml` runs on pull requests and on pushes to `main`: the
 pre-commit hooks, build and test with `-DVGC_WERROR=ON` (Release, Debug with
-ASan, Debug with UBSan), and `scripts/lint.sh`.
+ASan, Debug with UBSan), build and test Debug with TSan (without
+`-DVGC_WERROR`, see above), and `scripts/lint.sh`.
 
 ## Benchmarks
 
