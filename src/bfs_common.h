@@ -38,11 +38,11 @@ inline void check_bfs_args(const Graph& g, VertexId s, const char* who) {
 // Entry type of a reachability output, parlay::sequence<Reach>: reach[v] is 1
 // if v is reachable from the source and 0 if not; any other value is wrong.
 // While tasks may write entries concurrently, EVERY access to an entry, reads
-// included, must go through reach_load() and reach_claim(), which access it
-// through std::atomic_ref: a plain read that races with an atomic write is a
-// data race, i.e. undefined behavior. Plain accesses are fine before the
-// parallel phase starts and after it has joined, while no atomic_ref to the
-// entry exists.
+// included, must go through reach_load(), reach_claim() or reach_mark(),
+// which access it through std::atomic_ref: a plain read that races with an
+// atomic write is a data race, i.e. undefined behavior. Plain accesses are
+// fine before the parallel phase starts and after it has joined, while no
+// atomic_ref to the entry exists.
 using Reach = uint8_t;
 static_assert(sizeof(Reach) == 1);
 static_assert(std::atomic_ref<Reach>::is_always_lock_free &&
@@ -69,6 +69,26 @@ inline bool reach_claim(Reach* r) {
   return e.load(std::memory_order_relaxed) == 0 &&
          e.compare_exchange_strong(expected, Reach{1},
                                    std::memory_order_relaxed);
+}
+
+// Sets *r to 1 if it reads 0, like reach_claim but without a locked
+// instruction: a relaxed load, then a relaxed store, not a read-modify-write.
+// Returns true if it stored, false if *r was already set. MAY DOUBLE-CLAIM:
+// callers that race on an unset entry can all read 0, and then all of them
+// store 1 and return true. Use it only where claiming an entry twice is
+// harmless (reach_vgc_store expands such a vertex twice). What does hold:
+// - true only after reading 0, and every true return has stored 1; nothing
+//   stores 0, so once set, an entry stays set;
+// - one thread gets true at most once per entry: its loads after its own
+//   store read 1 (read-after-write coherence of the entry), so with P threads
+//   an entry has at most P claimers;
+// - a call ordered after (happens-after) any store of 1 to *r returns false.
+inline bool reach_mark(Reach* r) {
+  std::atomic_ref<Reach> e(*r);
+  if (e.load(std::memory_order_relaxed) != 0)
+    return false;
+  e.store(Reach{1}, std::memory_order_relaxed);
+  return true;
 }
 
 } // namespace vgc
