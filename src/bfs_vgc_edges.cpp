@@ -115,11 +115,11 @@ void vgc_search_edges(const VgcGraph& g, EdgeId heavy, VgcWorker& w,
 parlay::sequence<Dist> bfs_vgc_edges_run(const Graph& g, VertexId s,
                                          VgcParams prm, EdgeId heavy,
                                          BfsVgcEdgesStats* stats) {
-  check_bfs_args(g, s, "bfs_vgc");
+  check_bfs_args(g, s, "bfs_vgc_edges");
   if (prm.tau == 0)
-    die("bfs_vgc: tau must be at least 1");
+    die("bfs_vgc_edges: tau must be at least 1");
   if (prm.depth < 1)
-    die("bfs_vgc: depth must be at least 1");
+    die("bfs_vgc_edges: depth must be at least 1");
   parlay::sequence<Dist> dist(g.n, UNREACHED);
   dist[s] = 0;
   const VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data()};

@@ -1075,7 +1075,8 @@ static int run_suite(const char* threads) {
   return finish();
 }
 
-// The same messages for both functions: bfs_vgc_edges runs bfs_vgc's code.
+// Each function names itself: bfs_vgc's messages, or bfs_vgc_edges's after
+// --edges.
 static void test_bad_args() {
   for (bool e : {false, true}) {
     auto with = [e](std::vector<std::string> args) {
@@ -1083,17 +1084,18 @@ static void test_bad_args() {
         args.insert(args.begin(), "--edges");
       return args;
     };
-    expect_fail(with({"--source", "5", "5"}),
-                "bfs_vgc: source 5 is not < n = 5");
+    auto msg = [e](const std::string& m) {
+      return std::string(e ? "bfs_vgc_edges: " : "bfs_vgc: ") + m;
+    };
+    expect_fail(with({"--source", "5", "5"}), msg("source 5 is not < n = 5"));
     expect_fail(with({"--source", "5", "4294967295"}),
-                "bfs_vgc: source 4294967295 is not < n = 5");
-    expect_fail(with({"--source", "0", "0"}),
-                "bfs_vgc: source 0 is not < n = 0");
+                msg("source 4294967295 is not < n = 5"));
+    expect_fail(with({"--source", "0", "0"}), msg("source 0 is not < n = 0"));
     expect_fail(with({"--too-many"}),
-                "bfs_vgc: n = 2147483648 is too large for Dist");
-    expect_fail(with({"--tau", "0"}), "bfs_vgc: tau must be at least 1");
-    expect_fail(with({"--depth", "0"}), "bfs_vgc: depth must be at least 1");
-    expect_fail(with({"--depth", "-1"}), "bfs_vgc: depth must be at least 1");
+                msg("n = 2147483648 is too large for Dist"));
+    expect_fail(with({"--tau", "0"}), msg("tau must be at least 1"));
+    expect_fail(with({"--depth", "0"}), msg("depth must be at least 1"));
+    expect_fail(with({"--depth", "-1"}), msg("depth must be at least 1"));
   }
 }
 
