@@ -207,6 +207,16 @@ def vs_label(points, impl, b):
     return f", vs BFS {b} (no reach-seq run)"
 
 
+def names(baselines, fn=False):
+    """The baselines in a fixed order, joined with " / "; with fn, as the
+    function names (bfs_seq, reach_seq)."""
+    order = BASELINES + [REACH_BASELINE]
+    out = sorted(baselines, key=lambda b: order.index(b) if b in order else 99)
+    if fn:
+        out = [{"seq": "bfs_seq", REACH_BASELINE: "reach_seq"}.get(b, b) for b in out]
+    return " / ".join(out)
+
+
 class Point:
     """The chosen row of one setting."""
 
@@ -434,7 +444,8 @@ def speedup_panels(points, graphs, b, out):
     )
     handles = {}
     any_noisy = False
-    noisy_base = False
+    used = set()  # baselines that some series divides by
+    noisy_bases = set()  # those of them that are NOISY in some panel
     for ax, g in zip(axes.flat, graphs):
         ax.axhline(1, color=TEXT, lw=1, zorder=2)
         ys = [1.0]
@@ -448,9 +459,15 @@ def speedup_panels(points, graphs, b, out):
                 bases[(d, seq_part(variant))] = base
         if not bases:
             ax.text(0.5, 0.5, f"no {b} run", transform=ax.transAxes, ha="center")
-        if any(base.noisy for base in bases.values()):
-            noisy_base = True
-            ax.set_title(f"{g} (noisy {b}*)", fontsize=8, color=TEXT)
+        used |= {d for d, _ in bases}
+        noisy_here = {d for (d, _), base in bases.items() if base.noisy}
+        noisy_bases |= noisy_here
+        if noisy_here:
+            ax.set_title(
+                f"{g} (noisy {names(noisy_here).replace(' / ', '*, ')}*)",
+                fontsize=8,
+                color=TEXT,
+            )
         else:
             ax.set_title(g, fontsize=8, color=TEXT)
         for (d, part), base in bases.items():
@@ -515,17 +532,14 @@ def speedup_panels(points, graphs, b, out):
     for k, ax in enumerate(axes.flat[: len(graphs)]):
         if k + ncols >= len(graphs):  # nothing below it
             ax.set_xlabel("workers (PARLAY_NUM_THREADS)")
-    by_reach_seq = any(divisor(points, i, b) == REACH_BASELINE for i, _ in parallel)
     for ax in axes[:, 0]:
-        ax.set_ylabel(
-            f"speedup over {b} / reach-seq" if by_reach_seq else f"speedup over {b}"
-        )
+        ax.set_ylabel(f"speedup over {names(used or {b})}")
     if any_noisy:
         handles[f"hollow marker: other_cpus > {NOISY:g}"] = Line2D(
             [], [], ls="", marker="o", ms=4.5, color=TEXT_2, markerfacecolor="white"
         )
-    if noisy_base:
-        handles[f"{b}*: baseline run with other_cpus > {NOISY:g}"] = Line2D(
+    for d in names(noisy_bases).split(" / ") if noisy_bases else []:
+        handles[f"{d}*: baseline run with other_cpus > {NOISY:g}"] = Line2D(
             [], [], ls=""
         )
     top = legend_on_top(fig, list(handles.values()), list(handles.keys()), 7)
@@ -562,6 +576,8 @@ def speedup_bars(host, points, graphs, stat, out, workers):
     handles = {}
     values = []
     noisy = False
+    used = set()  # baselines that some bar divides by
+    noisy_bases = set()  # those of them that are NOISY for some bar
     for k, (impl, variant) in enumerate(bars):
         color, _ = slot(impl)
         hatch = HATCHES[vidx[(impl, variant)] % len(HATCHES)]
@@ -573,6 +589,10 @@ def speedup_bars(host, points, graphs, stat, out, workers):
                 continue
             flag = p.noisy or base.noisy
             noisy |= flag
+            d = divisor(points, impl, "seq")
+            used.add(d)
+            if base.noisy:
+                noisy_bases.add(d)
             sp = base.time / p.time
             values.append(sp)
             x = j + (k - (nb - 1) / 2) * width
@@ -610,28 +630,31 @@ def speedup_bars(host, points, graphs, stat, out, workers):
     ax.set_xticklabels([SHORT.get(g, g) for g in graphs], fontsize=13)
     ax.tick_params(axis="x", length=0)
     ax.tick_params(axis="y", labelsize=12)
-    by_reach_seq = any(divisor(points, i, "seq") == REACH_BASELINE for i, _ in bars)
-    ax.set_ylabel(
-        "speedup over bfs_seq / reach_seq (1 worker)"
-        if by_reach_seq
-        else "speedup over bfs_seq (1 worker)",
-        fontsize=13,
-    )
+    ax.set_ylabel(f"speedup over {names(used, fn=True)} (1 worker)", fontsize=13)
     ax.grid(True, axis="y", color=GRID, lw=0.8, zorder=0)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     if noisy:
+        which = (
+            f" (noisy {names(noisy_bases).replace(' / ', '*, ')}*)"
+            if noisy_bases
+            else ""
+        )
         ax.text(
             1.0,
             -0.13,
-            f"* other_cpus > {NOISY:g} (machine not quiet) in this run or its seq baseline",
+            f"* other_cpus > {NOISY:g} (machine not quiet) in this run or its"
+            f" {names(used)} baseline{which}",
             transform=ax.transAxes,
             ha="right",
             va="top",
             fontsize=10,
             color=TEXT_2,
         )
-    what = "sequential BFS / reachability" if by_reach_seq else "sequential BFS"
+    kinds = {"seq": "BFS", REACH_BASELINE: "reachability"}
+    what = "sequential " + " / ".join(
+        dict.fromkeys(kinds.get(d, d) for d in names(used).split(" / "))
+    )
     title = f"{tmax} workers vs {what} ({host}, {stat} time)"
     top = legend_on_top(
         fig, list(handles.values()), list(handles.keys()), 12, title=title
