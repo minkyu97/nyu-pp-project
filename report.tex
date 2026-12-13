@@ -122,8 +122,8 @@ Courant \code{crunchy1}, 2, 5 and 6 are identical: 4 AMD Opteron 6272 sockets, 6
 each), 8 NUMA nodes, 251\,GB, GCC 11.5 (C++20), Release, \code{-march=native}.
 Graphs from PASGAL~[2] ($n$, $m$): symmetric road networks roadNet-CA
 (1.97M, 5.53M), africa (33.5M, 88.9M), north-america (87.0M, 220M); a directed
-wrap-around $1000\times10^5$ grid (100M, 297M); and the directed,
-small-diameter controls soc-LiveJournal1 (4.85M, 69.0M, directed) and com-orkut (3.07M, 234M). The source is the vertex of highest out-degree. \code{bench}
+wrap-around $1000\times10^5$ grid (100M, 297M); and the small-diameter
+controls soc-LiveJournal1 (4.85M, 69.0M, directed) and com-orkut (3.07M, 234M, symmetric). The source is the vertex of highest out-degree. \code{bench}
 times one call per run, allocations included. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
 process per count, without pinning; the baselines run with 1 worker.
 Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
