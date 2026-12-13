@@ -257,7 +257,8 @@ fi
 echo "sweep,host,rev,impl,graph,n,m,source,threads,warmup,repeat,average_s,minimum_s,maximum_s,std_dev_s,times_s,timer_slack_ns,timer_slack_from,tau,depth,rounds,max_frontier,edges_examined,impl_stats,reached,levels,edges_traversed,load_time_s,check_time_s,start,wall_s,bench_cpu_s,other_cpus,load1,running,bench_args" >"$csv"
 
 # Keys bench prints itself; any other `key value` line is an implementation
-# statistic.
+# statistic. bench's heavy_degree (bfs-vgc-edges) is left out on purpose, so
+# that it is kept in impl_stats.
 bench_keys=" graph n m load_time source source_degree source_rule impl tau depth timer_slack_ns warning threads warmup repeat warmup_run time average minimum maximum std reached levels edges_traversed check check_time "
 
 # Runs under the lock: records the load and the CPU time of the whole machine
