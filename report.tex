@@ -37,9 +37,9 @@
   Minkyu Lee (NID: N12278849) \quad$\cdot$\quad individual project
   \quad$\cdot$\quad Code: \url{https://github.com/minkyu97/nyu-pp-project}
 \end{center}
-% TODO before submission: the repository is private; give GitHub user
-% shwestrick access (or make it public), and name the commit the numbers come
-% from.
+% Before submission: the repository is private; give GitHub user shwestrick
+% access (or make it public). The numbers come from bench at d65f463, except
+% the reachability sweep (61b9efa); see the setup section.
 
 \head{Introduction and motivation}
 Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span for
@@ -123,17 +123,16 @@ $h(v)+32$, so it is expanded at most 32 times. Tests: (a)--(c) match
 \code{bfs\_seq} at 1--8 workers, for many $\tau$ and caps.
 
 \head{Experimental setup}
-Courant \code{crunchy2}: 4 AMD Opteron 6272 sockets, 64 cores (one thread
+Courant \code{crunchy1}, 2, 5 and 6 are identical: 4 AMD Opteron 6272 sockets, 64 cores (one thread
 each), 8 NUMA nodes, 251\,GB, GCC 11.5 (C++20), Release, \code{-march=native}.
 Graphs from PASGAL~[2] ($n$, $m$): symmetric road networks roadNet-CA
 (1.97M, 5.53M), africa (33.5M, 88.9M), north-america (87.0M, 220M); a directed
 wrap-around $1000\times10^5$ grid (100M, 297M); and the directed,
 small-diameter soc-LiveJournal1 (4.85M, 69.0M). The source is the vertex of highest out-degree. \code{bench}
-times one call per run, including the allocation of the output and work
-arrays. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
+times one call per run, allocations included. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
 process per count, without pinning; the baselines run with 1 worker.
 Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
-commit \code{d65f463}). \emph{Load.} The crunchy hosts are shared; we ran alongside other users' jobs
+\code{d65f463}; reachability sweep at \code{61b9efa}). \emph{Load.} The crunchy hosts are shared; we ran alongside other users' jobs
 instead of waiting them out, and each process records \code{other\_cpus}, the
 CPUs others used meanwhile. Main sweep (crunchy2): two passes in opposite
 orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
@@ -219,17 +218,17 @@ Table 1: crunchy2; (b) (reachability): crunchy5, over its \code{reach\_seq} and 
       xtick={1,8,64,512}, xticklabels={1,8,64,$\infty$},
       xlabel={cap}, yticklabel pos=right, ylabel={time / cap 32},
       ylabel near ticks, every axis plot/.append style={thin}]
-    \addplot[black!45, mark=o] coordinates {(1,5.61) (2,2.77) (4,1.72) (8,1.20) (16,0.90) (32,1.00) (64,1.24) (128,1.37) (256,1.80) (512,2.22)};
-    \addplot[gafr, mark=square] coordinates {(1,5.03) (2,2.38) (4,3.00) (8,0.94) (16,1.59) (32,1.00) (64,1.42) (128,1.23) (256,1.40) (512,2.61)};
-    \addplot[gna, mark=triangle] coordinates {(1,3.78) (2,2.16) (4,2.00) (8,0.99) (16,1.12) (32,1.00) (64,1.16) (128,1.08) (256,1.24) (512,3.20)};
-    \addplot[black, mark=diamond] coordinates {(1,10.24) (2,5.52) (4,3.17) (8,1.84) (16,1.33) (32,1.00) (64,0.94) (128,1.00) (256,1.06) (512,1.96)};
+    \addplot[black!45, mark=o] coordinates {(1,5.56) (2,2.75) (4,1.70) (8,1.19) (16,0.89) (32,1.00) (64,1.23) (128,1.36) (256,1.78) (512,2.20)};
+    \addplot[gafr, mark=square] coordinates {(1,4.96) (2,2.34) (4,2.96) (8,0.93) (16,1.56) (32,1.00) (64,1.40) (128,1.22) (256,1.38) (512,2.57)};
+    \addplot[gna, mark=triangle] coordinates {(1,3.48) (2,1.99) (4,1.84) (8,0.91) (16,1.03) (32,1.00) (64,1.06) (128,0.99) (256,1.14) (512,2.95)};
+    \addplot[black, mark=diamond] coordinates {(1,9.72) (2,5.24) (4,3.01) (8,1.75) (16,1.26) (32,1.00) (64,0.89) (128,0.95) (256,1.00) (512,1.86)};
   \end{groupplot}
 \end{tikzpicture}
 {\footnotesize Figure 1: speedup against workers, over \code{bfs\_seq} on crunchy2 for (a), (c)
 and over \code{reach\_seq} on crunchy5 for (b): \textcolor{impla}{$\bullet$}~(a), \textcolor{implb}{$\blacksquare$}~(b),
 \textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$. Right: (c), 64 workers,
-crunchy5, time over cap 32 (best of 2 processes; others 1): roadNet-CA \textcolor{black!45}{$\circ$}, africa
-\textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$.}
+crunchy5, time over the mean of cap 32's two processes (other points: one): roadNet-CA \textcolor{black!45}{$\circ$}, africa
+\textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$. (c) on africa at 48: one process (0.63\,s); crunchy6's five took 0.38--0.51\,s.}
 \end{center}
 
 \head{Analysis}
@@ -248,26 +247,28 @@ edge visits at 64 workers, growing with the workers on the
 road graphs (africa: 2.4\% at 1 worker, 15\% at 64). On africa, north-america and the grid that
 gives 7.97$\times$, 9.65$\times$ and 6.79$\times$ over \code{bfs\_seq} and
 5.70--7.45$\times$ over \code{bfs\_seq\_prefetch}, at 32, 48 and 64 workers.
-On roadNet-CA (83\,ms sequentially) it stops at 3.4$\times$. soc-LiveJournal1 (14 levels) has few rounds to save; (a) wins.
+On roadNet-CA it stops at 3.4$\times$. soc-LiveJournal1 (14 levels) has few rounds to save; (a) wins.
 
 \head{Choice of $\tau$ and the depth cap}
 A search in (c) stops at whichever binds first: the budget $\tau$ or the cap.
 We varied $\tau=2^4..2^{14}$ (cap 32) and the cap, $1..256$ and $\infty$
-($\tau=512$), on the four large-diameter graphs, 1 and 64 workers (crunchy5;
-loaded, so at 64 workers, mostly one process per point, we claim only trends
-beyond the 1.5$\times$ spread). With out-degree 2.5--3 the cap binds first: at
+($\tau=512$), on the four large-diameter graphs, 1 and 64 workers (crunchy5,
+loaded: at 64 workers, one process per point, only trends beyond the
+1.5$\times$ spread count). With out-degree 2.5--3 the cap binds first: at
 $\tau=512$ it stops 71k (roadNet-CA) to 3.8M (grid) entries, the budget
 48--95, and the rounds are $\lceil D/32\rceil$ or one more. From
-$\tau\approx256$ on, $\tau$ does not matter: the rounds stop falling, and at 1
-worker the time stays within 7\% and edges$/m$ within 0.93--1.10 over the whole
-range. The cap does (Figure~1, right): a search far ahead writes long tentative
+$\tau\approx256$ on the rounds stop falling, and at 1 worker the time stays
+within 7\% and edges$/m$ within 0.93--1.10 over the whole range. At 64 workers
+roadNet-CA, north-america and the grid scatter within the spread, but africa
+takes 1.15--1.69$\times$ the default's time at every other $\tau$ (above
+1.5$\times$ at 2048--8192); its two default processes (0.41, 0.42\,s) beat all
+five crunchy6 ones (0.44--0.65\,s), so the reference may be the outlier. The cap does (Figure~1, right): a search far ahead writes long tentative
 distances that must later be lowered and re-expanded. Uncapped, (c) takes
-10--169 rounds but examines up to 6.3$\times$ the edges and is 2.0--3.2$\times$
-slower at 64 workers; cap 1 is frontier BFS, 3.8--10$\times$ slower. The best
-cap is 8--64; 32 is within 11\% of it everywhere. (b) needs no cap: it expands
-each vertex once (edges$/m\le1$ at every $\tau$), so $\tau$ only trades
-rounds for parallelism; larger is better on the road maps and on the grid at 64
-workers ($\tau=16384$: 0.41\,s; 512: 1.06\,s).
+10--169 rounds but examines up to 6.3$\times$ the edges and is 1.9--3.0$\times$
+slower at 64 workers; cap 1 is frontier BFS, 3.5--9.7$\times$ slower. The best
+cap is 8--64; 32 is within 12\% of it everywhere. (b) needs no cap: it expands
+each vertex once (edges$/m\le1$), so its $\tau$ only trades rounds for
+parallelism (grid, 64 workers: 0.41\,s at $\tau=16384$, 1.06\,s at 512).
 
 \head{Conclusion}
 On large-diameter graphs rounds, not work, limit frontier BFS (on the grid it
@@ -284,9 +285,6 @@ Connectivity Based on Faster Reachability. SIGMOD 2023.
 Scalable Graph Algorithm Library. SPAA 2024.
 [3]~Sam Westrick, Matthew Fluet, Mike Rainey, and Umut A. Acar. Automatic
 Parallelism Management. POPL 2024.
-[4]~Sam Westrick, Darshan Dinesh Kumar, and Seong-Heon Jung. Scheduler
-Augmentation: A Lightweight, Customizable, Low-Cost Profiling Technique for
-Fork-Join Parallel Programs. SPAA 2026.
 \par}
 
 \end{document}

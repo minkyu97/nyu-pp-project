@@ -216,7 +216,7 @@
   \centering
   \begin{tikzpicture}
     \begin{axis}[
-        ybar=1pt, bar width=8.5pt, width=0.86\textwidth, height=0.50\textheight,
+        ybar=4pt, bar width=9pt, width=0.86\textwidth, height=0.50\textheight,
         scale only axis, ymode=log, ymin=0.4, ymax=14, log origin=infty,
         ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
         ylabel={speedup at 64 workers}, label style={font=\small},
@@ -271,7 +271,7 @@
     \begin{groupplot}[
         group style={group size=2 by 1, horizontal sep=1.2cm},
         width=0.36\textwidth, height=0.42\textheight, scale only axis,
-        xmode=log, log basis x=2, ymode=log, ymin=0.8, ymax=12,
+        xmode=log, log basis x=2, ymode=log, ymin=0.7, ymax=12,
         ytick={1,2,5,10}, yticklabels={1,2,5,10},
         tick label style={font=\scriptsize}, label style={font=\small},
         title style={font=\small}, ymajorgrids, grid style={black!10},
@@ -280,17 +280,17 @@
       \nextgroupplot[title={budget $\tau$ (cap 32)}, xmin=16, xmax=16384,
         xtick={16,128,1024,16384}, xticklabels={16,128,1024,16384},
         xlabel={$\tau$}, ylabel={time at 64 workers / default}]
-      \addplot[black!45, mark=o] coordinates {(16,1.41) (32,1.32) (64,1.28) (128,1.10) (256,1.08) (512,1.00) (1024,1.30) (2048,1.09) (4096,1.04) (8192,1.26) (16384,1.23)};
-      \addplot[gafr, mark=square] coordinates {(16,1.53) (32,1.17) (64,1.49) (128,1.45) (256,1.49) (512,1.00) (1024,1.31) (2048,1.72) (4096,1.60) (8192,1.69) (16384,1.19)};
-      \addplot[gna, mark=triangle] coordinates {(16,1.20) (32,1.34) (64,0.95) (128,0.89) (256,0.93) (512,1.00) (1024,1.09) (2048,1.59) (4096,0.87) (8192,0.99) (16384,0.94)};
-      \addplot[black, mark=diamond] coordinates {(16,2.04) (32,1.25) (64,1.03) (128,1.04) (256,1.04) (512,1.00) (1024,1.11) (2048,1.34) (4096,1.08) (8192,1.04) (16384,1.31)};
+      \addplot[black!45, mark=o] coordinates {(16,1.39) (32,1.31) (64,1.27) (128,1.09) (256,1.07) (512,1.00) (1024,1.28) (2048,1.08) (4096,1.03) (8192,1.24) (16384,1.22)};
+      \addplot[gafr, mark=square] coordinates {(16,1.51) (32,1.15) (64,1.47) (128,1.43) (256,1.47) (512,1.00) (1024,1.29) (2048,1.69) (4096,1.58) (8192,1.66) (16384,1.17)};
+      \addplot[gna, mark=triangle] coordinates {(16,1.11) (32,1.24) (64,0.88) (128,0.82) (256,0.85) (512,1.00) (1024,1.00) (2048,1.46) (4096,0.80) (8192,0.91) (16384,0.87)};
+      \addplot[black, mark=diamond] coordinates {(16,1.94) (32,1.19) (64,0.97) (128,0.98) (256,0.99) (512,1.00) (1024,1.06) (2048,1.28) (4096,1.03) (8192,0.99) (16384,1.24)};
       \nextgroupplot[title={depth cap ($\tau=512$)}, xmin=1, xmax=512,
         xtick={1,4,16,64,256,512}, xticklabels={1,4,16,64,256,$\infty$},
         xlabel={cap (levels ahead of the round's minimum)}]
-      \addplot[black!45, mark=o] coordinates {(1,5.61) (2,2.77) (4,1.72) (8,1.20) (16,0.90) (32,1.00) (64,1.24) (128,1.37) (256,1.80) (512,2.22)};
-      \addplot[gafr, mark=square] coordinates {(1,5.03) (2,2.38) (4,3.00) (8,0.94) (16,1.59) (32,1.00) (64,1.42) (128,1.23) (256,1.40) (512,2.61)};
-      \addplot[gna, mark=triangle] coordinates {(1,3.78) (2,2.16) (4,2.00) (8,0.99) (16,1.12) (32,1.00) (64,1.16) (128,1.08) (256,1.24) (512,3.20)};
-      \addplot[black, mark=diamond] coordinates {(1,10.24) (2,5.52) (4,3.17) (8,1.84) (16,1.33) (32,1.00) (64,0.94) (128,1.00) (256,1.06) (512,1.96)};
+      \addplot[black!45, mark=o] coordinates {(1,5.56) (2,2.75) (4,1.70) (8,1.19) (16,0.89) (32,1.00) (64,1.23) (128,1.36) (256,1.78) (512,2.20)};
+      \addplot[gafr, mark=square] coordinates {(1,4.96) (2,2.34) (4,2.96) (8,0.93) (16,1.56) (32,1.00) (64,1.40) (128,1.22) (256,1.38) (512,2.57)};
+      \addplot[gna, mark=triangle] coordinates {(1,3.48) (2,1.99) (4,1.84) (8,0.91) (16,1.03) (32,1.00) (64,1.06) (128,0.99) (256,1.14) (512,2.95)};
+      \addplot[black, mark=diamond] coordinates {(1,9.72) (2,5.24) (4,3.01) (8,1.75) (16,1.26) (32,1.00) (64,0.89) (128,0.95) (256,1.00) (512,1.86)};
       \node[font=\scriptsize, anchor=west, align=left] at (axis cs:2.3,8)
         {cap 1 = frontier BFS};
       \node[font=\scriptsize, anchor=east, align=right] at (axis cs:300,5)
@@ -302,19 +302,19 @@
   {\scriptsize\color{muted} roadNet-CA \textcolor{black!45}{$\circ$},
   africa \textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$},
   grid $\diamond$. crunchy5, heavily loaded (\code{other\_cpus} median 3.00;
-  199 of 256 settings without a clean process): one process per point, the
-  default best of 2; only trends beyond the $1.5\times$ spread count.\par}
+  199 of 256 settings without a clean process): one process per point over the
+  mean of the default's 2; only trends beyond the $1.5\times$ spread count.\par}
   \note{
     \textbf{(55 s)} A search in VGC BFS stops at whichever comes first: the
     budget tau, or the depth cap, how far ahead of the round's smallest
     distance it may run. On these sparse graphs the cap comes first: it stops
     millions of entries, the budget under a hundred. So on the left, tau
-    barely matters once it is about 256. On the right, the cap does. Cap 1 is
-    the frontier BFS, 4 to 10 times slower. No cap gives few rounds, but
+    barely matters once it is about 256; africa's high points may come from
+    an unusually fast default run. On the right, the cap does. Cap 1 is
+    the frontier BFS, 3.5 to 10 times slower. No cap gives few rounds, but
     searches that run far ahead write distances that are too long, and fixing
     them costs up to 6 times the edges: 2 to 3 times slower. 8 to 64 is fine;
-    32 is within 11 percent of the best. Reachability never re-expands a
-    vertex, so it needs no cap.
+    32 is within 12 percent of the best.
   }
 \end{frame}
 
@@ -332,7 +332,7 @@
       frontier BFS is faster: 5.6$\times$ vs.\ 4.2$\times$ at 64 workers
     \item \textbf{The knob is the depth cap, not $\tau$.} The cap stops
       searches before the budget does; caps of 8--64 are near-best, 32 is
-      within 11\% of the best on every graph
+      within 12\% of the best on every graph
   \end{itemize}
   \vspace{0.8em}
   {\small\color{muted} Code: \code{github.com/minkyu97/nyu-pp-project}}
@@ -340,7 +340,7 @@
     \textbf{(35 s)} To sum up. On large-diameter graphs rounds, not work,
     decide the time: the frontier BFS never beats sequential on the grid. VGC
     fixes that cheaply: about thirty-two times fewer rounds for 3 to 15
-    percent more edge visits, 7 to 9 times over sequential at 64 workers. It
+    percent more edge visits, 6.8 to 8.6 times over sequential at 64 workers. It
     does not help on small-diameter graphs. And for BFS the knob is the depth
     cap, not tau; 32 was close to the best everywhere. Thank you, happy to
     take questions.
