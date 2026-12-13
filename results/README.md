@@ -26,6 +26,14 @@ one, marked NOISY in the tables and `*` in the plots. `other_cpus` is the CPUs
 others used during a run; the 1-minute load average logged before a pass
 includes our own previous 64-worker runs, so it overstates others' load.
 
+Every speedup of reach-vgc (b) in the final sweep, the spread check and the
+C++17 files divides by seq, a BFS that writes 4-byte distances, while
+reach-vgc writes 1-byte flags; that comparison favours (b). The fair
+baselines are reach-seq and reach-frontier (README, section
+Implementations), measured with `scripts/reach_baselines_sweep.sh`
+(nyu-pp-project-ckpt.23, below). Given reach-seq rows, `plot_sweep.py`
+divides the reachability impls by reach-seq only.
+
 ### Final thread sweep (crunchy2)
 
 seq and seq-prefetch at 1 worker; frontier (a), reach-vgc (b, reachability

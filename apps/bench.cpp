@@ -6,6 +6,7 @@
 //   bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>]
 //         [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
 //   bench --list
+//   bench --version
 // Only the calls of the implementation are timed; loading, source selection,
 // the checks and the statistics run outside the timed region.
 #include <algorithm>
@@ -39,7 +40,10 @@
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "reach_frontier.h"
+#include "reach_seq.h"
 #include "reach_vgc.h"
+#include "vgc_build_rev.h"
 
 using vgc::Dist;
 using vgc::EdgeId;
@@ -53,6 +57,7 @@ static const char* usage =
     " [--depth <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] "
     "[--os-timer-slack]\n"
     "       bench --list    (the names for --impl)\n"
+    "       bench --version (the git commit bench was built from)\n"
     "-s defaults to the vertex of highest out-degree, smallest id on ties.\n"
     "--tau (default 512) and --depth (default 32; 2147483647: no cap) are\n"
     "only for implementations that take them.\n"
@@ -125,6 +130,13 @@ static constexpr Impl IMPLS[] = {
        return vgc::bfs_seq_prefetch(g, s);
      },
      nullptr},
+    {"reach-seq",
+     "single-threaded queue reachability (reach_seq), the reachability "
+     "baseline",
+     true, false, false, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams&, ImplStats&) {
+       return vgc::reach_seq(g, s);
+     }},
     {"frontier", "round-synchronous parallel BFS (bfs_frontier)", false, false,
      false,
      [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
@@ -136,6 +148,17 @@ static constexpr Impl IMPLS[] = {
        return dist;
      },
      nullptr},
+    {"reach-frontier",
+     "round-synchronous parallel reachability (reach_frontier)", false, false,
+     false, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams&, ImplStats& stats) {
+       vgc::BfsStats st;
+       parlay::sequence<Reach> reach = vgc::reach_frontier(g, s, &st);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"edges_examined", st.edges_examined}}};
+       return reach;
+     }},
     {"reach-vgc", "reachability with VGC local search (reach_vgc); takes --tau",
      false, true, false, nullptr,
      [](const Graph& g, VertexId s, const ImplParams& params,
@@ -440,10 +463,12 @@ static ResultStats result_stats(const Graph& g,
 // the first with bfs_error, every later one against a copy of the first.
 // Reachability flags (T = Reach): every one with reach_mismatch against
 // bfs_seq's distances, computed once before timing starts (counted in
-// seconds). The copy and the reference go into buffers allocated before
-// timing starts, so that each run's output goes back to ParlayLib's pool and
-// the next run reuses it rather than taking fresh pages in the timed region.
-// Wrong-length output is a bug that ends the run even with check = false.
+// seconds); so a checked run needs n to fit in Dist, even for an
+// implementation that returns flags. The copy and the reference go into buffers
+// allocated before timing starts, so that each run's output goes back to
+// ParlayLib's pool and the next run reuses it rather than taking fresh pages in
+// the timed region. Wrong-length output is a bug that ends the run even with
+// check = false.
 template <typename T> struct Verifier {
   const Graph& g;
   VertexId source;
@@ -572,11 +597,20 @@ int main(int argc, char** argv) {
   std::vector<std::string> value_keys = {"i", "impl", "s", "tau", "depth"};
   value_keys.insert(value_keys.end(), benchmark::RUN_VALUE_KEYS.begin(),
                     benchmark::RUN_VALUE_KEYS.end());
-  benchmark::check_args(value_keys, {"no-check", "list", "os-timer-slack"});
+  benchmark::check_args(value_keys,
+                        {"no-check", "list", "os-timer-slack", "version"});
   if (benchmark::has_flag("list")) {
     if (argc != 2)
       benchmark::usage_error("--list takes no other options");
     list_impls();
+    return 0;
+  }
+  // The commit of the source tree at build time (cmake/build_rev.cmake), with
+  // -dirty if tracked files had changes, or unknown without git.
+  if (benchmark::has_flag("version")) {
+    if (argc != 2)
+      benchmark::usage_error("--version takes no other options");
+    printf("build_rev %s\n", VGC_BUILD_REV);
     return 0;
   }
   std::string path = benchmark::parse<std::string>("i", "");

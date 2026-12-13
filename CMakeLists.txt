@@ -86,6 +86,27 @@ function(vgc_add_executable name source)
 endfunction()
 
 vgc_add_executable(bench apps/bench.cpp)
+
+# bench --version prints the git revision it was built from, so that a sweep
+# can refuse a binary built from another commit. The header is regenerated on
+# every build (git rev-parse and status: tens of milliseconds) but rewritten
+# only when the revision changes.
+set(VGC_BUILD_REV_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+# Also at configure time, so that tools that only configure (scripts/lint.sh)
+# find the header.
+execute_process(COMMAND "${CMAKE_COMMAND}" -DSRC=${CMAKE_CURRENT_SOURCE_DIR}
+                -DOUT=${VGC_BUILD_REV_DIR}/vgc_build_rev.h
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_rev.cmake")
+add_custom_target(vgc_build_rev
+  COMMAND "${CMAKE_COMMAND}" -DSRC=${CMAKE_CURRENT_SOURCE_DIR}
+          -DOUT=${VGC_BUILD_REV_DIR}/vgc_build_rev.h
+          -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_rev.cmake"
+  BYPRODUCTS "${VGC_BUILD_REV_DIR}/vgc_build_rev.h"
+  VERBATIM)
+if(TARGET bench)
+  add_dependencies(bench vgc_build_rev)
+  target_include_directories(bench PRIVATE "${VGC_BUILD_REV_DIR}")
+endif()
 vgc_add_executable(gen apps/gen.cpp)
 vgc_add_executable(test_generators tests/test_generators.cpp)
 vgc_add_executable(test_benchmark tests/test_benchmark.cpp)
@@ -98,6 +119,8 @@ vgc_add_executable(test_bfs_frontier tests/test_bfs_frontier.cpp)
 vgc_add_executable(test_bfs_vgc tests/test_bfs_vgc.cpp)
 vgc_add_executable(test_bench tests/test_bench.cpp)
 vgc_add_executable(test_reach_vgc tests/test_reach_vgc.cpp)
+vgc_add_executable(test_reach_seq tests/test_reach_seq.cpp)
+vgc_add_executable(test_reach_frontier tests/test_reach_frontier.cpp)
 
 # Tests that run a tool from the build directory need it built first.
 if(TARGET gen AND TARGET test_generators)
