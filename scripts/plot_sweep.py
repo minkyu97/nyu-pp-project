@@ -36,7 +36,7 @@ are left out of the seq-prefetch figure (there is no prefetching reach-seq),
 and the table shows each reach-seq time divided by the seq time of the same
 graph (reach-seq/seq: what distances cost sequentially).
 
-Writes into --out (default: the first CSV's directory):
+Writes into --out (default: the first CSV's directory; created if missing):
   speedup-vs-<baseline>.pdf   for baseline seq and seq-prefetch (1 worker):
       one panel per graph, worker count on x, speedup = baseline time / impl
       time on y (both log), one line per parallel impl and variant (color by
@@ -803,6 +803,7 @@ def main():
     )
     args = ap.parse_args()
     out = args.out or os.path.dirname(os.path.abspath(args.csv[0]))
+    os.makedirs(out, exist_ok=True)
     host, points, dropped = read_points(args.csv, args.stat, args.host, args.drop_noisy)
     graphs = list(dict.fromkeys(g for _, _, g, _ in points))
     baselines = [b for b in BASELINES if any(k[0] == b for k in points)]
