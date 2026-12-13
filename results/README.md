@@ -54,7 +54,7 @@ load was 3.4 before pass 1. No setting is NOISY: each has a clean process,
 process (the other was noisy).
 
 At 48 and 64 workers a single process can be up to about 1.5x slower than
-another of the same setting (spread check above), so a value that rests on one
+another of the same setting (spread check below), so a value that rests on one
 or two processes is uncertain by that much there; below 32 workers processes
 agree within a few percent.
 
@@ -135,7 +135,8 @@ during the warmup, after the graph load; the sampler only reads `/proc` and
 (largest node about 17%), reach-vgc places up to 67% on one node. Across
 processes at 64 workers, the time relative to its setting's median
 correlates with `other_cpus` (Spearman +0.41) more than with the largest
-node's memory share (+0.26); at 48 workers neither correlates (+0.05, 0.00).
+node's memory share (+0.24); at 48 workers neither correlates (+0.03,
+-0.02). Tied values get their average rank.
 So the 64-worker spread is mostly other users' load (with 64 workers on 64
 cores, any other process takes a core from a worker), not NUMA placement.
 
@@ -154,10 +155,15 @@ processes, all `check ok`. `timer_slack_ns` is 1 (bench default) or 50000
 
 Load: heavy. Another user's builds (`lean`, `lake`) ran throughout:
 `other_cpus` median 4.73, max 10.94; 76 of 80 processes above 2; the
-1-minute load was 5.2 before our first run. Every one of the 16 (setting,
-slack) cells is NOISY by the `other_cpus` > 2 rule.
+1-minute load was 5.2 before our first run. 13 of the 16 (setting, slack)
+cells are NOISY by the `other_cpus` > 2 rule; the 3 with a clean process are
+all OS-slack cells (frontier on africa at 16 and 48 workers, bfs-vgc on
+africa at 16 workers). The load was also uneven between the two sides: the
+median `other_cpus` of the 1 ns processes is higher than that of the OS
+processes in 7 of the 8 settings (by up to 4.7 CPUs, `slack-compare.txt`), so
+the comparison is biased against 1 ns.
 
-Result: no slack effect beyond the noise. OS / 1 ns is 0.94-1.02 on the best
+Result: no slack effect beyond the noise (the bias above would favour OS slack, which still shows no gain). OS / 1 ns is 0.94-1.02 on the best
 of 5 processes and 0.95-1.04 on the medians; single pairs range 0.82-1.20.
 ParlayLib's steal loop still sleeps with `sleep_for` (100 ns per worker) under
 C++20, so slack could matter on a quiet machine (the laptop showed 1.8x on the

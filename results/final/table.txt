@@ -1,6 +1,8 @@
 host crunchy2; time = minimum of the timed runs (s); best of n: the
 fastest of n processes; NOISY: other_cpus > 2; speedups divide
-by the baseline of the same rev and slack; '*': that baseline is NOISY
+by the baseline of the same rev and slack; '*': that baseline is NOISY;
+no reach-seq rows: reachability impls divide by the BFS baselines
+(the '(BFS)' columns), which favours them
 
 frontier (a): BFS
   graph                workers       time                best of other_cpus            vs seq   vs seq-prefetch
@@ -46,47 +48,47 @@ frontier (a): BFS
   grid_1000_100000          64     7.9073                      2       1.30            0.64x             0.70x
 
 reach-vgc (b): reachability only [tau=512]
-  graph                workers       time                best of other_cpus            vs seq   vs seq-prefetch
-  roadNet-CA_sym             1     0.1080                      2       0.26            0.77x             0.84x
-  roadNet-CA_sym             2     0.0622                      2       1.32            1.33x             1.47x
-  roadNet-CA_sym             4     0.0388                      2       1.41            2.14x             2.35x
-  roadNet-CA_sym             8     0.0264                      2       0.58            3.14x             3.45x
-  roadNet-CA_sym            16     0.0183    1 (1 noisy skipped)       0.44            4.53x             4.98x
-  roadNet-CA_sym            32     0.0132    1 (1 noisy skipped)       0.78            6.30x             6.92x
-  roadNet-CA_sym            48     0.0134                      2       0.75            6.17x             6.79x
-  roadNet-CA_sym            64     0.0128                      2       0.87            6.50x             7.14x
-  soc-LiveJournal1           1     0.9557    1 (1 noisy skipped)       0.22            0.80x             0.64x
-  soc-LiveJournal1           2     0.6412    1 (1 noisy skipped)       0.22            1.19x             0.96x
-  soc-LiveJournal1           4     0.3704    1 (1 noisy skipped)       0.23            2.07x             1.65x
-  soc-LiveJournal1           8     0.2163    1 (1 noisy skipped)       0.94            3.54x             2.83x
-  soc-LiveJournal1          16     0.1270    1 (1 noisy skipped)       0.59            6.02x             4.82x
-  soc-LiveJournal1          32     0.0788    1 (1 noisy skipped)       0.56            9.71x             7.78x
-  soc-LiveJournal1          48     0.0906    1 (1 noisy skipped)       0.62            8.45x             6.77x
-  soc-LiveJournal1          64     0.0780    1 (1 noisy skipped)       0.76            9.81x             7.86x
-  africa_sym                 1     6.4073    1 (1 noisy skipped)       0.36            0.53x             0.38x
-  africa_sym                 2     4.0908    1 (1 noisy skipped)       0.27            0.82x             0.59x
-  africa_sym                 4     2.2368    1 (1 noisy skipped)       0.24            1.51x             1.08x
-  africa_sym                 8     1.2589    1 (1 noisy skipped)       0.30            2.68x             1.92x
-  africa_sym                16     0.7631    1 (1 noisy skipped)       0.35            4.42x             3.16x
-  africa_sym                32     0.6256    1 (1 noisy skipped)       0.47            5.39x             3.86x
-  africa_sym                48     0.5834    1 (1 noisy skipped)       0.57            5.78x             4.14x
-  africa_sym                64     0.7203    1 (1 noisy skipped)       0.97            4.69x             3.35x
-  north-america_sym          1    19.6710    1 (1 noisy skipped)       0.45            0.50x             0.37x
-  north-america_sym          2    12.3219    1 (1 noisy skipped)       0.30            0.79x             0.59x
-  north-america_sym          4     7.3470    1 (1 noisy skipped)       0.25            1.33x             0.98x
-  north-america_sym          8     3.6914    1 (1 noisy skipped)       0.30            2.65x             1.96x
-  north-america_sym         16     2.1757    1 (1 noisy skipped)       0.37            4.50x             3.32x
-  north-america_sym         32     1.5539    1 (1 noisy skipped)       0.52            6.30x             4.64x
-  north-america_sym         48     1.7527    1 (1 noisy skipped)       0.55            5.58x             4.12x
-  north-america_sym         64     1.6157    1 (1 noisy skipped)       0.87            6.05x             4.47x
-  grid_1000_100000           1     5.9629                      2       0.23            0.85x             0.93x
-  grid_1000_100000           2     3.5106                      2       0.22            1.44x             1.59x
-  grid_1000_100000           4     2.2882                      2       0.77            2.22x             2.43x
-  grid_1000_100000           8     1.3660                      2       0.56            3.71x             4.08x
-  grid_1000_100000          16     0.8811                      2       0.33            5.76x             6.32x
-  grid_1000_100000          32     0.6354                      2       1.17            7.98x             8.76x
-  grid_1000_100000          48     0.6536                      2       1.25            7.76x             8.52x
-  grid_1000_100000          64     0.6706                      2       0.53            7.56x             8.30x
+  graph                workers       time                best of other_cpus      vs seq (BFS)  vs seq-prefetch (BFS)
+  roadNet-CA_sym             1     0.1080                      2       0.26            0.77x                  0.84x
+  roadNet-CA_sym             2     0.0622                      2       1.32            1.33x                  1.47x
+  roadNet-CA_sym             4     0.0388                      2       1.41            2.14x                  2.35x
+  roadNet-CA_sym             8     0.0264                      2       0.58            3.14x                  3.45x
+  roadNet-CA_sym            16     0.0183    1 (1 noisy skipped)       0.44            4.53x                  4.98x
+  roadNet-CA_sym            32     0.0132    1 (1 noisy skipped)       0.78            6.30x                  6.92x
+  roadNet-CA_sym            48     0.0134                      2       0.75            6.17x                  6.79x
+  roadNet-CA_sym            64     0.0128                      2       0.87            6.50x                  7.14x
+  soc-LiveJournal1           1     0.9557    1 (1 noisy skipped)       0.22            0.80x                  0.64x
+  soc-LiveJournal1           2     0.6412    1 (1 noisy skipped)       0.22            1.19x                  0.96x
+  soc-LiveJournal1           4     0.3704    1 (1 noisy skipped)       0.23            2.07x                  1.65x
+  soc-LiveJournal1           8     0.2163    1 (1 noisy skipped)       0.94            3.54x                  2.83x
+  soc-LiveJournal1          16     0.1270    1 (1 noisy skipped)       0.59            6.02x                  4.82x
+  soc-LiveJournal1          32     0.0788    1 (1 noisy skipped)       0.56            9.71x                  7.78x
+  soc-LiveJournal1          48     0.0906    1 (1 noisy skipped)       0.62            8.45x                  6.77x
+  soc-LiveJournal1          64     0.0780    1 (1 noisy skipped)       0.76            9.81x                  7.86x
+  africa_sym                 1     6.4073    1 (1 noisy skipped)       0.36            0.53x                  0.38x
+  africa_sym                 2     4.0908    1 (1 noisy skipped)       0.27            0.82x                  0.59x
+  africa_sym                 4     2.2368    1 (1 noisy skipped)       0.24            1.51x                  1.08x
+  africa_sym                 8     1.2589    1 (1 noisy skipped)       0.30            2.68x                  1.92x
+  africa_sym                16     0.7631    1 (1 noisy skipped)       0.35            4.42x                  3.16x
+  africa_sym                32     0.6256    1 (1 noisy skipped)       0.47            5.39x                  3.86x
+  africa_sym                48     0.5834    1 (1 noisy skipped)       0.57            5.78x                  4.14x
+  africa_sym                64     0.7203    1 (1 noisy skipped)       0.97            4.69x                  3.35x
+  north-america_sym          1    19.6710    1 (1 noisy skipped)       0.45            0.50x                  0.37x
+  north-america_sym          2    12.3219    1 (1 noisy skipped)       0.30            0.79x                  0.59x
+  north-america_sym          4     7.3470    1 (1 noisy skipped)       0.25            1.33x                  0.98x
+  north-america_sym          8     3.6914    1 (1 noisy skipped)       0.30            2.65x                  1.96x
+  north-america_sym         16     2.1757    1 (1 noisy skipped)       0.37            4.50x                  3.32x
+  north-america_sym         32     1.5539    1 (1 noisy skipped)       0.52            6.30x                  4.64x
+  north-america_sym         48     1.7527    1 (1 noisy skipped)       0.55            5.58x                  4.12x
+  north-america_sym         64     1.6157    1 (1 noisy skipped)       0.87            6.05x                  4.47x
+  grid_1000_100000           1     5.9629                      2       0.23            0.85x                  0.93x
+  grid_1000_100000           2     3.5106                      2       0.22            1.44x                  1.59x
+  grid_1000_100000           4     2.2882                      2       0.77            2.22x                  2.43x
+  grid_1000_100000           8     1.3660                      2       0.56            3.71x                  4.08x
+  grid_1000_100000          16     0.8811                      2       0.33            5.76x                  6.32x
+  grid_1000_100000          32     0.6354                      2       1.17            7.98x                  8.76x
+  grid_1000_100000          48     0.6536                      2       1.25            7.76x                  8.52x
+  grid_1000_100000          64     0.6706                      2       0.53            7.56x                  8.30x
 
 bfs-vgc (c): BFS [tau=512, depth=32]
   graph                workers       time                best of other_cpus            vs seq   vs seq-prefetch

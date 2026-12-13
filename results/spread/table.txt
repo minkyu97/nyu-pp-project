@@ -1,6 +1,8 @@
 host crunchy6; time = minimum of the timed runs (s); best of n: the
 fastest of n processes; NOISY: other_cpus > 2; speedups divide
-by the baseline of the same rev and slack; '*': that baseline is NOISY
+by the baseline of the same rev and slack; '*': that baseline is NOISY;
+no reach-seq rows: reachability impls divide by the BFS baselines
+(the '(BFS)' columns), which favours them
 
 frontier (a): BFS
   graph                workers       time                best of other_cpus            vs seq   vs seq-prefetch
@@ -12,13 +14,13 @@ frontier (a): BFS
   africa_sym                64     1.3097    3 (2 noisy skipped)       1.61            2.60x             1.86x
 
 reach-vgc (b): reachability only [tau=512]
-  graph                workers       time                best of other_cpus            vs seq   vs seq-prefetch
-  north-america_sym         48     1.7360    2 (3 noisy skipped)       1.80            5.75x             4.21x
-  north-america_sym         64     1.9177    3 (2 noisy skipped)       1.79            5.20x             3.82x
-  grid_1000_100000          48     0.6514    2 (3 noisy skipped)       1.90            7.83x             8.64x
-  grid_1000_100000          64     0.7482    2 (3 noisy skipped)       1.83            6.82x             7.52x
-  africa_sym                48     0.5256    3 (2 noisy skipped)       1.99            6.49x             4.65x
-  africa_sym                64     0.6978    1 (4 noisy skipped)       1.89            4.89x             3.50x
+  graph                workers       time                best of other_cpus      vs seq (BFS)  vs seq-prefetch (BFS)
+  north-america_sym         48     1.7360    2 (3 noisy skipped)       1.80            5.75x                  4.21x
+  north-america_sym         64     1.9177    3 (2 noisy skipped)       1.79            5.20x                  3.82x
+  grid_1000_100000          48     0.6514    2 (3 noisy skipped)       1.90            7.83x                  8.64x
+  grid_1000_100000          64     0.7482    2 (3 noisy skipped)       1.83            6.82x                  7.52x
+  africa_sym                48     0.5256    3 (2 noisy skipped)       1.99            6.49x                  4.65x
+  africa_sym                64     0.6978    1 (4 noisy skipped)       1.89            4.89x                  3.50x
 
 bfs-vgc (c): BFS [tau=512, depth=32]
   graph                workers       time                best of other_cpus            vs seq   vs seq-prefetch

@@ -87,10 +87,17 @@ def read_samples(path):
 
 
 def rank(values):
+    """Ranks 1..n; tied values share the average of the ranks they span."""
     order = sorted(range(len(values)), key=lambda i: values[i])
-    ranks = [0] * len(values)
-    for r, i in enumerate(order):
-        ranks[i] = r
+    ranks = [0.0] * len(values)
+    start = 0
+    while start < len(order):
+        end = start
+        while end + 1 < len(order) and values[order[end + 1]] == values[order[start]]:
+            end += 1
+        for k in range(start, end + 1):
+            ranks[order[k]] = (start + end) / 2 + 1
+        start = end + 1
     return ranks
 
 
@@ -193,8 +200,8 @@ def numa_join(rows, samples):
         if len(q) > 2:
             rel = [p[2] for p in q]
             print(
-                f"  {label:18s} n={len(q):3d}  other_cpus {spearman(rel, [p[3] for p in q]):+.2f}"
-                f"  memory share {spearman(rel, [p[4] for p in q]):+.2f}"
+                f"  {label:18s} n={len(q):3d}  other_cpus {spearman(rel, [p[3] for p in q]):+.3f}"
+                f"  memory share {spearman(rel, [p[4] for p in q]):+.3f}"
             )
 
 
