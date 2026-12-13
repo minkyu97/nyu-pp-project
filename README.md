@@ -8,7 +8,11 @@ large-diameter graphs, in C++20 with ParlayLib (NYU CSCI-GA.3033-121 project).
 Requirements: CMake 3.25+, GCC 11+ (for floating-point `std::from_chars`), and
 the ParlayLib submodule:
 
-    git submodule update --init --recursive
+    git submodule update --init external/parlaylib
+
+The profiling build (see [Profiling](#profiling)) also needs
+`external/schedaug`: `git submodule update --init external/schedaug` (not
+`--recursive`: its own submodules are not used).
 
 ### Build and test
 
@@ -131,8 +135,8 @@ version 20, else `uvx --from clang-tidy==20.1.0 clang-tidy`. On Ubuntu 24.04,
 ### CI
 
 `.github/workflows/ci.yml` runs on pull requests and on pushes to `main`: the
-pre-commit hooks, build and test with `-DVGC_WERROR=ON` (Release, Debug with
-ASan, Debug with UBSan), and `scripts/lint.sh`.
+pre-commit hooks, build and test with `-DVGC_WERROR=ON -DVGC_PROFILE=ON`
+(Release, Debug with ASan, Debug with UBSan), and `scripts/lint.sh`.
 
 ## Benchmarks
 
@@ -331,3 +335,69 @@ against `seq` (and `seq-prefetch`). `reach-frontier` against `frontier`, and
 reachability baseline takes `--tau` or `--depth`. `scripts/plot_sweep.py`
 divides that way (see its docstring), and `scripts/reach_baselines_sweep.sh`
 runs the measurement for it.
+
+## Profiling
+
+`vgc_profile` measures the work, span and task granularity of one run of a
+parallel implementation (`frontier`, `reach-frontier`, `reach-vgc`, `bfs-vgc`)
+with scheduler augmentation (Westrick, Kumar, Jung, *Scheduler Augmentation: A
+Lightweight, Customizable, Low-Cost Profiling Technique for Fork-Join Parallel
+Programs*, SPAA 2026). It is built only with `-DVGC_PROFILE=ON`, against the
+authors' fork of ParlayLib, the submodule `external/schedaug`
+(<https://github.com/nyu-parcour/scheduler-augmentation>, MIT, pinned to
+`e89af55`; based on the same ParlayLib commit `5101769` as
+`external/parlaylib`):
+
+    git submodule update --init external/schedaug
+    cmake -S . -B build/profile -DVGC_PROFILE=ON
+    cmake --build build/profile -j
+    PARLAY_NUM_THREADS=16 build/profile/vgc_profile -i data/africa_sym.bin \
+        --impl frontier --rounds-out rounds.csv --grain-out grain.csv
+
+How it measures: the fork's scheduler calls the hooks of a *vertex* at every
+strand start and stop, fork and join; `src/profile_vertex.h` times the strands
+and folds the times at the joins into the work W (their sum) and the span S
+(the longest chain). Time in the scheduler (spawning, stealing, waiting at a
+join, sleeping) is in no strand, so with P workers and wall time T, `P*T - W`
+is idle and scheduler time. The algorithms mark their rounds with
+`VGC_PROFILE_ROUND(r)` (`src/profile_hooks.h`), which records the totals at the
+start of each round; that splits W and S by round. Granularity follows the
+paper's section 3: every pardo's sub-dag (its two branches) goes into a
+histogram by its work w and its work per fork w/f; a w/f near the cost of one
+fork means the tasks are too fine.
+
+The timed code does not change: outside `vgc_profile`, `VGC_PROFILE_ROUND`
+expands to an unevaluated `sizeof`, so bench, gen and the tests build against
+the unmodified ParlayLib exactly as before. `scripts/check_timed_code.sh
+<base-commit>` builds bench from the base commit and from the working tree
+(g++-13 and g++-11 by default) and compares their disassembly with addresses
+normalised away. `src/profile_hooks.h` fails the build of any other target
+that defines the marker or is compiled against the fork, and bench also
+`static_assert`s it is not the profiling build.
+
+`vgc_profile` prints `key value` lines: the graph and source (the same
+max-degree rule as bench), then, after a `--warmup` (default 1 s) and one
+unprofiled run (`time_plain`), the profiled run:
+
+| Key | Meaning |
+|---|---|
+| `time_plain` | wall time of an unprofiled run (same binary, hooks idle) |
+| `time` | wall time T of the profiled run |
+| `work`, `span` | W and S (seconds of strand time) |
+| `parallelism` | W / S |
+| `forks`, `work_per_fork` | pardos, and W / forks |
+| `other` | P * T - W: idle and scheduler time |
+| `rounds` | rounds of the algorithm |
+| `check` | `ok` if the output is right (bfs_error, or reach vs bfs_seq) |
+
+`--rounds-out` writes `round,time,work,span,forks` per stretch between two
+markers (round -1 is the setup, R the part after the last round); the
+stretches' work, span and forks add up to the run's. `--grain-out` writes
+`work_bin,wpf_bin,count,work`: bin b holds [2^(b-1), 2^b) ns.
+
+These times are not benchmark results: the fork's scheduler and the hooks
+change them. Use bench for speed and `vgc_profile` for W, S and granularity.
+`scripts/profile_sweep.py run` sweeps graphs x impls x worker counts (each
+process under the bench lock) and `scripts/profile_sweep.py plot <dir>` writes
+a table, per-round W and W/S (`rounds-<P>w.pdf`) and the granularity scatter
+(`grain-<P>w.pdf`); see its docstring.

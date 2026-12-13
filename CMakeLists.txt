@@ -8,6 +8,11 @@
 # Debug build with a sanitizer (thread | address | undefined):
 #   cmake -S . -B build/tsan -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=thread
 #
+# Profiling build (vgc_profile, against the scheduler-augmentation fork in
+# external/schedaug; README.md, "Profiling"):
+#   git submodule update --init external/schedaug
+#   cmake -S . -B build/profile -DVGC_PROFILE=ON
+#
 # A target is only created once its source file exists, so re-run the first
 # command after adding apps/bench.cpp, apps/gen.cpp, or tests/test_small.cpp.
 
@@ -30,7 +35,7 @@ set(PARLAY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/parlaylib")
 if(NOT EXISTS "${PARLAY_DIR}/CMakeLists.txt")
   message(FATAL_ERROR
     "ParlayLib not found at ${PARLAY_DIR}. "
-    "Run: git submodule update --init --recursive")
+    "Run: git submodule update --init external/parlaylib")
 endif()
 # Make the parlay target require C++20 rather than C++17. A normal variable,
 # so it also overrides an OFF cached by an older configure (policy CMP0077).
@@ -43,27 +48,33 @@ option(VGC_NATIVE "Compile with -march=native" ON)
 option(VGC_WERROR "Treat compiler warnings as errors (used by CI)" OFF)
 set(VGC_SANITIZE "" CACHE STRING "Sanitizer to enable: thread, address, or undefined")
 
-add_library(vgc_options INTERFACE)
-target_include_directories(vgc_options INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(vgc_options INTERFACE parlay)
-target_compile_options(vgc_options INTERFACE -Wall -Wextra)
+option(VGC_PROFILE "Build vgc_profile against the scheduler-augmentation fork (external/schedaug)" OFF)
+
+# Compiler flags and src/, without a ParlayLib: vgc_options adds the
+# unmodified ParlayLib (every target but vgc_profile), vgc_profile the fork.
+add_library(vgc_flags INTERFACE)
+target_include_directories(vgc_flags INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_options(vgc_flags INTERFACE -Wall -Wextra)
 
 if(VGC_NATIVE)
-  target_compile_options(vgc_options INTERFACE -march=native)
+  target_compile_options(vgc_flags INTERFACE -march=native)
 endif()
 
 if(VGC_WERROR)
-  target_compile_options(vgc_options INTERFACE -Werror)
+  target_compile_options(vgc_flags INTERFACE -Werror)
 endif()
 
 if(VGC_SANITIZE)
-  target_compile_options(vgc_options INTERFACE
+  target_compile_options(vgc_flags INTERFACE
     -fsanitize=${VGC_SANITIZE} -fno-omit-frame-pointer -g -O1)
-  target_link_options(vgc_options INTERFACE -fsanitize=${VGC_SANITIZE})
+  target_link_options(vgc_flags INTERFACE -fsanitize=${VGC_SANITIZE})
   # Exact-size allocations, so the sanitizer sees overruns of parlay sequences.
-  target_compile_definitions(vgc_options INTERFACE PARLAY_USE_STD_ALLOC)
+  target_compile_definitions(vgc_flags INTERFACE PARLAY_USE_STD_ALLOC)
   message(STATUS "Sanitizer: ${VGC_SANITIZE}")
 endif()
+
+add_library(vgc_options INTERFACE)
+target_link_libraries(vgc_options INTERFACE vgc_flags parlay)
 
 # ---- Targets ---------------------------------------------------------------
 
@@ -128,4 +139,62 @@ if(TARGET gen AND TARGET test_generators)
 endif()
 if(TARGET bench AND TARGET test_bench)
   add_dependencies(test_bench bench)
+endif()
+
+# ---- Profiling build (off by default) --------------------------------------
+#
+# vgc_profile is the only target built against the scheduler-augmentation
+# fork of ParlayLib (external/schedaug, pinned to a commit of
+# https://github.com/nyu-parcour/scheduler-augmentation); bench and the tests
+# never see it, and src/profile_hooks.h fails their build if they did. Its
+# nested submodules (spdlog, PBBS, PAM) are not needed: only include/ is used.
+
+if(VGC_PROFILE)
+  set(SCHEDAUG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/schedaug")
+  if(NOT EXISTS "${SCHEDAUG_DIR}/include/parlay/vertex.h")
+    message(FATAL_ERROR
+      "VGC_PROFILE: the scheduler-augmentation fork is not at ${SCHEDAUG_DIR}. "
+      "Run: git submodule update --init external/schedaug")
+  endif()
+  find_package(Threads REQUIRED)
+  add_library(vgc_profile_options INTERFACE)
+  target_link_libraries(vgc_profile_options INTERFACE vgc_flags Threads::Threads)
+  target_include_directories(vgc_profile_options SYSTEM INTERFACE
+    "${SCHEDAUG_DIR}/include")
+  # The fork turns elastic parallelism off by default; bench's ParlayLib has it
+  # on (its CMake option PARLAY_ELASTIC_PARALLELISM, default On), so the
+  # profiled scheduler sleeps and wakes its workers as bench's does.
+  target_compile_definitions(vgc_profile_options INTERFACE
+    PARLAY_ELASTIC_PARALLELISM=true)
+  # profile_vertex.h selects the scheduler's vertex type, so it must come
+  # before any ParlayLib header: included ahead of every source file.
+  target_compile_options(vgc_profile_options INTERFACE
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/src/profile_vertex.h")
+  message(STATUS "Profiling build: vgc_profile against ${SCHEDAUG_DIR}")
+
+  add_executable(vgc_profile apps/profile.cpp)
+  target_link_libraries(vgc_profile PRIVATE vgc_profile_options)
+  # Checks profile_vertex.h on dags of known work and span.
+  add_executable(test_profile_vertex tests/test_profile_vertex.cpp)
+  target_link_libraries(test_profile_vertex PRIVATE vgc_profile_options)
+  target_include_directories(test_profile_vertex PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  add_test(NAME test_profile_vertex COMMAND test_profile_vertex)
+
+  # A target built against stock ParlayLib must never get the fork's include
+  # directory (profile_hooks.h checks this at compile time too).
+  foreach(t IN ITEMS vgc_flags vgc_options parlay)
+    get_target_property(dirs ${t} INTERFACE_INCLUDE_DIRECTORIES)
+    if(dirs MATCHES "schedaug")
+      message(FATAL_ERROR "${t} must not include ${SCHEDAUG_DIR}")
+    endif()
+  endforeach()
+
+  vgc_add_executable(test_profile tests/test_profile.cpp)
+  if(TARGET test_profile)
+    add_dependencies(test_profile vgc_profile)
+    if(TARGET bench)
+      add_dependencies(test_profile bench)
+    endif()
+  endif()
 endif()

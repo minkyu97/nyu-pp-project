@@ -1,3 +1,7 @@
 [submodule "external/parlaylib"]
 	path = external/parlaylib
 	url = https://github.com/minkyu97/parlaylib.git
+[submodule "external/schedaug"]
+	path = external/schedaug
+	url = https://github.com/nyu-parcour/scheduler-augmentation.git
+	shallow = true

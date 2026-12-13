@@ -1,0 +1,4 @@
+# Per-round CSVs of frontier on grid_1000_100000 (59,049 rounds, 2.6 MB each,
+# 0.55-0.63 MB with xz): over the 500 KB limit of pre-commit's
+# check-added-large-files. Kept outside git; see results/README.md.
+profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.*.rounds.csv

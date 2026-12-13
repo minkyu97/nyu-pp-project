@@ -19,6 +19,7 @@
 #include "bfs_common.h"
 #include "die.h"
 #include "graph.h"
+#include "profile_hooks.h"
 
 namespace vgc {
 
@@ -154,6 +155,7 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
   st.keep_sizes = stats != nullptr && stats->keep_sizes;
   parlay::sequence<VertexId> frontier(1, s);
   while (!frontier.empty()) {
+    VGC_PROFILE_ROUND(st.rounds);
     const VertexId* f = frontier.data();
     parlay::parallel_for(0, frontier.size(), [=](size_t i) {
       EdgeId lo = off[f[i]], hi = off[f[i] + 1];
@@ -192,6 +194,7 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
     for (ReachWorker& w : workers)
       w.next.clear();
   }
+  VGC_PROFILE_ROUND(st.rounds);
   if (stats != nullptr)
     *stats = std::move(st);
   return reach;

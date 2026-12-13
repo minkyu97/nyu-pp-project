@@ -17,6 +17,7 @@
 #include "bfs_common.h"
 #include "bfs_frontier.h"
 #include "graph.h"
+#include "profile_hooks.h"
 
 namespace vgc {
 
@@ -48,6 +49,7 @@ inline parlay::sequence<Reach> reach_frontier(const Graph& g, VertexId s,
   st.keep_sizes = stats != nullptr && stats->keep_sizes;
   parlay::sequence<VertexId> frontier(1, s);
   while (!frontier.empty()) {
+    VGC_PROFILE_ROUND(st.rounds);
     auto [pos, total] = detail::frontier_offsets(g, frontier);
     auto slots = parlay::sequence<VertexId>::uninitialized(total);
     const VertexId* f = frontier.data();
@@ -76,6 +78,7 @@ inline parlay::sequence<Reach> reach_frontier(const Graph& g, VertexId s,
       st.frontier_sizes.push_back(frontier.size());
     frontier = parlay::filter(slots, [](VertexId v) { return v != NO_VERTEX; });
   }
+  VGC_PROFILE_ROUND(st.rounds);
   if (stats != nullptr)
     *stats = std::move(st);
   return reach;

@@ -44,17 +44,21 @@ jobs:
       # Make UBSan findings fail the test instead of only printing them.
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
+      # Not recursive: external/schedaug's own submodules (spdlog, PBBS, PAM)
+      # are not used.
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: true
           persist-credentials: false
       - name: Runner resources
         run: |
           nproc
           free -h
           echo "vm.overcommit_memory = $(cat /proc/sys/vm/overcommit_memory)"
+      # VGC_PROFILE adds vgc_profile and its tests (test_profile_vertex,
+      # test_profile); every other target is the same with or without it.
       - name: Configure
-        run: cmake -S . -B build -DVGC_WERROR=ON ${{ matrix.cmake-flags }}
+        run: cmake -S . -B build -DVGC_WERROR=ON -DVGC_PROFILE=ON ${{ matrix.cmake-flags }}
       - name: Build
         run: cmake --build build -j "$(nproc)"
       - name: Test
@@ -64,9 +68,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Not recursive: external/schedaug's own submodules (spdlog, PBBS, PAM)
+      # are not used.
       - uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: true
           persist-credentials: false
       # The image only ships clang-tidy 16-18; noble-updates has 20.1.2, the
       # same package a local Ubuntu 24.04 install gets. lint.sh finds it.

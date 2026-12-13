@@ -1,0 +1,30 @@
+           graph       impl   P       T      W       S   W/S    forks  W/fork   P*T-W  rounds  med W/rd  med S/rd  med W/S/rd  S share W/S<2  other_cpus
+grid 1000x100000   frontier   1   14.6s  12.8s   1.57s  8.16  5448521  2.35us   1.85s   59049     214us    25.3us        8.38             0%        0.26
+grid 1000x100000   frontier  16   7.09s    39s   2.98s  13.1  5975733  6.53us   74.5s   59049     649us    48.9us        13.3             0%        0.45
+grid 1000x100000   frontier  64   8.62s  61.6s   3.97s  15.5  6883812  8.95us    490s   59049       1ms      64us        15.7             2%        0.80
+grid 1000x100000  reach-vgc   1   6.23s  6.09s   201ms  30.3   418236  14.6us   145ms    2209    2.69ms    92.2us        29.2             0%        0.28
+grid 1000x100000  reach-vgc  16   988ms  11.9s   301ms  39.6  1926520  6.19us   3.89s    2087     5.6ms     138us        40.9             0%        0.30
+grid 1000x100000  reach-vgc  64   571ms  17.2s   337ms    51  1909147     9us   19.4s    1684    9.99ms     179us        55.8             0%        0.49
+grid 1000x100000    bfs-vgc   1   12.9s  12.9s   7.08s  1.82    75087   172us  26.5ms    1846    6.96ms    3.84ms        1.81           100%        0.24
+grid 1000x100000    bfs-vgc  16   1.46s  18.9s   962ms  19.7   185677   102us   4.37s    1846      10ms     510us        19.6             0%        0.36
+grid 1000x100000    bfs-vgc  64   712ms  20.2s   562ms  35.9   399596  50.5us   25.4s    1846    10.4ms     288us        36.5             0%        0.86
+          africa   frontier   1   7.84s  7.43s   181ms  41.1  1153513  6.44us   410ms    3312    2.02ms    52.8us        37.6             0%        0.28
+          africa   frontier  16   1.69s  18.1s   242ms    75  5887713  3.08us   8.98s    3312    5.07ms    66.6us        73.4             0%        0.47
+          africa   frontier  64   1.54s  29.1s   501ms  58.1  8037836  3.62us   69.4s    3312    7.89ms     111us        68.2             2%        0.94
+          africa  reach-vgc   1   6.54s  6.53s   126ms  51.7    32350   202us  12.9ms     124    56.4ms    1.04ms        49.6             0%        0.79
+          africa  reach-vgc  16   721ms  10.9s    69ms   158   333844  32.7us   598ms     122    95.8ms     558us         156             0%        0.79
+          africa  reach-vgc  64   342ms    16s   145ms   111   859990  18.6us   5.92s     117     126ms     503us         197             0%        1.05
+          africa    bfs-vgc   1   5.26s  5.25s   2.79s  1.88    24066   218us  8.41ms     104    46.2ms    25.5ms        1.86           100%        0.30
+          africa    bfs-vgc  16   616ms  7.01s   428ms  16.4    29978   234us   2.85s     104    62.7ms     3.7ms        16.2             1%        0.43
+          africa    bfs-vgc  64   441ms    14s   375ms  37.4    48438   289us   14.2s     104     127ms    2.86ms        41.2             1%        1.53
+     LiveJournal   frontier   1   1.51s  1.46s  18.9ms  77.1   160913  9.05us    53ms      14    2.66ms    74.1us        19.7             0%        0.57
+     LiveJournal   frontier  16   221ms  3.32s  16.1ms   206   195953  16.9us   219ms      14    6.16ms     142us        21.7             0%        0.44
+     LiveJournal   frontier  64   175ms  8.59s  63.6ms   135   264978  32.4us   2.63s      14    17.4ms     407us        45.9             0%        1.22
+     LiveJournal  reach-vgc   1   953ms  952ms  88.9ms  10.7     3889   245us   1.5ms       4     158ms    4.23ms        10.2             0%        0.26
+     LiveJournal  reach-vgc  16   127ms     2s  22.1ms  90.3    12930   155us  30.8ms       4     321ms     970us         110             0%        0.87
+     LiveJournal  reach-vgc  64  71.7ms  4.24s  39.1ms   108    40943   104us   349ms       4     672ms    6.56ms        84.6             0%        0.76
+     LiveJournal    bfs-vgc   1   994ms  992ms   958ms  1.04     3519   282us   1.2ms       3    71.2ms      57ms        1.25           100%        0.18
+     LiveJournal    bfs-vgc  16   300ms  2.59s   297ms  8.74     3803   682us   2.21s       3     181ms    75.4ms        8.29             0%        0.36
+     LiveJournal    bfs-vgc  64   227ms  8.95s   222ms  40.2     4614  1.94ms    5.6s       3     545ms    35.9ms        15.2             0%        0.98
+
+host crunchy5, rev 47c949a774955a38fd84dec68262aad27610c6dd, load1 1.41-23.60, other_cpus median 0.47 max 1.53, 0 of 27 runs NOISY (other_cpus > 2). T: wall time of the profiled run (fork scheduler with hooks, not a bench time); W, S: work and span from strand timers; P*T-W: idle and scheduler time; per round: rounds 0..R-1.
