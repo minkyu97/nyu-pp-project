@@ -88,10 +88,9 @@ accepts exactly the correct output.
 
 \head{Sequential baselines}
 \code{bfs\_seq} (\code{src/bfs\_seq.h}) is the standard queue BFS, also the
-baseline of~[2]: an array of $n$ entries serves as the queue, and each
-dequeued $u$ enqueues the out-neighbors still at $-1$, taking dependent cache
-misses. \code{bfs\_seq\_prefetch} also prefetches 6 to 24 queue entries and
-16 edges ahead (tuned on a laptop).
+baseline of~[2]: each dequeued $u$ enqueues the out-neighbors still at $-1$. \code{bfs\_seq\_prefetch} also prefetches 6 to 24 queue entries and
+16 edges ahead (laptop-tuned). For reachability, \code{reach\_seq} is
+\code{bfs\_seq} and \code{reach\_frontier} is (a), with byte flags.
 
 \head{(a) Round-synchronous frontier BFS}
 \code{bfs\_frontier} (\code{src/bfs\_frontier.h}) keeps the vertices at
@@ -156,36 +155,43 @@ orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
 setting's value is its fastest process with $\code{other\_cpus}\le2$, which
 every setting has. Spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
 settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, all 16;
-$\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256.
+$\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256;
+reachability sweep (crunchy5): 0.34, 1.31, 0 of 180.
 Each measures its own baselines.
-\emph{Timer slack.} An idle ParlayLib worker sleeps between steal attempts, and Linux may delay its wake-up by the timer slack (50\,$\mu$s);
-\code{bench} sets 1\,ns, under crunchy1's load the default had no
-measurable effect.
+\emph{Timer slack.} Linux may delay an idle worker's wake-up by
+the timer slack (50\,$\mu$s); \code{bench} sets 1\,ns; under crunchy1's
+load the default made no measurable difference.
 
 \head{Results}
 Table~1, Figure~1 (crunchy2); all 260 processes passed the checker. Below 32
 workers the processes of a setting agree within a few percent; at 48--64 they
 differ by up to 1.48$\times$ (crunchy6, 5 per setting; (c): median/fastest
 1.08--1.31 at 64), more with others' CPU use (Spearman $+0.41$)
-than NUMA placement ($+0.26$).
+than NUMA placement ($+0.26$). (b) is compared with the reachability
+baselines of one quiet crunchy5 sweep: \code{reach\_seq} takes 82--92\% of
+\code{bfs\_seq}'s time, which lowers (b)'s speedups by 8--18\%. Like (a),
+\code{reach\_frontier} only breaks even on roadNet-CA (1.02$\times$) and never
+beats \code{reach\_seq} on the grid (0.83$\times$); (b) reaches 5.8--8.7$\times$
+over \code{reach\_seq} (5.1--6.1$\times$ at 64 workers) and 1.8--9.1$\times$
+over the best \code{reach\_frontier}.
 \begin{center}\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrr@{\quad}rrrr@{\quad}rrr@{\quad}r@{}}
+\begin{tabular}{@{}lrr@{\quad}rrr@{\quad}rr@{\quad}rrr@{\quad}r@{}}
 \toprule
-& \multicolumn{2}{c}{1 worker (s)} & \multicolumn{3}{c}{best speedup over \code{seq} (workers)}
-& (c) over & \multicolumn{3}{c}{rounds at 64} & (c) edges \\
-Graph & \code{seq} & \code{prefetch} & (a) & (b) & (c) & \code{prefetch}
-& (a) & (b) & (c) & at 64 \\
+& \multicolumn{2}{c}{1 worker (s)} & \multicolumn{2}{c}{best over \code{seq} (workers)}
+& (c) over & \multicolumn{2}{c}{(b), best over} & \multicolumn{3}{c}{rounds at 64} & (c) edges \\
+Graph & \code{seq} & \code{prefetch} & (a) & (c) & \code{prefetch}
+& \code{reach\_seq} & \code{r\_frontier} & (a) & (b) & (c) & at 64 \\
 \midrule
-roadNet-CA     & 0.0829 & 0.0911 & 1.04 (16) & 6.50 (64) & 3.36 (32) & 3.69 (32) & 727 & 38 & 24 & 1.29 \\
-soc-LiveJournal1 & 0.7649 & 0.6127 & 5.60 (64) & 9.81 (64) & 4.97 (48) & 3.98 (48) & 14 & 4 & 3 & 1.30 \\
-africa         & 3.3749 & 2.4139 & 3.05 (32) & 5.78 (48) & 7.97 (32) & 5.70 (32) & 3{,}312 & 120 & 104 & 1.15 \\
-north-america  & 9.7821 & 7.2168 & 4.35 (48) & 6.30 (32) & 9.65 (48) & 7.12 (48) & 4{,}054 & 178 & 128 & 1.14 \\
-grid           & 5.0727 & 5.5685 & 0.85 (16) & 7.98 (32) & 6.79 (64) & 7.45 (64) & 59{,}049 & 1{,}685 & 1{,}846 & 1.03 \\
+roadNet-CA     & 0.0829 & 0.0911 & 1.04 (16) & 3.36 (32) & 3.69 (32) & 6.04 (64) & 5.95 & 727 & 40 & 24 & 1.29 \\
+soc-LiveJournal1 & 0.7649 & 0.6127 & 5.60 (64) & 4.97 (48) & 3.98 (48) & 8.70 (48) & 1.94 & 14 & 4 & 3 & 1.30 \\
+africa         & 3.3749 & 2.4139 & 3.05 (32) & 7.97 (32) & 5.70 (32) & 5.77 (48) & 2.48 & 3{,}312 & 119 & 104 & 1.15 \\
+north-america  & 9.7821 & 7.2168 & 4.35 (48) & 9.65 (48) & 7.12 (48) & 6.18 (32) & 1.84 & 4{,}054 & 176 & 128 & 1.14 \\
+grid           & 5.0727 & 5.5685 & 0.85 (16) & 6.79 (64) & 7.45 (64) & 7.58 (48) & 9.09 & 59{,}049 & 1{,}705 & 1{,}846 & 1.03 \\
 \bottomrule
 \end{tabular}\\[0.2em]
-Table 1: (b) is reachability only (\tbd: against reach-seq, ckpt.23). (c) edges: edges examined by (c) over those
-of (a) and \code{bfs\_seq}.
+Table 1: crunchy2; (b) (reachability): crunchy5, over its \code{reach\_seq} and best
+\code{reach\_frontier}. (c) edges: over those of (a).
 \end{center}
 \begin{center}
 \begin{tikzpicture}
@@ -199,29 +205,29 @@ of (a) and \code{bfs\_seq}.
       title style={font=\scriptsize, yshift=-1ex}, every axis plot/.append
       style={thick, mark size=1.2pt}, ymajorgrids, grid style={black!10},
       xlabel={workers}]
-    \nextgroupplot[title={roadNet-CA}, ylabel={speedup over \code{bfs\_seq}}]
+    \nextgroupplot[title={roadNet-CA}, ylabel={speedup}]
     \addplot[impla, mark=*] coordinates {(1,0.48) (2,0.75) (4,0.82) (8,0.99) (16,1.04) (32,0.88) (48,0.69) (64,0.61)};
-    \addplot[implb, mark=square*] coordinates {(1,0.77) (2,1.33) (4,2.14) (8,3.14) (16,4.53) (32,6.30) (48,6.17) (64,6.50)};
+    \addplot[implb, mark=square*] coordinates {(1,0.72) (2,1.25) (4,1.94) (8,2.87) (16,4.32) (32,5.83) (48,6.02) (64,6.04)};
     \addplot[implc, mark=triangle*] coordinates {(1,0.50) (2,0.82) (4,1.31) (8,2.08) (16,2.77) (32,3.36) (48,3.21) (64,3.26)};
     \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
     \nextgroupplot[title={soc-LiveJournal1}]
     \addplot[impla, mark=*] coordinates {(1,0.54) (2,0.83) (4,1.41) (8,2.48) (16,4.05) (32,5.53) (48,5.24) (64,5.60)};
-    \addplot[implb, mark=square*] coordinates {(1,0.80) (2,1.19) (4,2.07) (8,3.54) (16,6.02) (32,9.71) (48,8.45) (64,9.81)};
+    \addplot[implb, mark=square*] coordinates {(1,0.68) (2,0.96) (4,1.68) (8,2.84) (16,4.95) (32,8.26) (48,8.70) (64,5.79)};
     \addplot[implc, mark=triangle*] coordinates {(1,0.73) (2,0.86) (4,1.23) (8,2.07) (16,2.48) (32,3.55) (48,4.97) (64,4.16)};
     \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
     \nextgroupplot[title={africa}]
     \addplot[impla, mark=*] coordinates {(1,0.46) (2,0.74) (4,1.10) (8,1.65) (16,2.35) (32,3.05) (48,3.00) (64,2.69)};
-    \addplot[implb, mark=square*] coordinates {(1,0.53) (2,0.82) (4,1.51) (8,2.68) (16,4.42) (32,5.39) (48,5.78) (64,4.69)};
+    \addplot[implb, mark=square*] coordinates {(1,0.48) (2,0.74) (4,1.39) (8,2.40) (16,4.25) (32,5.42) (48,5.77) (64,5.33)};
     \addplot[implc, mark=triangle*] coordinates {(1,0.64) (2,1.13) (4,1.89) (8,3.23) (16,5.25) (32,7.97) (48,5.34) (64,6.81)};
     \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
     \nextgroupplot[title={north-america}]
     \addplot[impla, mark=*] coordinates {(1,0.41) (2,0.64) (4,1.13) (8,1.85) (16,2.86) (32,4.05) (48,4.35) (64,3.86)};
-    \addplot[implb, mark=square*] coordinates {(1,0.50) (2,0.79) (4,1.33) (8,2.65) (16,4.50) (32,6.30) (48,5.58) (64,6.05)};
+    \addplot[implb, mark=square*] coordinates {(1,0.46) (2,0.68) (4,1.31) (8,2.40) (16,4.23) (32,6.18) (48,5.40) (64,5.09)};
     \addplot[implc, mark=triangle*] coordinates {(1,0.65) (2,0.99) (4,1.96) (8,3.38) (16,5.80) (32,9.06) (48,9.65) (64,8.63)};
     \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
     \nextgroupplot[title={grid}]
     \addplot[impla, mark=*] coordinates {(1,0.43) (2,0.61) (4,0.68) (8,0.80) (16,0.85) (32,0.75) (48,0.73) (64,0.64)};
-    \addplot[implb, mark=square*] coordinates {(1,0.85) (2,1.44) (4,2.22) (8,3.71) (16,5.76) (32,7.98) (48,7.76) (64,7.56)};
+    \addplot[implb, mark=square*] coordinates {(1,0.78) (2,1.31) (4,2.15) (8,3.39) (16,5.25) (32,7.14) (48,7.58) (64,6.10)};
     \addplot[implc, mark=triangle*] coordinates {(1,0.39) (2,0.65) (4,1.23) (8,2.11) (16,3.60) (32,5.72) (48,6.57) (64,6.79)};
     \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
     \nextgroupplot[title={(c) by depth cap}, xmax=512, ymin=0.8, ymax=12,
@@ -234,8 +240,8 @@ of (a) and \code{bfs\_seq}.
     \addplot[black, mark=diamond] coordinates {(1,10.24) (2,5.52) (4,3.17) (8,1.84) (16,1.33) (32,1.00) (64,0.94) (128,1.00) (256,1.06) (512,1.96)};
   \end{groupplot}
 \end{tikzpicture}
-{\footnotesize Figure 1: speedup over \code{bfs\_seq} against workers
-(crunchy2): \textcolor{impla}{$\bullet$}~(a), \textcolor{implb}{$\blacksquare$}~(b),
+{\footnotesize Figure 1: speedup against workers, over \code{bfs\_seq} on crunchy2 for (a), (c)
+and over \code{reach\_seq} on crunchy5 for (b): \textcolor{impla}{$\bullet$}~(a), \textcolor{implb}{$\blacksquare$}~(b),
 \textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$. Right: (c), 64 workers,
 crunchy5, time over cap 32 (best of 2 processes; others 1): roadNet-CA \textcolor{black!45}{$\circ$}, africa
 \textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$.}
@@ -248,9 +254,8 @@ buffer and \code{filter} make it 1.9--2.4$\times$ slower than \code{bfs\_seq}.
 The grid averages $292.9\text{M}/59{,}049 = 4{,}960$ edges per round, which
 \code{bfs\_seq} processes in 86\,$\mu$s at its average rate; (a) averages
 101\,$\mu$s per round at its best (5.99\,s, 16 workers) and loses at every
-worker count. roadNet-CA (7{,}594 edges per round) only breaks even, while africa
-(24{,}661) and north-america (53{,}916) have enough work per round for
-3.05--4.35$\times$.
+worker count. The africa and north-america graphs, with 5--11$\times$
+the edges per round, reach 3.05--4.35$\times$.
 \emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
 levels per round cuts the rounds 30--32$\times$ on the large-diameter graphs,
 for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
@@ -258,8 +263,7 @@ edge visits at 64 workers, growing with the workers on the
 road graphs (africa: 2.4\% at 1 worker, 15\% at 64). On africa, north-america and the grid that
 gives 7.97$\times$, 9.65$\times$ and 6.79$\times$ over \code{bfs\_seq} and
 5.70--7.45$\times$ over \code{bfs\_seq\_prefetch}, at 32, 48 and 64 workers.
-On roadNet-CA (83\,ms sequentially) (c) stops at 3.4$\times$. On soc-LiveJournal1 (14 levels) there are few rounds to
-save; (c) reaches 4.97$\times$, below the 5.60$\times$ of (a).
+On roadNet-CA (83\,ms sequentially) it stops at 3.4$\times$. soc-LiveJournal1 (14 levels) has few rounds to save; (a) wins.
 
 \head{Choice of $\tau$ and the depth cap}
 A search in (c) stops at whichever binds first: the budget $\tau$ or the cap.
