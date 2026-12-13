@@ -27,8 +27,9 @@ ignoring tau and depth; a NOISY baseline is marked with '*' in the table, in
 the panel title and on the bar.
 
 Baselines by output: speedups never divide a reachability impl by a BFS
-baseline or the other way round. Distance impls (frontier, bfs-vgc) divide by
-seq (and seq-prefetch); reachability impls (reach-frontier, reach-vgc)
+baseline or the other way round. Distance impls (frontier, bfs-vgc,
+bfs-vgc-hashbag) divide by seq (and seq-prefetch); reachability impls (the
+names starting with reach-: reach-frontier, reach-vgc, reach-vgc-hashbag)
 divide by reach-seq. Without any reach-seq row in the CSVs, the reachability
 impls fall back to the old behaviour, divided by seq and seq-prefetch, and
 their labels say "vs BFS seq (no reach-seq run)". With reach-seq rows, they
@@ -81,12 +82,22 @@ BASELINES = ["seq", "seq-prefetch"]  # BFS baselines (1 worker), one figure each
 REACH_BASELINE = "reach-seq"  # the baseline of the reachability impls
 SEQUENTIAL = ("seq", "seq-prefetch", "reach-seq")  # run with 1 worker only
 # Base impls in legend order.
-IMPL_ORDER = ["frontier", "reach-frontier", "reach-vgc", "bfs-vgc", "seq-prefetch"]
+IMPL_ORDER = [
+    "frontier",
+    "reach-frontier",
+    "reach-vgc",
+    "reach-vgc-hashbag",
+    "bfs-vgc",
+    "bfs-vgc-hashbag",
+    "seq-prefetch",
+]
 LABELS = {
     "frontier": "frontier (a): BFS",
     "reach-frontier": "reach-frontier: reachability only",
     "reach-vgc": "reach-vgc (b): reachability only",
     "bfs-vgc": "bfs-vgc (c): BFS",
+    "reach-vgc-hashbag": "reach-vgc-hashbag: (b), hash-bag frontier",
+    "bfs-vgc-hashbag": "bfs-vgc-hashbag: (c), hash-bag frontier",
     "seq-prefetch": "seq-prefetch (1 worker)",
     "reach-seq": "reach-seq (1 worker): reachability only",
 }
@@ -98,6 +109,9 @@ SLOTS = {
     "reach-frontier": ("#b03ab8", "P"),
     "reach-vgc": ("#f47230", "s"),
     "bfs-vgc": ("#00b894", "^"),
+    # Darker shades of their base impls, with markers of their own.
+    "reach-vgc-hashbag": ("#a34a12", "X"),
+    "bfs-vgc-hashbag": ("#00664f", "*"),
     "seq-prefetch": ("#008a17", "D"),
 }
 OTHER_SLOT = ("#ee7fac", "v")

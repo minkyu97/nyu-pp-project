@@ -1,12 +1,17 @@
 // test_bfs_vgc.cpp
 //
-// Tests for bfs_vgc.h: on every graph, for many (tau, depth) settings, its
-// distances must equal bfs_seq's and pass checker.h's certificate, and its
-// statistics must obey the bounds argued in bfs_vgc.h. The suite runs once in
-// a child `test_bfs_vgc --threads <P>` for each P in THREAD_COUNTS; the child
-// sets PARLAY_NUM_THREADS to P before its first ParlayLib call. Cases where
-// bfs_vgc must die run as `test_bfs_vgc --source <n> <s>` (path graph on n
-// vertices), `--tau <t>`, `--depth <d>` or `--too-many`.
+// Tests for bfs_vgc.h and bfs_vgc_hashbag.h: on every graph, for many (tau,
+// depth) settings, the distances must equal bfs_seq's and pass checker.h's
+// certificate, and the statistics must obey the bounds argued in bfs_vgc.h.
+// The suite runs once in a child `test_bfs_vgc --impl <I> --threads <P>` for
+// each implementation I in IMPLS and each P in THREAD_COUNTS: bfs_vgc, which
+// keeps the next frontier in per-worker buffers; bfs_vgc_hashbag, with a hash
+// bag; and bfs_vgc_hashbag with a bag of capacity 300 and first chunk 256, so
+// that it grows over its chunks and refuses entries into the spill buffers on
+// most graphs. The child sets PARLAY_NUM_THREADS to P before its first
+// ParlayLib call. Cases where they must die run as `test_bfs_vgc --impl <I>
+// --source <n> <s>` (path graph on n vertices), `--tau <t>`, `--depth <d>`
+// or `--too-many`.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -24,10 +29,12 @@
 #include "bfs_common.h"
 #include "bfs_seq.h"
 #include "bfs_vgc.h"
+#include "bfs_vgc_hashbag.h"
 #include "checker.h"
 #include "generators.h"
 #include "graph.h"
 #include "graph_testing.h"
+#include "hash_bag.h"
 #include "testing.h"
 
 using vgc::BfsVgcStats;
@@ -59,6 +66,49 @@ static const char* const THREAD_COUNTS[] = {"1", "2", "3", "8"};
 // Seconds that one child may take for the whole suite (sanitizer builds are
 // several times slower than Release).
 static const int SUITE_TIMEOUT_SECONDS = 300;
+
+// The implementations under test, by their --impl name.
+enum class Impl { Buffers, HashBag, SmallBag };
+struct ImplInfo {
+  const char* arg;  // --impl
+  const char* name; // in messages, and the prefix of its errors
+  Impl impl;
+};
+static const ImplInfo IMPLS[] = {
+    {"buffers", "bfs_vgc", Impl::Buffers},
+    {"hashbag", "bfs_vgc_hashbag", Impl::HashBag},
+    {"small-bag", "bfs_vgc_hashbag", Impl::SmallBag}};
+static ImplInfo impl = IMPLS[0]; // the child's --impl
+
+// Sums over a suite, checked at its end: the default bag never refuses an
+// entry on these graphs, the small one must.
+static size_t total_spilled = 0;
+static size_t total_bag_runs = 0;
+
+// The implementation under test: with prm's task parameters if tiny, else
+// through the public function (bfs_vgc or bfs_vgc_hashbag) with tau and depth.
+static parlay::sequence<Dist> run_bfs(const Graph& g, VertexId s,
+                                      vgc::detail::VgcParams prm,
+                                      BfsVgcStats* st, bool tiny = false) {
+  if (impl.impl == Impl::Buffers)
+    return tiny ? vgc::detail::bfs_vgc_run(g, s, prm, st)
+                : vgc::bfs_vgc(g, s, prm.tau, st, prm.depth);
+  total_bag_runs++;
+  if (impl.impl == Impl::HashBag && !tiny) {
+    vgc::HashBagStats bs;
+    auto d = vgc::bfs_vgc_hashbag(g, s, prm.tau, st, prm.depth, &bs);
+    total_spilled += bs.spilled;
+    return d;
+  }
+  vgc::detail::VgcHashBag fr;
+  if (impl.impl == Impl::SmallBag) {
+    fr.capacity = 300;
+    fr.first_chunk = 256;
+  }
+  auto d = vgc::detail::bfs_vgc_with(g, s, prm, st, fr);
+  total_spilled += fr.stats.spilled;
+  return d;
+}
 
 static const size_t TAUS[] = {1, 2, 3, 7, 64, 512, SIZE_MAX};
 static const Dist DEPTHS[] = {1, 2, 5, VGC_DEPTH, VGC_UNCAPPED};
@@ -220,10 +270,10 @@ static bool check_stats(const BfsVgcStats& st, const Truth& t, Setting set,
 // distances against bfs_seq's, the certificate, and the statistics.
 static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
                       const std::string& what) {
-  std::string at = "bfs_vgc " + what + " (s = " + std::to_string(s) +
-                   ", tau = " + show_tau(set.tau) +
-                   ", depth = " + show_depth(set.depth) +
-                   (set.tiny ? ", tiny tasks" : "") + ")";
+  std::string at =
+      std::string(impl.name) + " " + what + " (s = " + std::to_string(s) +
+      ", tau = " + show_tau(set.tau) + ", depth = " + show_depth(set.depth) +
+      (set.tiny ? ", tiny tasks" : "") + ")";
   // Whatever *stats held before must be overwritten.
   BfsVgcStats st;
   st.rounds = st.max_frontier = st.frontier_total = st.expansions = 7;
@@ -234,9 +284,8 @@ static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
   st.max_ahead = {7};
   st.keep_sizes = true;
   parlay::sequence<Dist> got =
-      set.tiny
-          ? vgc::detail::bfs_vgc_run(g, s, {set.tau, set.depth, 64, 1}, &st)
-          : vgc::bfs_vgc(g, s, set.tau, &st, set.depth);
+      set.tiny ? run_bfs(g, s, {set.tau, set.depth, 64, 1}, &st, true)
+               : run_bfs(g, s, {set.tau, set.depth}, &st);
   total_runs++;
   total_decreases += st.decreases;
   total_heavy += st.heavy_expansions;
@@ -265,8 +314,8 @@ static bool check(const Graph& g, VertexId s, const std::string& what,
     for (Setting set : FEW)
       ok = check_one(g, s, t, set, what) && ok;
   }
-  return same_dist(vgc::bfs_vgc(g, s, vgc::VGC_TAU), t.dist,
-                   "bfs_vgc " + what + " with defaults") &&
+  return same_dist(run_bfs(g, s, {vgc::VGC_TAU, VGC_DEPTH}, nullptr), t.dist,
+                   std::string(impl.name) + " " + what + " with defaults") &&
          ok;
 }
 
@@ -329,7 +378,7 @@ static void test_small() {
   st.frontier_sizes = {7};
   st.frontier_low = {7};
   st.max_ahead = {7};
-  vgc::bfs_vgc(g, 5, 1, &st);
+  run_bfs(g, 5, {1, VGC_DEPTH}, &st);
   EXPECT(st.rounds == 5 && st.expansions == 5 && st.edges_examined == 5);
   EXPECT(st.frontier_sizes.empty() && st.frontier_low.empty() &&
          st.max_ahead.empty() && !st.keep_sizes);
@@ -756,13 +805,15 @@ static void test_huge_m() {
   g.edges[big] = 2;
   g.edges[big + 1] = 3;
   BfsVgcStats st;
-  bool ok = same_dist(vgc::bfs_vgc(g, 1, 512, &st), {-1, 0, 1, 2}, "m > 2^32");
+  bool ok = same_dist(run_bfs(g, 1, {512, VGC_DEPTH}, &st), {-1, 0, 1, 2},
+                      "m > 2^32");
   ok = ok && st.rounds == 1 && st.edges_examined == 2;
   EXPECT(ok);
   printf("RAN huge-m: m = 2^32 + 2, %s\n", ok ? "passed" : "FAILED");
 }
 
 static int run_suite(const char* threads) {
+  printf("== %s (--impl %s)\n", impl.name, impl.arg);
   // Before the first ParlayLib call, which starts the scheduler.
   setenv("PARLAY_NUM_THREADS", threads, 1);
   size_t workers = parlay::num_workers();
@@ -787,38 +838,68 @@ static int run_suite(const char* threads) {
   // The cases are built to make waves race and to have heavy vertices.
   EXPECT(total_decreases > 0);
   EXPECT(total_heavy > 0);
+  if (impl.impl == Impl::HashBag)
+    EXPECT(total_spilled == 0 && total_bag_runs > 0);
+  if (impl.impl == Impl::SmallBag)
+    EXPECT(total_spilled > 0);
+  printf("%zu hash-bag runs, %zu entries spilled\n", total_bag_runs,
+         total_spilled);
   return finish();
 }
 
-static void test_bad_args() {
-  expect_fail({"--source", "5", "5"}, "bfs_vgc: source 5 is not < n = 5");
-  expect_fail({"--source", "5", "4294967295"},
-              "bfs_vgc: source 4294967295 is not < n = 5");
-  expect_fail({"--source", "0", "0"}, "bfs_vgc: source 0 is not < n = 0");
-  expect_fail({"--too-many"}, "bfs_vgc: n = 2147483648 is too large for Dist");
-  expect_fail({"--tau", "0"}, "bfs_vgc: tau must be at least 1");
-  expect_fail({"--depth", "0"}, "bfs_vgc: depth must be at least 1");
-  expect_fail({"--depth", "-1"}, "bfs_vgc: depth must be at least 1");
+static void test_bad_args(const ImplInfo& in) {
+  const std::string n = in.name;
+  auto with = [&](std::vector<std::string> args) {
+    args.insert(args.begin(), {"--impl", in.arg});
+    return args;
+  };
+  expect_fail(with({"--source", "5", "5"}), n + ": source 5 is not < n = 5");
+  expect_fail(with({"--source", "5", "4294967295"}),
+              n + ": source 4294967295 is not < n = 5");
+  expect_fail(with({"--source", "0", "0"}), n + ": source 0 is not < n = 0");
+  expect_fail(with({"--too-many"}),
+              n + ": n = 2147483648 is too large for Dist");
+  expect_fail(with({"--tau", "0"}), n + ": tau must be at least 1");
+  expect_fail(with({"--depth", "0"}), n + ": depth must be at least 1");
+  expect_fail(with({"--depth", "-1"}), n + ": depth must be at least 1");
 }
 
 static int child_main(int argc, char** argv) {
+  // Every child is `--impl <I>` followed by the case.
+  if (argc < 3 || strcmp(argv[1], "--impl") != 0) {
+    fprintf(stderr, "unknown arguments\n");
+    return 2;
+  }
+  bool known = false;
+  for (const ImplInfo& in : IMPLS)
+    if (strcmp(argv[2], in.arg) == 0) {
+      impl = in;
+      known = true;
+    }
+  if (!known) {
+    fprintf(stderr, "unknown --impl %s\n", argv[2]);
+    return 2;
+  }
+  argc -= 2;
+  argv += 2;
   if (argc == 3 && strcmp(argv[1], "--threads") == 0)
     return run_suite(argv[2]);
   if (argc == 4 && strcmp(argv[1], "--source") == 0) {
     size_t n = strtoull(argv[2], nullptr, 10);
     auto s = static_cast<VertexId>(strtoull(argv[3], nullptr, 10));
-    auto d = vgc::bfs_vgc(vgc::chain(n), s, vgc::VGC_TAU);
+    auto d = run_bfs(vgc::chain(n), s, {vgc::VGC_TAU, VGC_DEPTH}, nullptr);
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
   if (argc == 3 && strcmp(argv[1], "--tau") == 0) {
-    auto d = vgc::bfs_vgc(vgc::chain(5), 0, strtoull(argv[2], nullptr, 10));
+    auto d = run_bfs(vgc::chain(5), 0,
+                     {strtoull(argv[2], nullptr, 10), VGC_DEPTH}, nullptr);
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
   if (argc == 3 && strcmp(argv[1], "--depth") == 0) {
-    auto d = vgc::bfs_vgc(vgc::chain(5), 0, vgc::VGC_TAU, nullptr,
-                          static_cast<Dist>(atoi(argv[2])));
+    auto d = run_bfs(vgc::chain(5), 0,
+                     {vgc::VGC_TAU, static_cast<Dist>(atoi(argv[2]))}, nullptr);
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
@@ -826,7 +907,7 @@ static int child_main(int argc, char** argv) {
     // Only n is looked at before bfs_vgc must give up.
     Graph g;
     g.n = size_t(1) << 31;
-    auto d = vgc::bfs_vgc(g, 0, vgc::VGC_TAU);
+    auto d = run_bfs(g, 0, {vgc::VGC_TAU, VGC_DEPTH}, nullptr);
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
@@ -838,17 +919,20 @@ int main(int argc, char** argv) {
   if (argc > 1)
     return child_main(argc, argv);
 
-  for (const char* threads : THREAD_COUNTS) {
-    Child c = run_child(self_path(), {"--threads", threads}, "",
-                        SUITE_TIMEOUT_SECONDS);
-    fputs(c.out.c_str(), stdout);
-    fflush(stdout);
-    fputs(c.err.c_str(), stderr);
-    if (c.status != 0)
-      fail("suite with PARLAY_NUM_THREADS=%s: exit status %d", threads,
-           c.status);
-  }
+  for (const ImplInfo& in : IMPLS)
+    for (const char* threads : THREAD_COUNTS) {
+      Child c = run_child(self_path(), {"--impl", in.arg, "--threads", threads},
+                          "", SUITE_TIMEOUT_SECONDS);
+      fputs(c.out.c_str(), stdout);
+      fflush(stdout);
+      fputs(c.err.c_str(), stderr);
+      if (c.status != 0)
+        fail("suite of %s (--impl %s) with PARLAY_NUM_THREADS=%s: exit status "
+             "%d",
+             in.name, in.arg, threads, c.status);
+    }
   printf("expected failures:\n");
-  test_bad_args();
+  for (const ImplInfo& in : IMPLS)
+    test_bad_args(in);
   return finish();
 }

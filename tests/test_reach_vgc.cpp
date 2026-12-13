@@ -1,12 +1,17 @@
 // test_reach_vgc.cpp
 //
-// Tests for reach_vgc.h: on every graph and for every tau in TAUS, reach must
-// be the set that bfs_seq reaches (checker.h reach_mismatch), and the
-// statistics must be consistent with it. The suite runs once in a child
-// `test_reach_vgc --threads <P>` for each P in THREAD_COUNTS; the child sets
-// PARLAY_NUM_THREADS to P before its first ParlayLib call. Cases where
-// reach_vgc must die run as `test_reach_vgc --source <n> <s>` (path graph on
-// n vertices) or `test_reach_vgc --tau-zero`.
+// Tests for reach_vgc.h and reach_vgc_hashbag.h: on every graph and for every
+// tau in TAUS, reach must be the set that bfs_seq reaches (checker.h
+// reach_mismatch), and the statistics must be consistent with it. The suite
+// runs once in a child `test_reach_vgc --threads <P> --impl <I>` for each P in
+// THREAD_COUNTS and each implementation I in IMPLS: reach_vgc, which keeps
+// the next frontier in per-worker buffers; reach_vgc_hashbag, with a hash
+// bag; and reach_vgc_hashbag with a bag of capacity 300 and first chunk 256,
+// so that it grows over its chunks and refuses vertices into the spill
+// buffers on most graphs. The child sets PARLAY_NUM_THREADS to P before its
+// first ParlayLib call. Cases where they must die run as `test_reach_vgc
+// --impl <I> --source <n> <s>` (path graph on n vertices) or `--impl <I>
+// --tau-zero`.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -28,7 +33,9 @@
 #include "generators.h"
 #include "graph.h"
 #include "graph_testing.h"
+#include "hash_bag.h"
 #include "reach_vgc.h"
+#include "reach_vgc_hashbag.h"
 #include "testing.h"
 
 using vgc::Dist;
@@ -52,6 +59,44 @@ using vgc::testing::skip;
 using vgc::testing::symmetric;
 
 static const char* const THREAD_COUNTS[] = {"1", "2", "3", "8"};
+
+// The implementations under test, by their --impl name.
+enum class Impl { Buffers, HashBag, SmallBag };
+struct ImplInfo {
+  const char* arg;  // --impl
+  const char* name; // in messages, and the prefix of its errors
+  Impl impl;
+};
+static const ImplInfo IMPLS[] = {
+    {"buffers", "reach_vgc", Impl::Buffers},
+    {"hashbag", "reach_vgc_hashbag", Impl::HashBag},
+    {"small-bag", "reach_vgc_hashbag", Impl::SmallBag}};
+static ImplInfo impl = IMPLS[0]; // the child's --impl
+
+// Sums over a suite, checked at its end: the default bag never refuses a
+// vertex, the small one must.
+static size_t total_spilled = 0;
+static size_t total_bag_runs = 0;
+
+// The implementation under test, with reach_vgc's arguments.
+static parlay::sequence<Reach> run_reach(const Graph& g, VertexId s, size_t tau,
+                                         ReachStats* st = nullptr) {
+  if (impl.impl == Impl::Buffers)
+    return vgc::reach_vgc(g, s, tau, st);
+  total_bag_runs++;
+  if (impl.impl == Impl::HashBag) {
+    vgc::HashBagStats bs;
+    auto reach = vgc::reach_vgc_hashbag(g, s, tau, st, &bs);
+    total_spilled += bs.spilled;
+    return reach;
+  }
+  vgc::detail::ReachHashBag fr;
+  fr.capacity = 300;
+  fr.first_chunk = 256;
+  auto reach = vgc::detail::reach_vgc_run(g, s, tau, st, fr);
+  total_spilled += fr.stats.spilled;
+  return reach;
+}
 
 // A budget so large that no local search runs out of it.
 static const size_t HUGE_TAU = std::numeric_limits<size_t>::max();
@@ -172,10 +217,10 @@ static bool check(const Graph& g, VertexId s, const std::string& what,
   Expected ex = expected(g, dist);
   bool ok = true;
   for (size_t tau : taus) {
-    std::string at = "reach_vgc " + what + " (s = " + show(s) +
+    std::string at = std::string(impl.name) + " " + what + " (s = " + show(s) +
                      ", tau = " + show_tau(tau) + ")";
     if (plain == Plain::Too) {
-      std::string err = vgc::reach_mismatch(vgc::reach_vgc(g, s, tau), dist);
+      std::string err = vgc::reach_mismatch(run_reach(g, s, tau), dist);
       if (!err.empty()) {
         ok = fail("%s: %s", at.c_str(), err.c_str());
         continue;
@@ -188,7 +233,7 @@ static bool check(const Graph& g, VertexId s, const std::string& what,
     st.edges_examined = st.max_search_edges = 7;
     st.frontier_sizes.push_back(7);
     st.keep_sizes = true;
-    std::string err = vgc::reach_mismatch(vgc::reach_vgc(g, s, tau, &st), dist);
+    std::string err = vgc::reach_mismatch(run_reach(g, s, tau, &st), dist);
     if (!err.empty())
       ok = fail("%s with stats: %s", at.c_str(), err.c_str());
     else if (!check_stats(st, ex, tau, at))
@@ -251,7 +296,7 @@ static void test_small() {
   Graph g = from_edges(6, cycle);
   ReachStats st;
   st.frontier_sizes.push_back(7);
-  vgc::reach_vgc(g, 5, 1, &st);
+  run_reach(g, 5, 1, &st);
   EXPECT(st.rounds == 5 && st.frontier_total == 5 && st.edges_examined == 5);
   EXPECT(st.frontier_sizes.empty() && !st.keep_sizes);
 }
@@ -265,7 +310,7 @@ static void test_paths(bool long_path) {
   for (size_t tau : TAUS) {
     std::string at = "directed path tau " + show_tau(tau);
     ReachStats st;
-    auto reach = vgc::reach_vgc(directed, 0, tau, &st);
+    auto reach = run_reach(directed, 0, tau, &st);
     size_t want = (n - 1) / tau + 1;
     if (st.rounds != want || st.max_frontier != 1 || st.frontier_total != want)
       fail("%s: rounds = %zu, max_frontier = %zu, frontier_total = %zu, "
@@ -325,7 +370,7 @@ static void test_stars() {
   // not expand it; the centre is the second round, split into chunks.
   ReachStats st;
   st.keep_sizes = true;
-  vgc::reach_vgc(star, leaves[7], HUGE_TAU, &st);
+  run_reach(star, leaves[7], HUGE_TAU, &st);
   size_t chunks = (n - 1 + HEAVY - 1) / HEAVY;
   EXPECT(st.rounds == 2 && st.heavy_vertices == 1);
   EXPECT((st.frontier_sizes == std::vector<size_t>{1, 1}));
@@ -348,20 +393,20 @@ static void test_heavy_threshold() {
   check(g, 0, "heavy threshold", Plain::Too);
   ReachStats st;
   st.keep_sizes = true;
-  vgc::reach_vgc(g, 0, HUGE_TAU, &st);
+  run_reach(g, 0, HUGE_TAU, &st);
   EXPECT((st.frontier_sizes == std::vector<size_t>{1, 1}));
   EXPECT(st.heavy_vertices == 1 && st.searches == 3);
   EXPECT(st.max_search_edges == 2 + HEAVY);
 
   // A source of degree exactly HEAVY is light: one search, no chunks.
   check(g, a, "light source", Plain::Too);
-  vgc::reach_vgc(g, a, HUGE_TAU, &st);
+  run_reach(g, a, HUGE_TAU, &st);
   EXPECT(st.rounds == 1 && st.heavy_vertices == 0 && st.searches == 1);
   EXPECT(st.max_search_edges == HEAVY);
 
   // A heavy source: two chunks in the first round, nothing after.
   check(g, b, "heavy source", Plain::Too);
-  vgc::reach_vgc(g, b, HUGE_TAU, &st);
+  run_reach(g, b, HUGE_TAU, &st);
   EXPECT(st.rounds == 1 && st.heavy_vertices == 1 && st.searches == 2);
   EXPECT(st.max_search_edges == HEAVY);
 
@@ -372,7 +417,7 @@ static void test_heavy_threshold() {
     hub.push_back({0, v});
   Graph h = from_edges(2 * HEAVY + 1, hub);
   check(h, 0, "heavy source of degree 2 * HEAVY", Plain::Too);
-  vgc::reach_vgc(h, 0, HUGE_TAU, &st);
+  run_reach(h, 0, HUGE_TAU, &st);
   EXPECT(st.rounds == 1 && st.heavy_vertices == 1 && st.searches == 2);
   EXPECT(st.max_search_edges == HEAVY);
 }
@@ -513,7 +558,7 @@ static void test_huge_m() {
   bool ok = true;
   for (size_t tau : {size_t(1), HUGE_TAU}) {
     ReachStats st;
-    auto reach = vgc::reach_vgc(g, 1, tau, &st);
+    auto reach = run_reach(g, 1, tau, &st);
     ok = ok && reach == parlay::sequence<Reach>{0, 1, 1, 1} &&
          st.edges_examined == 2 && st.rounds == (tau == 1 ? 3 : 1);
   }
@@ -522,6 +567,7 @@ static void test_huge_m() {
 }
 
 static int run_suite(const char* threads, bool long_path) {
+  printf("== %s (--impl %s)\n", impl.name, impl.arg);
   // Before the first ParlayLib call, which starts the scheduler.
   setenv("PARLAY_NUM_THREADS", threads, 1);
   size_t workers = parlay::num_workers();
@@ -537,6 +583,12 @@ static int run_suite(const char* threads, bool long_path) {
   test_random(workers);
   test_disconnected(workers);
   test_huge_m();
+  if (impl.impl == Impl::HashBag)
+    EXPECT(total_spilled == 0 && total_bag_runs > 0);
+  if (impl.impl == Impl::SmallBag)
+    EXPECT(total_spilled > 0);
+  printf("%zu hash-bag runs, %zu vertices spilled\n", total_bag_runs,
+         total_spilled);
   return finish();
 }
 
@@ -550,26 +602,47 @@ static void expect_fail(const std::vector<std::string>& args,
   expect_died(run_child(self_path(), args), shown, 26, want);
 }
 
-static void test_bad_args() {
-  expect_fail({"--source", "5", "5"}, "reach_vgc: source 5 is not < n = 5");
-  expect_fail({"--source", "5", "4294967295"},
-              "reach_vgc: source 4294967295 is not < n = 5");
-  expect_fail({"--source", "0", "0"}, "reach_vgc: source 0 is not < n = 0");
-  expect_fail({"--tau-zero"}, "reach_vgc: tau must be at least 1");
+static void test_bad_args(const ImplInfo& in) {
+  const std::string name = in.name;
+  expect_fail({"--impl", in.arg, "--source", "5", "5"},
+              name + ": source 5 is not < n = 5");
+  expect_fail({"--impl", in.arg, "--source", "5", "4294967295"},
+              name + ": source 4294967295 is not < n = 5");
+  expect_fail({"--impl", in.arg, "--source", "0", "0"},
+              name + ": source 0 is not < n = 0");
+  expect_fail({"--impl", in.arg, "--tau-zero"},
+              name + ": tau must be at least 1");
 }
 
 static int child_main(int argc, char** argv) {
+  // Every child is `--impl <I>` followed by the case.
+  if (argc < 3 || strcmp(argv[1], "--impl") != 0) {
+    fprintf(stderr, "unknown arguments\n");
+    return 2;
+  }
+  bool known = false;
+  for (const ImplInfo& in : IMPLS)
+    if (strcmp(argv[2], in.arg) == 0) {
+      impl = in;
+      known = true;
+    }
+  if (!known) {
+    fprintf(stderr, "unknown --impl %s\n", argv[2]);
+    return 2;
+  }
+  argc -= 2;
+  argv += 2;
   if (argc == 3 && strcmp(argv[1], "--threads") == 0)
     return run_suite(argv[2], strcmp(argv[2], THREAD_COUNTS[0]) == 0);
   if (argc == 4 && strcmp(argv[1], "--source") == 0) {
     size_t n = strtoull(argv[2], nullptr, 10);
     auto s = static_cast<VertexId>(strtoull(argv[3], nullptr, 10));
-    auto reach = vgc::reach_vgc(vgc::chain(n), s, 512);
+    auto reach = run_reach(vgc::chain(n), s, 512);
     printf("returned reach of length %zu\n", reach.size());
     return 0;
   }
   if (argc == 2 && strcmp(argv[1], "--tau-zero") == 0) {
-    auto reach = vgc::reach_vgc(vgc::chain(5), 0, 0);
+    auto reach = run_reach(vgc::chain(5), 0, 0);
     printf("returned reach of length %zu\n", reach.size());
     return 0;
   }
@@ -581,17 +654,20 @@ int main(int argc, char** argv) {
   if (argc > 1)
     return child_main(argc, argv);
 
-  for (const char* threads : THREAD_COUNTS) {
-    Child c = run_child(self_path(), {"--threads", threads}, "",
-                        SUITE_TIMEOUT_SECONDS);
-    fputs(c.out.c_str(), stdout);
-    fflush(stdout);
-    fputs(c.err.c_str(), stderr);
-    if (c.status != 0)
-      fail("suite with PARLAY_NUM_THREADS=%s: exit status %d", threads,
-           c.status);
-  }
+  for (const ImplInfo& in : IMPLS)
+    for (const char* threads : THREAD_COUNTS) {
+      Child c = run_child(self_path(), {"--impl", in.arg, "--threads", threads},
+                          "", SUITE_TIMEOUT_SECONDS);
+      fputs(c.out.c_str(), stdout);
+      fflush(stdout);
+      fputs(c.err.c_str(), stderr);
+      if (c.status != 0)
+        fail("suite of %s (--impl %s) with PARLAY_NUM_THREADS=%s: exit status "
+             "%d",
+             in.name, in.arg, threads, c.status);
+    }
   printf("expected failures:\n");
-  test_bad_args();
+  for (const ImplInfo& in : IMPLS)
+    test_bad_args(in);
   return finish();
 }

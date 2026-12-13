@@ -1,0 +1,23 @@
+host crunchy1; ratio = hash-bag time / existing time (< 1: hash bag faster)
+N: a row is NOISY (other_cpus > 2); !: the two rows' other_cpus
+differ by more than 4 CPUs; (a/b): other_cpus of existing/hash bag
+
+reach-vgc-hashbag / reach-vgc
+  graph                                 1w                   16w                   48w                   64w
+  roadNet-CA_sym        1.10N! ( 7.1/13.6)    1.35N! ( 7.0/18.4)    1.43N! ( 4.7/16.0)    2.54N! ( 6.0/14.6)
+  soc-LiveJournal1      1.24N! (17.1/ 4.6)    1.44N  ( 6.5/ 6.3)    2.10N  ( 5.6/ 6.6)    2.63N  ( 5.9/ 6.2)
+  africa_sym            1.12N  ( 7.2/10.8)    1.19N  ( 6.6/ 8.1)    1.87N  ( 6.6/ 8.5)    0.94N  ( 7.4/ 9.5)
+  north-america_sym     0.98N! ( 5.0/61.6)    1.05N! ( 5.5/34.5)    0.15N! (43.7/15.8)    0.22N! (48.6/ 5.8)
+  grid_1000_100000      1.12N  ( 5.2/ 2.4)    1.30N! ( 6.2/ 2.0)    1.34N! (10.6/ 3.1)    0.56N! ( 6.8/ 2.7)
+  over the 8 ratios without '!': geometric mean 1.46, hash bag faster in 1
+
+bfs-vgc-hashbag / bfs-vgc
+  graph                                 1w                   16w                   48w                   64w
+  roadNet-CA_sym        0.99N! (21.9/15.8)    1.33N! (17.6/10.2)    1.24N  (17.2/18.1)    0.75N  (14.9/13.5)
+  soc-LiveJournal1      1.59N  ( 1.5/ 4.4)    0.86N  ( 7.7/ 9.0)    0.79N  ( 4.5/ 4.6)    0.73N  ( 7.1/ 5.1)
+  africa_sym            1.39N! ( 7.1/46.1)    1.14N! (40.8/27.5)    1.00N! ( 7.7/15.2)    1.38N! ( 6.8/15.0)
+  north-america_sym     1.19N  ( 5.4/ 5.1)    1.15N  ( 6.2/ 6.3)    1.10N  ( 6.9/ 6.3)    1.05N  ( 7.0/ 7.6)
+  grid_1000_100000      1.58   ( 2.0/ 1.9)    1.25N  ( 2.0/ 3.3)    1.13N  ( 2.6/ 3.2)    1.12N  ( 2.9/ 3.2)
+  over the 14 ratios without '!': geometric mean 1.08, hash bag faster in 4
+
+no hash-bag row spilled (160 rows, spilled=0 in each)

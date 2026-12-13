@@ -40,6 +40,7 @@
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "hash_bag.h"
 #include "reach_frontier.h"
 #include "reach_seq.h"
 #include "reach_vgc.h"
@@ -77,6 +78,20 @@ static const char* const BENCH_KEYS[] = {
 
 static constexpr size_t DEFAULT_TAU = 512;
 
+// reach_vgc_hashbag and bfs_vgc_hashbag, compiled in apps/bench_hashbag.cpp:
+// in this file, their instantiations of reach_vgc's and bfs_vgc's templates
+// changed GCC's inlining in the instantiations of reach-vgc and bfs-vgc
+// (claim_targets was no longer inlined into local_search), whose machine
+// code must stay as it was before the variants existed.
+parlay::sequence<Reach> bench_reach_vgc_hashbag(const Graph& g, VertexId s,
+                                                size_t tau,
+                                                vgc::ReachStats* stats,
+                                                vgc::HashBagStats* bag_stats);
+parlay::sequence<Dist> bench_bfs_vgc_hashbag(const Graph& g, VertexId s,
+                                             size_t tau, Dist depth,
+                                             vgc::BfsVgcStats* stats,
+                                             vgc::HashBagStats* bag_stats);
+
 // A statistic that an implementation reports about its run, printed as
 // `key value` after timing. A plain number, so that setting it costs nothing
 // in the timed region.
@@ -84,7 +99,7 @@ struct ImplStat {
   const char* key = nullptr; // nullptr: unused entry
   uint64_t value = 0;
 };
-using ImplStats = std::array<ImplStat, 8>;
+using ImplStats = std::array<ImplStat, 10>;
 
 // The command-line parameters of an implementation, the same for every call.
 struct ImplParams {
@@ -188,6 +203,46 @@ static constexpr Impl IMPLS[] = {
                  {"capped", st.capped},
                  {"deferred", st.deferred},
                  {"stale", st.stale}}};
+       return dist;
+     },
+     nullptr},
+    {"reach-vgc-hashbag",
+     "reach-vgc with a hash-bag frontier (reach_vgc_hashbag); takes --tau",
+     false, true, false, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams& params,
+        ImplStats& stats) {
+       vgc::ReachStats st;
+       vgc::HashBagStats bst;
+       parlay::sequence<Reach> reach =
+           bench_reach_vgc_hashbag(g, s, params.tau, &st, &bst);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"frontier_total", st.frontier_total},
+                 {"edges_examined", st.edges_examined},
+                 {"budget_stops", st.budget_stops},
+                 {"max_search_edges", st.max_search_edges},
+                 {"bag_slots", bst.slots_scanned},
+                 {"spilled", bst.spilled}}};
+       return reach;
+     }},
+    {"bfs-vgc-hashbag", "bfs-vgc with a hash-bag frontier (bfs_vgc_hashbag)",
+     false, true, true,
+     [](const Graph& g, VertexId s, const ImplParams& params,
+        ImplStats& stats) {
+       vgc::BfsVgcStats st;
+       vgc::HashBagStats bst;
+       parlay::sequence<Dist> dist =
+           bench_bfs_vgc_hashbag(g, s, params.tau, params.depth, &st, &bst);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"edges_examined", st.edges_examined},
+                 {"expansions", st.expansions},
+                 {"decreases", st.decreases},
+                 {"capped", st.capped},
+                 {"deferred", st.deferred},
+                 {"stale", st.stale},
+                 {"bag_slots", bst.slots_scanned},
+                 {"spilled", bst.spilled}}};
        return dist;
      },
      nullptr},
@@ -346,7 +401,7 @@ static constexpr Impl TEST_IMPLS[] = {
 
 static void list_impls() {
   for (const Impl& impl : IMPLS)
-    printf("%-14s %s\n", impl.name, impl.description);
+    printf("%-17s %s\n", impl.name, impl.description);
 }
 
 // The entry of IMPLS or TEST_IMPLS called name; dies with the valid names if

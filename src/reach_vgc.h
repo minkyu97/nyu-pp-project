@@ -85,9 +85,11 @@ inline size_t claim_targets(Reach* reach, const VertexId* adj, EdgeId lo,
 // expands the vertices it claimed in FIFO order until it has claimed tau
 // vertices. Every vertex it claimed but did not expand goes to the next
 // frontier: those left in the queue when the budget runs out, and heavy ones,
-// which it never expands.
+// which it never expands. W is ReachWorker, or a type derived from it whose
+// own member `next` takes them (reach_vgc_hashbag.h).
+template <typename W>
 inline void local_search(const EdgeId* off, const VertexId* adj, Reach* reach,
-                         size_t tau, EdgeId lo, EdgeId hi, ReachWorker& w) {
+                         size_t tau, EdgeId lo, EdgeId hi, W& w) {
   std::vector<VertexId>& q = w.queue;
   q.clear();
   size_t claimed = claim_targets(reach, adj, lo, hi, q);
@@ -112,44 +114,58 @@ inline void local_search(const EdgeId* off, const VertexId* adj, Reach* reach,
   w.max_search_edges = std::max(w.max_search_edges, edges);
 }
 
-} // namespace detail
+// The frontier container of reach_vgc: per-worker buffers (ReachWorker::next),
+// concatenated after each round. A frontier policy F of reach_vgc_run has
+//  - F::Worker, ReachWorker or a type derived from it: during a round,
+//    local_search puts the vertices for the next frontier into w.next with
+//    push_back(x) and insert(w.next.end(), first, last). A derived worker may
+//    declare its own `next` of another type with these two operations
+//    (reach_vgc_hashbag.h); ReachWorker::next is then free for other uses.
+//    (local_search's text is the same as before the policy existed, so that
+//    reach_vgc compiles to the same machine code.)
+//  - SOURCE_ERROR and TAU_ERROR, the messages for a bad s or tau, which name
+//    the public function;
+//  - init(g, workers), called once before the first round;
+//  - take(workers), called after each round, which returns every vertex
+//    added since the last call, each once, and empties the container.
+// reach_vgc_hashbag.h has the other one, ReachHashBag.
+struct ReachBuffers {
+  using Worker = ReachWorker;
+  static constexpr const char* SOURCE_ERROR = "reach_vgc: source ";
+  static constexpr const char* TAU_ERROR = "reach_vgc: tau must be at least 1";
+  void init(const Graph&, std::vector<Worker>&) {}
+  parlay::sequence<VertexId> take(std::vector<Worker>& workers) {
+    auto next = parlay::flatten(parlay::tabulate(workers.size(), [&](size_t i) {
+      return parlay::make_slice(workers[i].next);
+    }));
+    for (ReachWorker& w : workers)
+      w.next.clear();
+    return next;
+  }
+};
 
-// The vertices reachable from s in g: reach[v] is 1 if v is reachable and 0
-// if not. Round-synchronous like bfs_frontier, but each frontier vertex
-// starts a sequential local search (detail::local_search) that claims up to
-// about tau vertices (reach_claim, so each vertex has exactly one claimer)
-// instead of only its out-neighbors; whatever a search claimed but could not
-// expand within its budget is the next frontier, gathered from per-worker
-// buffers. tau = 1 gives the BFS levels as frontiers; a huge tau gives one
-// sequential search, apart from the vertices of degree above
-// detail::VGC_HEAVY_DEGREE. Dies if s is not a vertex or tau is 0. If stats is
-// not null, *stats is overwritten with the statistics of the run, keeping
-// keep_sizes.
-//
-// Correctness: a vertex is claimed only through an edge from a claimed
-// vertex, starting at s, so only reachable vertices are set. Conversely, a
-// claimed vertex is never lost: its claimer either expands it (scans all its
-// out-edges, possibly in chunks) in the same round or puts it in the next
-// frontier, and every frontier vertex is expanded in the following round,
-// whatever the budget. When the frontier is empty, every claimed vertex has
-// been expanded, so the claimed set contains s and is closed under out-edges:
-// it contains every reachable vertex.
-inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
-                                         ReachStats* stats = nullptr) {
-  using detail::ReachWorker;
+// reach_vgc with the next frontier built by fr (see ReachBuffers). Not
+// inlined, as reach_vgc was not before it became this template, so that the
+// callers' code stays as it was.
+template <typename Frontier>
+[[gnu::noinline]] inline parlay::sequence<Reach>
+reach_vgc_run(const Graph& g, VertexId s, size_t tau, ReachStats* stats,
+              Frontier& fr) {
+  using Worker = typename Frontier::Worker;
   if (s >= g.n)
-    die("reach_vgc: source " + std::to_string(s) +
+    die(Frontier::SOURCE_ERROR + std::to_string(s) +
         " is not < n = " + std::to_string(g.n));
   if (tau == 0)
-    die("reach_vgc: tau must be at least 1");
+    die(Frontier::TAU_ERROR);
   parlay::sequence<Reach> reach(g.n, Reach{0});
   reach[s] = 1;
   const EdgeId* off = g.offsets.data();
   const VertexId* adj = g.edges.data();
   Reach* r = reach.data();
 
-  std::vector<ReachWorker> workers(parlay::num_workers());
-  ReachWorker* ws = workers.data();
+  std::vector<Worker> workers(parlay::num_workers());
+  fr.init(g, workers);
+  Worker* ws = workers.data();
   ReachStats st;
   st.keep_sizes = stats != nullptr && stats->keep_sizes;
   parlay::sequence<VertexId> frontier(1, s);
@@ -157,18 +173,20 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
     const VertexId* f = frontier.data();
     parlay::parallel_for(0, frontier.size(), [=](size_t i) {
       EdgeId lo = off[f[i]], hi = off[f[i] + 1];
-      if (hi - lo <= detail::VGC_HEAVY_DEGREE) {
-        detail::local_search(off, adj, r, tau, lo, hi, ws[parlay::worker_id()]);
+      if (hi - lo <= VGC_HEAVY_DEGREE) {
+        local_search(off, adj, r, tau, lo, hi, ws[parlay::worker_id()]);
         return;
       }
       ws[parlay::worker_id()].heavy_vertices++;
-      constexpr EdgeId chunk = detail::VGC_HEAVY_DEGREE;
+      // static: GCC captures a constexpr local in the lambda below when this
+      // is a template (it did not when reach_vgc was a plain function).
+      static constexpr EdgeId CHUNK = VGC_HEAVY_DEGREE;
       parlay::parallel_for(
-          0, (hi - lo + chunk - 1) / chunk,
+          0, (hi - lo + CHUNK - 1) / CHUNK,
           [=](size_t c) {
-            EdgeId b = lo + c * chunk;
-            detail::local_search(off, adj, r, tau, b, std::min(hi, b + chunk),
-                                 ws[parlay::worker_id()]);
+            EdgeId b = lo + c * CHUNK;
+            local_search(off, adj, r, tau, b, std::min(hi, b + CHUNK),
+                         ws[parlay::worker_id()]);
           },
           1);
     });
@@ -186,15 +204,41 @@ inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
       st.max_search_edges = std::max(st.max_search_edges, w.max_search_edges);
       w.edges = w.searches = w.budget_stops = w.heavy_vertices = 0;
     }
-    frontier = parlay::flatten(parlay::tabulate(workers.size(), [&](size_t i) {
-      return parlay::make_slice(workers[i].next);
-    }));
-    for (ReachWorker& w : workers)
-      w.next.clear();
+    frontier = fr.take(workers);
   }
   if (stats != nullptr)
     *stats = std::move(st);
   return reach;
+}
+
+} // namespace detail
+
+// The vertices reachable from s in g: reach[v] is 1 if v is reachable and 0
+// if not. Round-synchronous like bfs_frontier, but each frontier vertex
+// starts a sequential local search (detail::local_search) that claims up to
+// about tau vertices (reach_claim, so each vertex has exactly one claimer)
+// instead of only its out-neighbors; whatever a search claimed but could not
+// expand within its budget is the next frontier, gathered from per-worker
+// buffers (detail::ReachBuffers). tau = 1 gives the BFS levels as frontiers;
+// a huge tau gives one sequential search, apart from the vertices of degree
+// above detail::VGC_HEAVY_DEGREE. Dies if s is not a vertex or tau is 0. If
+// stats is not null, *stats is overwritten with the statistics of the run,
+// keeping keep_sizes.
+//
+// Correctness: a vertex is claimed only through an edge from a claimed
+// vertex, starting at s, so only reachable vertices are set. Conversely, a
+// claimed vertex is never lost: its claimer either expands it (scans all its
+// out-edges, possibly in chunks) in the same round or puts it in the next
+// frontier, and every frontier vertex is expanded in the following round,
+// whatever the budget. When the frontier is empty, every claimed vertex has
+// been expanded, so the claimed set contains s and is closed under out-edges:
+// it contains every reachable vertex. Of the frontier container this uses
+// only that take() returns, after each round, every vertex put into it during
+// the round; reach_vgc_hashbag (reach_vgc_hashbag.h) relies on the same.
+inline parlay::sequence<Reach> reach_vgc(const Graph& g, VertexId s, size_t tau,
+                                         ReachStats* stats = nullptr) {
+  detail::ReachBuffers fr;
+  return detail::reach_vgc_run(g, s, tau, stats, fr);
 }
 
 } // namespace vgc

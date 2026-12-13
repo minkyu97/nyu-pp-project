@@ -1,0 +1,485 @@
+hashbag_sweep.sh: host crunchy1, rev f5a12c0
+  impls: seq reach-seq reach-vgc reach-vgc-hashbag bfs-vgc bfs-vgc-hashbag
+  graphs: roadNet-CA_sym soc-LiveJournal1 africa_sym north-america_sym grid_1000_100000
+  threads: 1 2 4 8 16 32 48 64  warmup 2  repeat 5  passes 2 (pass 2 reversed)
+  uptime:  10:12:56 up 9 days, 14:54,  4 users,  load average: 8.58, 6.60, 4.51
+
+==== pass 1: results/hashbag-p1-crunchy1.csv
+sweep hashbag-p1-crunchy1
+host crunchy1.cims.nyu.edu  rev f5a12c0  bench /scratch/ml10160/vgc-work/hashbag/build/release/bench
+started 2026-12-13T15:12:56Z
+impls: seq reach-seq reach-vgc reach-vgc-hashbag bfs-vgc bfs-vgc-hashbag
+graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/north-america_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 2 4 8 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 170
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:12:56 up 9 days, 14:54,  4 users,  load average: 8.58, 6.60, 4.51
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  3583467 pa2896    20   0 1170140 642144  17132 S  68.5   0.2  19:27.16 python
+   130892 sc8152    20   0 6886708   1.0g 142912 R  57.7   0.4   1207:50 claude
+  3774425 pa2896    20   0  928928  75888  29680 S  55.9   0.0   0:02.53 ffmpeg
+  3159371 root      20   0 2360188 511432 144928 S  22.5   0.2   3686:26 pmd
+  3773942 sc8152    20   0  221720   2952   2092 D  22.5   0.0   0:04.10 du
+  3160762 root      20   0  665632  51840  22712 S   9.9   0.0 908:48.94 BESClient
+NOTE: 1-minute load average is 8.58 before the sweep; others may be running jobs (see other_cpus per run)
+seq            roadNet-CA_sym       threads 1   min 0.099594s  avg 0.104542s  other_cpus 5.59  check ok
+reach-seq      roadNet-CA_sym       threads 1   min 0.078771s  avg 0.080357s  other_cpus 5.05  check ok
+reach-vgc      roadNet-CA_sym       threads 1   min 0.130594s  avg 0.135182s  other_cpus 7.13  check ok
+reach-vgc      roadNet-CA_sym       threads 2   min 0.073535s  avg 0.075837s  other_cpus 5.88  check ok
+reach-vgc      roadNet-CA_sym       threads 4   min 0.040722s  avg 0.042481s  other_cpus 4.77  check ok
+reach-vgc      roadNet-CA_sym       threads 8   min 0.027292s  avg 0.028168s  other_cpus 6.81  check ok
+reach-vgc      roadNet-CA_sym       threads 16  min 0.018090s  avg 0.018493s  other_cpus 6.98  check ok
+reach-vgc      roadNet-CA_sym       threads 32  min 0.014028s  avg 0.014745s  other_cpus 7.13  check ok
+reach-vgc      roadNet-CA_sym       threads 48  min 0.013437s  avg 0.013792s  other_cpus 4.72  check ok
+reach-vgc      roadNet-CA_sym       threads 64  min 0.016696s  avg 0.034486s  other_cpus 6.01  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 1   min 0.144038s  avg 0.148015s  other_cpus 13.59  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 2   min 0.099434s  avg 0.101750s  other_cpus 16.82  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 4   min 0.066430s  avg 0.067682s  other_cpus 17.23  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 8   min 0.040041s  avg 0.042251s  other_cpus 18.77  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 16  min 0.024418s  avg 0.024699s  other_cpus 18.43  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 32  min 0.019697s  avg 0.022114s  other_cpus 17.61  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 48  min 0.019251s  avg 0.030464s  other_cpus 15.97  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 64  min 0.042446s  avg 0.061937s  other_cpus 14.62  check ok
+bfs-vgc        roadNet-CA_sym       threads 1   min 0.195777s  avg 0.202278s  other_cpus 21.89  check ok
+bfs-vgc        roadNet-CA_sym       threads 2   min 0.109536s  avg 0.111204s  other_cpus 10.61  check ok
+bfs-vgc        roadNet-CA_sym       threads 4   min 0.067295s  avg 0.068867s  other_cpus 13.83  check ok
+bfs-vgc        roadNet-CA_sym       threads 8   min 0.042361s  avg 0.043727s  other_cpus 17.32  check ok
+bfs-vgc        roadNet-CA_sym       threads 16  min 0.029518s  avg 0.031606s  other_cpus 17.64  check ok
+bfs-vgc        roadNet-CA_sym       threads 32  min 0.026844s  avg 0.027384s  other_cpus 17.31  check ok
+bfs-vgc        roadNet-CA_sym       threads 48  min 0.027398s  avg 0.030757s  other_cpus 17.19  check ok
+bfs-vgc        roadNet-CA_sym       threads 64  min 0.049745s  avg 0.058480s  other_cpus 14.93  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 1   min 0.194033s  avg 0.198061s  other_cpus 15.80  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 2   min 0.147571s  avg 0.152726s  other_cpus 16.82  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 4   min 0.086088s  avg 0.088033s  other_cpus 18.20  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 8   min 0.055028s  avg 0.056909s  other_cpus 19.32  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 16  min 0.039369s  avg 0.041043s  other_cpus 10.17  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 32  min 0.031141s  avg 0.032539s  other_cpus 13.57  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 48  min 0.033995s  avg 0.041953s  other_cpus 18.11  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 64  min 0.037202s  avg 0.046537s  other_cpus 13.54  check ok
+seq            soc-LiveJournal1     threads 1   min 1.048791s  avg 1.157680s  other_cpus 16.71  check ok
+reach-seq      soc-LiveJournal1     threads 1   min 0.831150s  avg 0.893355s  other_cpus 15.04  check ok
+reach-vgc      soc-LiveJournal1     threads 1   min 1.021868s  avg 1.235436s  other_cpus 17.12  check ok
+reach-vgc      soc-LiveJournal1     threads 2   min 1.043710s  avg 1.093117s  other_cpus 18.05  check ok
+reach-vgc      soc-LiveJournal1     threads 4   min 0.445780s  avg 0.469229s  other_cpus 7.63  check ok
+reach-vgc      soc-LiveJournal1     threads 8   min 0.237309s  avg 0.239682s  other_cpus 5.91  check ok
+reach-vgc      soc-LiveJournal1     threads 16  min 0.141642s  avg 0.143459s  other_cpus 6.52  check ok
+reach-vgc      soc-LiveJournal1     threads 32  min 0.089758s  avg 0.090537s  other_cpus 7.00  check ok
+reach-vgc      soc-LiveJournal1     threads 48  min 0.062527s  avg 0.062631s  other_cpus 5.59  check ok
+reach-vgc      soc-LiveJournal1     threads 64  min 0.060444s  avg 0.076446s  other_cpus 5.93  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 1   min 1.265861s  avg 1.432651s  other_cpus 4.57  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 2   min 1.046174s  avg 1.096531s  other_cpus 4.56  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 4   min 0.540480s  avg 0.566612s  other_cpus 6.53  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 8   min 0.359574s  avg 0.366562s  other_cpus 5.78  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 16  min 0.204616s  avg 0.207933s  other_cpus 6.32  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 32  min 0.148255s  avg 0.151642s  other_cpus 5.76  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 48  min 0.131258s  avg 0.134946s  other_cpus 6.63  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 64  min 0.158678s  avg 0.165599s  other_cpus 6.22  check ok
+bfs-vgc        soc-LiveJournal1     threads 1   min 1.000255s  avg 1.114922s  other_cpus 6.14  check ok
+bfs-vgc        soc-LiveJournal1     threads 2   min 0.978259s  avg 1.069284s  other_cpus 5.78  check ok
+bfs-vgc        soc-LiveJournal1     threads 4   min 0.765474s  avg 0.842019s  other_cpus 7.23  check ok
+bfs-vgc        soc-LiveJournal1     threads 8   min 0.521253s  avg 0.576786s  other_cpus 6.95  check ok
+bfs-vgc        soc-LiveJournal1     threads 16  min 0.288950s  avg 0.323352s  other_cpus 8.02  check ok
+bfs-vgc        soc-LiveJournal1     threads 32  min 0.220421s  avg 0.237953s  other_cpus 6.79  check ok
+bfs-vgc        soc-LiveJournal1     threads 48  min 0.205835s  avg 0.221742s  other_cpus 7.96  check ok
+bfs-vgc        soc-LiveJournal1     threads 64  min 0.191692s  avg 0.205563s  other_cpus 7.07  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 1   min 1.635037s  avg 1.677688s  other_cpus 5.84  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 2   min 0.980439s  avg 1.040149s  other_cpus 6.73  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 4   min 0.486637s  avg 0.561958s  other_cpus 6.53  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 8   min 0.285698s  avg 0.311479s  other_cpus 7.14  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 16  min 0.231818s  avg 0.245900s  other_cpus 9.01  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 32  min 0.188573s  avg 0.219841s  other_cpus 6.94  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 48  min 0.199425s  avg 0.206759s  other_cpus 8.23  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 64  min 0.154051s  avg 0.165831s  other_cpus 6.20  check ok
+seq            africa_sym           threads 1   min 4.967421s  avg 5.314701s  other_cpus 6.59  check ok
+reach-seq      africa_sym           threads 1   min 3.085238s  avg 3.177299s  other_cpus 7.89  check ok
+reach-vgc      africa_sym           threads 1   min 8.979291s  avg 10.298414s  other_cpus 8.01  check ok
+reach-vgc      africa_sym           threads 2   min 3.975581s  avg 4.230273s  other_cpus 6.42  check ok
+reach-vgc      africa_sym           threads 4   min 2.591581s  avg 2.617339s  other_cpus 5.90  check ok
+reach-vgc      africa_sym           threads 8   min 1.443723s  avg 1.483982s  other_cpus 5.31  check ok
+reach-vgc      africa_sym           threads 16  min 0.731986s  avg 0.756547s  other_cpus 6.56  check ok
+reach-vgc      africa_sym           threads 32  min 0.444220s  avg 0.456942s  other_cpus 5.91  check ok
+reach-vgc      africa_sym           threads 48  min 0.338744s  avg 0.350465s  other_cpus 6.59  check ok
+reach-vgc      africa_sym           threads 64  min 0.862591s  avg 0.964604s  other_cpus 7.40  check ok
+reach-vgc-hashbag africa_sym           threads 1   min 8.374818s  avg 8.429018s  other_cpus 10.85  check ok
+reach-vgc-hashbag africa_sym           threads 2   min 5.501615s  avg 5.683824s  other_cpus 16.78  check ok
+reach-vgc-hashbag africa_sym           threads 4   min 3.163812s  avg 3.349011s  other_cpus 18.61  check ok
+reach-vgc-hashbag africa_sym           threads 8   min 1.677000s  avg 1.687608s  other_cpus 15.10  check ok
+reach-vgc-hashbag africa_sym           threads 16  min 0.872094s  avg 0.880224s  other_cpus 8.05  check ok
+reach-vgc-hashbag africa_sym           threads 32  min 0.519930s  avg 0.525967s  other_cpus 8.80  check ok
+reach-vgc-hashbag africa_sym           threads 48  min 0.632118s  avg 0.661424s  other_cpus 8.54  check ok
+reach-vgc-hashbag africa_sym           threads 64  min 0.806553s  avg 0.838848s  other_cpus 9.47  check ok
+bfs-vgc        africa_sym           threads 1   min 6.015498s  avg 6.365628s  other_cpus 7.06  check ok
+bfs-vgc        africa_sym           threads 2   min 3.270974s  avg 3.358435s  other_cpus 7.02  check ok
+bfs-vgc        africa_sym           threads 4   min 2.443939s  avg 2.488706s  other_cpus 8.02  check ok
+bfs-vgc        africa_sym           threads 8   min 1.296871s  avg 1.335471s  other_cpus 8.01  check ok
+bfs-vgc        africa_sym           threads 16  min 0.841005s  avg 0.864417s  other_cpus 7.02  check ok
+bfs-vgc        africa_sym           threads 32  min 0.529505s  avg 0.551477s  other_cpus 8.97  check ok
+bfs-vgc        africa_sym           threads 48  min 0.557108s  avg 0.607497s  other_cpus 7.69  check ok
+bfs-vgc        africa_sym           threads 64  min 0.643360s  avg 0.712195s  other_cpus 6.80  check ok
+bfs-vgc-hashbag africa_sym           threads 1   min 8.973367s  avg 9.099848s  other_cpus 6.77  check ok
+bfs-vgc-hashbag africa_sym           threads 2   min 5.833379s  avg 6.477837s  other_cpus 6.39  check ok
+bfs-vgc-hashbag africa_sym           threads 4   min 3.162373s  avg 3.389594s  other_cpus 7.13  check ok
+bfs-vgc-hashbag africa_sym           threads 8   min 1.849426s  avg 1.936547s  other_cpus 7.85  check ok
+bfs-vgc-hashbag africa_sym           threads 16  min 0.964302s  avg 0.984435s  other_cpus 7.74  check ok
+bfs-vgc-hashbag africa_sym           threads 32  min 0.602902s  avg 0.627404s  other_cpus 16.16  check ok
+bfs-vgc-hashbag africa_sym           threads 48  min 0.556151s  avg 0.622731s  other_cpus 15.15  check ok
+bfs-vgc-hashbag africa_sym           threads 64  min 0.887640s  avg 0.978925s  other_cpus 15.00  check ok
+seq            north-america_sym    threads 1   min 23.092279s  avg 24.602543s  other_cpus 12.97  check ok
+reach-seq      north-america_sym    threads 1   min 20.037362s  avg 20.609291s  other_cpus 5.70  check ok
+reach-vgc      north-america_sym    threads 1   min 30.567685s  avg 31.693918s  other_cpus 4.97  check ok
+reach-vgc      north-america_sym    threads 2   min 16.025832s  avg 17.907659s  other_cpus 6.57  check ok
+reach-vgc      north-america_sym    threads 4   min 8.632375s  avg 9.139499s  other_cpus 5.73  check ok
+reach-vgc      north-america_sym    threads 8   min 4.264485s  avg 4.355035s  other_cpus 5.76  check ok
+reach-vgc      north-america_sym    threads 16  min 2.356484s  avg 2.438497s  other_cpus 5.47  check ok
+reach-vgc      north-america_sym    threads 32  min 1.307352s  avg 1.325180s  other_cpus 6.03  check ok
+reach-vgc      north-america_sym    threads 48  min 6.998150s  avg 8.171611s  other_cpus 43.74  check ok
+reach-vgc      north-america_sym    threads 64  min 10.695070s  avg 11.193840s  other_cpus 54.54  check ok
+reach-vgc-hashbag north-america_sym    threads 1   min 50.347719s  avg 55.515900s  other_cpus 61.43  check ok
+reach-vgc-hashbag north-america_sym    threads 2   min 17.690187s  avg 19.850830s  other_cpus 55.97  check ok
+reach-vgc-hashbag north-america_sym    threads 4   min 9.477597s  avg 10.072878s  other_cpus 25.72  check ok
+reach-vgc-hashbag north-america_sym    threads 8   min 5.193487s  avg 5.406529s  other_cpus 25.39  check ok
+reach-vgc-hashbag north-america_sym    threads 16  min 2.665730s  avg 2.797380s  other_cpus 18.46  check ok
+reach-vgc-hashbag north-america_sym    threads 32  min 1.306069s  avg 1.329236s  other_cpus 12.91  check ok
+reach-vgc-hashbag north-america_sym    threads 48  min 1.078407s  avg 1.247620s  other_cpus 15.79  check ok
+reach-vgc-hashbag north-america_sym    threads 64  min 3.060105s  avg 3.277135s  other_cpus 21.02  check ok
+bfs-vgc        north-america_sym    threads 1   min 31.629526s  avg 33.018863s  other_cpus 24.93  check ok
+bfs-vgc        north-america_sym    threads 2   min 16.548222s  avg 17.435633s  other_cpus 20.94  check ok
+bfs-vgc        north-america_sym    threads 4   min 5.499665s  avg 5.800500s  other_cpus 22.65  check ok
+bfs-vgc        north-america_sym    threads 8   min 4.571396s  avg 4.890813s  other_cpus 22.29  check ok
+bfs-vgc        north-america_sym    threads 16  min 2.324541s  avg 2.504757s  other_cpus 24.49  check ok
+bfs-vgc        north-america_sym    threads 32  min 1.716314s  avg 1.933952s  other_cpus 28.77  check ok
+bfs-vgc        north-america_sym    threads 48  min 2.260062s  avg 2.442240s  other_cpus 25.45  check ok
+bfs-vgc        north-america_sym    threads 64  min 4.174258s  avg 4.316389s  other_cpus 30.20  check ok
+bfs-vgc-hashbag north-america_sym    threads 1   min 35.892074s  avg 37.060169s  other_cpus 35.00  check ok
+bfs-vgc-hashbag north-america_sym    threads 2   min 27.868520s  avg 37.641328s  other_cpus 53.37  check ok
+bfs-vgc-hashbag north-america_sym    threads 4   min 11.190241s  avg 12.183696s  other_cpus 43.50  check ok
+bfs-vgc-hashbag north-america_sym    threads 8   min 7.092583s  avg 7.399223s  other_cpus 35.94  check ok
+bfs-vgc-hashbag north-america_sym    threads 16  min 3.935467s  avg 4.245351s  other_cpus 32.58  check ok
+bfs-vgc-hashbag north-america_sym    threads 32  min 1.769956s  avg 1.940703s  other_cpus 28.25  check ok
+bfs-vgc-hashbag north-america_sym    threads 48  min 2.668996s  avg 2.821855s  other_cpus 28.24  check ok
+bfs-vgc-hashbag north-america_sym    threads 64  min 3.162523s  avg 3.764914s  other_cpus 26.97  check ok
+seq            grid_1000_100000     threads 1   min 7.991006s  avg 8.821031s  other_cpus 28.16  check ok
+reach-seq      grid_1000_100000     threads 1   min 5.542857s  avg 5.631695s  other_cpus 10.69  check ok
+reach-vgc      grid_1000_100000     threads 1   min 8.086717s  avg 8.172247s  other_cpus 13.11  check ok
+reach-vgc      grid_1000_100000     threads 2   min 3.737380s  avg 3.853168s  other_cpus 17.31  check ok
+reach-vgc      grid_1000_100000     threads 4   min 2.391958s  avg 2.470963s  other_cpus 17.28  check ok
+reach-vgc      grid_1000_100000     threads 8   min 1.560237s  avg 1.605228s  other_cpus 15.75  check ok
+reach-vgc      grid_1000_100000     threads 16  min 0.999178s  avg 1.022722s  other_cpus 9.27  check ok
+reach-vgc      grid_1000_100000     threads 32  min 0.680079s  avg 0.694164s  other_cpus 10.70  check ok
+reach-vgc      grid_1000_100000     threads 48  min 0.607278s  avg 0.643524s  other_cpus 10.61  check ok
+reach-vgc      grid_1000_100000     threads 64  min 1.620934s  avg 1.833723s  other_cpus 12.17  check ok
+reach-vgc-hashbag grid_1000_100000     threads 1   min 9.395773s  avg 9.701586s  other_cpus 10.44  check ok
+reach-vgc-hashbag grid_1000_100000     threads 2   min 6.540360s  avg 6.771607s  other_cpus 9.37  check ok
+reach-vgc-hashbag grid_1000_100000     threads 4   min 3.509448s  avg 3.744443s  other_cpus 11.03  check ok
+reach-vgc-hashbag grid_1000_100000     threads 8   min 2.156470s  avg 2.281156s  other_cpus 6.41  check ok
+reach-vgc-hashbag grid_1000_100000     threads 16  min 1.226886s  avg 1.269417s  other_cpus 5.92  check ok
+reach-vgc-hashbag grid_1000_100000     threads 32  min 0.918530s  avg 0.943126s  other_cpus 8.34  check ok
+reach-vgc-hashbag grid_1000_100000     threads 48  min 0.935123s  avg 0.968023s  other_cpus 9.77  check ok
+reach-vgc-hashbag grid_1000_100000     threads 64  min 1.496298s  avg 1.629087s  other_cpus 7.63  check ok
+bfs-vgc        grid_1000_100000     threads 1   min 18.973612s  avg 19.124239s  other_cpus 4.63  check ok
+bfs-vgc        grid_1000_100000     threads 2   min 10.057158s  avg 10.849153s  other_cpus 3.11  check ok
+bfs-vgc        grid_1000_100000     threads 4   min 4.469271s  avg 4.661982s  other_cpus 10.55  check ok
+bfs-vgc        grid_1000_100000     threads 8   min 2.632772s  avg 2.806043s  other_cpus 19.95  check ok
+bfs-vgc        grid_1000_100000     threads 16  min 1.640222s  avg 1.725364s  other_cpus 20.70  check ok
+bfs-vgc        grid_1000_100000     threads 32  min 1.087701s  avg 1.192361s  other_cpus 21.84  check ok
+bfs-vgc        grid_1000_100000     threads 48  min 1.396484s  avg 1.740509s  other_cpus 20.27  check ok
+bfs-vgc        grid_1000_100000     threads 64  min 2.742022s  avg 3.393079s  other_cpus 22.02  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 1   min 20.328128s  avg 20.628063s  other_cpus 16.88  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 2   min 12.114585s  avg 12.308259s  other_cpus 4.06  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 4   min 5.760705s  avg 6.070755s  other_cpus 1.85  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 8   min 3.246937s  avg 3.307534s  other_cpus 2.28  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 16  min 1.842984s  avg 1.883181s  other_cpus 2.25  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 32  min 1.196404s  avg 1.274872s  other_cpus 2.86  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 48  min 0.931729s  avg 0.959586s  other_cpus 3.52  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 64  min 1.081081s  avg 1.180963s  other_cpus 3.19  check ok
+run_sweep.sh: 170 runs, all check ok
+  /scratch/ml10160/vgc-work/hashbag/results/hashbag-p1-crunchy1.csv
+  /scratch/ml10160/vgc-work/hashbag/results/hashbag-p1-crunchy1.log
+
+==== pass 2: results/hashbag-p2-crunchy1.csv
+sweep hashbag-p2-crunchy1
+host crunchy1.cims.nyu.edu  rev f5a12c0  bench /scratch/ml10160/vgc-work/hashbag/build/release/bench
+started 2026-12-13T16:46:55Z
+impls: bfs-vgc-hashbag bfs-vgc reach-vgc-hashbag reach-vgc reach-seq seq
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/north-america_sym.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+threads: 64 48 32 16 8 4 2 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 170
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:46:55 up 9 days, 16:28,  5 users,  load average: 27.98, 20.19, 27.05
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  4002013 sc8152    20   0  540080 318264   9528 R  67.6   0.1   1:30.66 python3
+  4003355 sc8152    20   0 3451928 136532  87488 S  27.0   0.1   0:05.39 leanchecker
+  1250354 sc8152    20   0 1303868  91176   8732 S  14.4   0.0   1067:23 python3
+   130892 sc8152    20   0 6886708   1.0g 144836 R   9.9   0.4   1222:22 claude
+  3160762 root      20   0  665632  51840  22712 S   9.9   0.0 919:01.59 BESClient
+  4003685 ml10160   20   0  235712   5708   4068 R   8.1   0.0   0:00.29 top
+NOTE: 1-minute load average is 26.06 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-hashbag grid_1000_100000     threads 64  min 1.162620s  avg 1.324473s  other_cpus 3.38  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 48  min 0.928417s  avg 0.965507s  other_cpus 3.20  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 32  min 1.185590s  avg 1.227704s  other_cpus 3.34  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 16  min 1.796578s  avg 1.859345s  other_cpus 3.29  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 8   min 3.077355s  avg 3.111696s  other_cpus 2.16  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 4   min 5.868833s  avg 6.024035s  other_cpus 1.69  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 2   min 11.320841s  avg 11.389885s  other_cpus 2.45  check ok
+bfs-vgc-hashbag grid_1000_100000     threads 1   min 21.937774s  avg 22.131714s  other_cpus 1.89  check ok
+bfs-vgc        grid_1000_100000     threads 64  min 0.969272s  avg 1.105900s  other_cpus 2.91  check ok
+bfs-vgc        grid_1000_100000     threads 48  min 0.819626s  avg 0.840008s  other_cpus 2.63  check ok
+bfs-vgc        grid_1000_100000     threads 32  min 0.922887s  avg 0.943212s  other_cpus 3.08  check ok
+bfs-vgc        grid_1000_100000     threads 16  min 1.442082s  avg 1.466206s  other_cpus 2.02  check ok
+bfs-vgc        grid_1000_100000     threads 8   min 2.555606s  avg 2.653388s  other_cpus 2.66  check ok
+bfs-vgc        grid_1000_100000     threads 4   min 4.710665s  avg 4.899546s  other_cpus 2.38  check ok
+bfs-vgc        grid_1000_100000     threads 2   min 11.907422s  avg 12.147713s  other_cpus 1.94  check ok
+bfs-vgc        grid_1000_100000     threads 1   min 13.873600s  avg 14.046402s  other_cpus 1.96  check ok
+reach-vgc-hashbag grid_1000_100000     threads 64  min 0.822748s  avg 0.940977s  other_cpus 2.67  check ok
+reach-vgc-hashbag grid_1000_100000     threads 48  min 0.816748s  avg 0.823440s  other_cpus 3.12  check ok
+reach-vgc-hashbag grid_1000_100000     threads 32  min 0.836227s  avg 0.851379s  other_cpus 2.63  check ok
+reach-vgc-hashbag grid_1000_100000     threads 16  min 1.204542s  avg 1.214171s  other_cpus 1.99  check ok
+reach-vgc-hashbag grid_1000_100000     threads 8   min 1.958447s  avg 2.011057s  other_cpus 2.75  check ok
+reach-vgc-hashbag grid_1000_100000     threads 4   min 3.352773s  avg 3.440700s  other_cpus 2.07  check ok
+reach-vgc-hashbag grid_1000_100000     threads 2   min 6.546290s  avg 6.655517s  other_cpus 3.44  check ok
+reach-vgc-hashbag grid_1000_100000     threads 1   min 8.873470s  avg 8.974845s  other_cpus 2.42  check ok
+reach-vgc      grid_1000_100000     threads 64  min 1.457986s  avg 1.710447s  other_cpus 6.81  check ok
+reach-vgc      grid_1000_100000     threads 48  min 0.776862s  avg 0.820278s  other_cpus 7.11  check ok
+reach-vgc      grid_1000_100000     threads 32  min 0.680252s  avg 0.690654s  other_cpus 6.30  check ok
+reach-vgc      grid_1000_100000     threads 16  min 0.927018s  avg 0.944073s  other_cpus 6.25  check ok
+reach-vgc      grid_1000_100000     threads 8   min 1.522139s  avg 1.571593s  other_cpus 5.59  check ok
+reach-vgc      grid_1000_100000     threads 4   min 2.549230s  avg 2.676524s  other_cpus 6.74  check ok
+reach-vgc      grid_1000_100000     threads 2   min 4.241498s  avg 4.390631s  other_cpus 6.53  check ok
+reach-vgc      grid_1000_100000     threads 1   min 7.915297s  avg 8.075475s  other_cpus 5.24  check ok
+reach-seq      grid_1000_100000     threads 1   min 6.723294s  avg 6.788703s  other_cpus 4.59  check ok
+seq            grid_1000_100000     threads 1   min 6.255157s  avg 6.494290s  other_cpus 5.34  check ok
+bfs-vgc-hashbag north-america_sym    threads 64  min 1.539155s  avg 1.729735s  other_cpus 7.56  check ok
+bfs-vgc-hashbag north-america_sym    threads 48  min 1.180351s  avg 1.249634s  other_cpus 6.26  check ok
+bfs-vgc-hashbag north-america_sym    threads 32  min 1.276534s  avg 1.301119s  other_cpus 5.90  check ok
+bfs-vgc-hashbag north-america_sym    threads 16  min 2.002427s  avg 2.092236s  other_cpus 6.29  check ok
+bfs-vgc-hashbag north-america_sym    threads 8   min 3.811973s  avg 3.912139s  other_cpus 5.47  check ok
+bfs-vgc-hashbag north-america_sym    threads 4   min 6.686971s  avg 6.769295s  other_cpus 4.88  check ok
+bfs-vgc-hashbag north-america_sym    threads 2   min 12.542415s  avg 12.725896s  other_cpus 6.33  check ok
+bfs-vgc-hashbag north-america_sym    threads 1   min 26.467899s  avg 26.599630s  other_cpus 5.07  check ok
+bfs-vgc        north-america_sym    threads 64  min 1.467956s  avg 1.592605s  other_cpus 7.01  check ok
+bfs-vgc        north-america_sym    threads 48  min 1.076405s  avg 1.102291s  other_cpus 6.89  check ok
+bfs-vgc        north-america_sym    threads 32  min 1.153739s  avg 1.189955s  other_cpus 6.57  check ok
+bfs-vgc        north-america_sym    threads 16  min 1.748229s  avg 1.774327s  other_cpus 6.25  check ok
+bfs-vgc        north-america_sym    threads 8   min 3.603995s  avg 3.703382s  other_cpus 5.10  check ok
+bfs-vgc        north-america_sym    threads 4   min 6.172070s  avg 6.262538s  other_cpus 5.25  check ok
+bfs-vgc        north-america_sym    threads 2   min 14.511123s  avg 15.571394s  other_cpus 5.01  check ok
+bfs-vgc        north-america_sym    threads 1   min 22.234851s  avg 22.342509s  other_cpus 5.36  check ok
+reach-vgc-hashbag north-america_sym    threads 64  min 1.451576s  avg 1.503405s  other_cpus 5.83  check ok
+reach-vgc-hashbag north-america_sym    threads 48  min 4.327696s  avg 8.242134s  other_cpus 46.86  check ok
+reach-vgc-hashbag north-america_sym    threads 32  min 1.486965s  avg 1.700923s  other_cpus 32.80  check ok
+reach-vgc-hashbag north-america_sym    threads 16  min 2.470824s  avg 2.690382s  other_cpus 34.49  check ok
+reach-vgc-hashbag north-america_sym    threads 8   min 3.972299s  avg 4.245424s  other_cpus 37.74  check ok
+reach-vgc-hashbag north-america_sym    threads 4   min 7.987658s  avg 8.632508s  other_cpus 48.69  check ok
+reach-vgc-hashbag north-america_sym    threads 2   min 13.646158s  avg 17.663407s  other_cpus 57.41  check ok
+reach-vgc-hashbag north-america_sym    threads 1   min 29.821035s  avg 34.666503s  other_cpus 61.59  check ok
+reach-vgc      north-america_sym    threads 64  min 6.646614s  avg 7.677293s  other_cpus 48.61  check ok
+reach-vgc      north-america_sym    threads 48  min 8.132955s  avg 9.105793s  other_cpus 53.56  check ok
+reach-vgc      north-america_sym    threads 32  min 6.653352s  avg 7.601675s  other_cpus 57.03  check ok
+reach-vgc      north-america_sym    threads 16  min 5.482776s  avg 5.996409s  other_cpus 58.36  check ok
+reach-vgc      north-america_sym    threads 8   min 10.364624s  avg 11.681860s  other_cpus 61.16  check ok
+reach-vgc      north-america_sym    threads 4   min 15.215345s  avg 20.801014s  other_cpus 62.10  check ok
+reach-vgc      north-america_sym    threads 2   min 31.314694s  avg 33.237396s  other_cpus 62.24  check ok
+reach-vgc      north-america_sym    threads 1   min 49.896080s  avg 54.959139s  other_cpus 62.84  check ok
+reach-seq      north-america_sym    threads 1   min 19.509180s  avg 21.361731s  other_cpus 48.23  check ok
+seq            north-america_sym    threads 1   min 11.039333s  avg 11.796992s  other_cpus 46.53  check ok
+bfs-vgc-hashbag africa_sym           threads 64  min 2.057600s  avg 2.554471s  other_cpus 33.19  check ok
+bfs-vgc-hashbag africa_sym           threads 48  min 0.976319s  avg 1.236218s  other_cpus 28.54  check ok
+bfs-vgc-hashbag africa_sym           threads 32  min 0.689081s  avg 0.773068s  other_cpus 28.35  check ok
+bfs-vgc-hashbag africa_sym           threads 16  min 0.834275s  avg 0.881400s  other_cpus 27.48  check ok
+bfs-vgc-hashbag africa_sym           threads 8   min 1.585755s  avg 1.631374s  other_cpus 24.25  check ok
+bfs-vgc-hashbag africa_sym           threads 4   min 2.392743s  avg 2.478887s  other_cpus 28.96  check ok
+bfs-vgc-hashbag africa_sym           threads 2   min 5.094191s  avg 5.445602s  other_cpus 42.29  check ok
+bfs-vgc-hashbag africa_sym           threads 1   min 8.376466s  avg 8.720759s  other_cpus 46.08  check ok
+bfs-vgc        africa_sym           threads 64  min 2.509616s  avg 2.818241s  other_cpus 35.90  check ok
+bfs-vgc        africa_sym           threads 48  min 1.707112s  avg 2.125133s  other_cpus 40.20  check ok
+bfs-vgc        africa_sym           threads 32  min 1.027514s  avg 1.407500s  other_cpus 44.01  check ok
+bfs-vgc        africa_sym           threads 16  min 0.729064s  avg 0.876624s  other_cpus 40.75  check ok
+bfs-vgc        africa_sym           threads 8   min 1.260354s  avg 1.351894s  other_cpus 46.56  check ok
+bfs-vgc        africa_sym           threads 4   min 2.489366s  avg 2.642140s  other_cpus 43.24  check ok
+bfs-vgc        africa_sym           threads 2   min 4.331608s  avg 4.653719s  other_cpus 35.59  check ok
+bfs-vgc        africa_sym           threads 1   min 7.317726s  avg 7.964197s  other_cpus 41.57  check ok
+reach-vgc-hashbag africa_sym           threads 64  min 3.211850s  avg 3.695069s  other_cpus 41.89  check ok
+reach-vgc-hashbag africa_sym           threads 48  min 2.418052s  avg 2.801153s  other_cpus 44.99  check ok
+reach-vgc-hashbag africa_sym           threads 32  min 1.791807s  avg 2.859633s  other_cpus 49.25  check ok
+reach-vgc-hashbag africa_sym           threads 16  min 3.038288s  avg 3.380916s  other_cpus 58.53  check ok
+reach-vgc-hashbag africa_sym           threads 8   min 1.406684s  avg 1.645386s  other_cpus 50.48  check ok
+reach-vgc-hashbag africa_sym           threads 4   min 2.574163s  avg 3.020509s  other_cpus 44.55  check ok
+reach-vgc-hashbag africa_sym           threads 2   min 3.688044s  avg 3.824284s  other_cpus 37.75  check ok
+reach-vgc-hashbag africa_sym           threads 1   min 8.789768s  avg 9.037632s  other_cpus 38.16  check ok
+reach-vgc      africa_sym           threads 64  min 1.582025s  avg 1.940937s  other_cpus 29.14  check ok
+reach-vgc      africa_sym           threads 48  min 1.086606s  avg 1.358247s  other_cpus 27.83  check ok
+reach-vgc      africa_sym           threads 32  min 0.509327s  avg 0.522532s  other_cpus 26.54  check ok
+reach-vgc      africa_sym           threads 16  min 0.945835s  avg 1.023501s  other_cpus 20.90  check ok
+reach-vgc      africa_sym           threads 8   min 1.216863s  avg 1.304025s  other_cpus 18.15  check ok
+reach-vgc      africa_sym           threads 4   min 2.360361s  avg 2.496567s  other_cpus 9.14  check ok
+reach-vgc      africa_sym           threads 2   min 3.751124s  avg 4.032141s  other_cpus 7.57  check ok
+reach-vgc      africa_sym           threads 1   min 7.485817s  avg 8.148461s  other_cpus 7.16  check ok
+reach-seq      africa_sym           threads 1   min 3.091890s  avg 3.295985s  other_cpus 8.57  check ok
+seq            africa_sym           threads 1   min 4.742774s  avg 5.183820s  other_cpus 5.93  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 64  min 0.140669s  avg 0.161558s  other_cpus 5.07  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 48  min 0.153465s  avg 0.182396s  other_cpus 4.57  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 32  min 0.193259s  avg 0.210344s  other_cpus 2.76  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 16  min 0.231822s  avg 0.238442s  other_cpus 2.23  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 8   min 0.269015s  avg 0.279917s  other_cpus 2.21  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 4   min 0.427609s  avg 0.465842s  other_cpus 2.29  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 2   min 0.773412s  avg 0.790226s  other_cpus 2.51  check ok
+bfs-vgc-hashbag soc-LiveJournal1     threads 1   min 1.594047s  avg 1.713075s  other_cpus 4.41  check ok
+bfs-vgc        soc-LiveJournal1     threads 64  min 0.204656s  avg 0.216822s  other_cpus 5.58  check ok
+bfs-vgc        soc-LiveJournal1     threads 48  min 0.193358s  avg 0.201366s  other_cpus 4.48  check ok
+bfs-vgc        soc-LiveJournal1     threads 32  min 0.226642s  avg 0.234630s  other_cpus 5.27  check ok
+bfs-vgc        soc-LiveJournal1     threads 16  min 0.268979s  avg 0.291825s  other_cpus 7.72  check ok
+bfs-vgc        soc-LiveJournal1     threads 8   min 0.417724s  avg 0.454384s  other_cpus 2.98  check ok
+bfs-vgc        soc-LiveJournal1     threads 4   min 0.715654s  avg 0.768167s  other_cpus 3.84  check ok
+bfs-vgc        soc-LiveJournal1     threads 2   min 0.947546s  avg 0.986824s  other_cpus 1.47  check ok
+bfs-vgc        soc-LiveJournal1     threads 1   min 1.001311s  avg 1.005519s  other_cpus 1.52  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 64  min 0.167613s  avg 0.171801s  other_cpus 3.22  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 48  min 0.174747s  avg 0.175572s  other_cpus 2.66  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 32  min 0.512051s  avg 0.558166s  other_cpus 52.99  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 16  min 0.561478s  avg 0.588215s  other_cpus 58.61  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 8   min 0.276602s  avg 0.440277s  other_cpus 59.77  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 4   min 0.450756s  avg 0.513582s  other_cpus 53.30  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 2   min 0.825188s  avg 0.977595s  other_cpus 48.18  check ok
+reach-vgc-hashbag soc-LiveJournal1     threads 1   min 2.062962s  avg 3.693202s  other_cpus 61.22  check ok
+reach-vgc      soc-LiveJournal1     threads 64  min 0.269164s  avg 0.336039s  other_cpus 48.77  check ok
+reach-vgc      soc-LiveJournal1     threads 48  min 0.259416s  avg 0.288501s  other_cpus 51.52  check ok
+reach-vgc      soc-LiveJournal1     threads 32  min 0.249733s  avg 0.279510s  other_cpus 54.20  check ok
+reach-vgc      soc-LiveJournal1     threads 16  min 0.339343s  avg 0.417232s  other_cpus 57.36  check ok
+reach-vgc      soc-LiveJournal1     threads 8   min 0.334002s  avg 0.465435s  other_cpus 60.47  check ok
+reach-vgc      soc-LiveJournal1     threads 4   min 0.615649s  avg 0.735733s  other_cpus 60.96  check ok
+reach-vgc      soc-LiveJournal1     threads 2   min 1.016535s  avg 1.185695s  other_cpus 61.45  check ok
+reach-vgc      soc-LiveJournal1     threads 1   min 1.764882s  avg 1.897681s  other_cpus 61.86  check ok
+reach-seq      soc-LiveJournal1     threads 1   min 1.107378s  avg 1.261651s  other_cpus 61.54  check ok
+seq            soc-LiveJournal1     threads 1   min 1.327568s  avg 1.487191s  other_cpus 62.73  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 64  min 0.225770s  avg 0.340287s  other_cpus 48.83  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 48  min 0.216218s  avg 0.308388s  other_cpus 51.42  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 32  min 0.191809s  avg 0.347724s  other_cpus 54.53  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 16  min 0.135598s  avg 0.188773s  other_cpus 57.05  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 8   min 0.108149s  avg 0.134985s  other_cpus 59.23  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 4   min 0.116493s  avg 0.148775s  other_cpus 59.85  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 2   min 0.199051s  avg 0.271945s  other_cpus 61.89  check ok
+bfs-vgc-hashbag roadNet-CA_sym       threads 1   min 0.268315s  avg 0.329668s  other_cpus 62.80  check ok
+bfs-vgc        roadNet-CA_sym       threads 64  min 0.201656s  avg 0.337603s  other_cpus 45.40  check ok
+bfs-vgc        roadNet-CA_sym       threads 48  min 0.190046s  avg 0.304550s  other_cpus 49.23  check ok
+bfs-vgc        roadNet-CA_sym       threads 32  min 0.088511s  avg 0.130585s  other_cpus 49.24  check ok
+bfs-vgc        roadNet-CA_sym       threads 16  min 0.105273s  avg 0.141963s  other_cpus 55.99  check ok
+bfs-vgc        roadNet-CA_sym       threads 8   min 0.070360s  avg 0.110288s  other_cpus 58.56  check ok
+bfs-vgc        roadNet-CA_sym       threads 4   min 0.074447s  avg 0.080164s  other_cpus 60.23  check ok
+bfs-vgc        roadNet-CA_sym       threads 2   min 0.133127s  avg 0.141612s  other_cpus 60.81  check ok
+bfs-vgc        roadNet-CA_sym       threads 1   min 0.232014s  avg 0.265940s  other_cpus 61.48  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 64  min 0.137744s  avg 0.255725s  other_cpus 46.45  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 48  min 0.226006s  avg 0.298215s  other_cpus 48.44  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 32  min 0.144800s  avg 0.224874s  other_cpus 52.66  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 16  min 0.121153s  avg 0.173639s  other_cpus 57.72  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 8   min 0.037552s  avg 0.054954s  other_cpus 58.71  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 4   min 0.074846s  avg 0.110739s  other_cpus 60.57  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 2   min 0.088770s  avg 0.104926s  other_cpus 61.47  check ok
+reach-vgc-hashbag roadNet-CA_sym       threads 1   min 0.186725s  avg 0.293121s  other_cpus 62.17  check ok
+reach-vgc      roadNet-CA_sym       threads 64  min 0.099514s  avg 0.275707s  other_cpus 47.47  check ok
+reach-vgc      roadNet-CA_sym       threads 48  min 0.157904s  avg 0.256748s  other_cpus 49.38  check ok
+reach-vgc      roadNet-CA_sym       threads 32  min 0.067770s  avg 0.110639s  other_cpus 49.99  check ok
+reach-vgc      roadNet-CA_sym       threads 16  min 0.042156s  avg 0.066149s  other_cpus 55.75  check ok
+reach-vgc      roadNet-CA_sym       threads 8   min 0.057182s  avg 0.078224s  other_cpus 58.87  check ok
+reach-vgc      roadNet-CA_sym       threads 4   min 0.052018s  avg 0.075536s  other_cpus 60.40  check ok
+reach-vgc      roadNet-CA_sym       threads 2   min 0.081025s  avg 0.089484s  other_cpus 60.40  check ok
+reach-vgc      roadNet-CA_sym       threads 1   min 0.149760s  avg 0.170922s  other_cpus 62.42  check ok
+reach-seq      roadNet-CA_sym       threads 1   min 0.097695s  avg 0.114950s  other_cpus 62.08  check ok
+seq            roadNet-CA_sym       threads 1   min 0.115164s  avg 0.163480s  other_cpus 61.29  check ok
+run_sweep.sh: 170 runs, all check ok
+  /scratch/ml10160/vgc-work/hashbag/results/hashbag-p2-crunchy1.csv
+  /scratch/ml10160/vgc-work/hashbag/results/hashbag-p2-crunchy1.log
+
+==== bfs-vgc vs bfs-vgc-hashbag: fastest run, and its work
+  graph                  threads impl                  min_s   expansions  decreases      stale   capped deferred
+  africa_sym                   1 bfs-vgc            6.015498     31176034     756874      52208  1004720       95
+  africa_sym                   1 bfs-vgc-hashbag    8.376466     36338802    6158524     291090  1243602       95
+  africa_sym                   2 bfs-vgc            3.270974     31659126    1274207      86449  1033716       95
+  africa_sym                   2 bfs-vgc-hashbag    5.094191     39420516    9385886     436738  1313056       95
+  africa_sym                   4 bfs-vgc            2.443939     32091659    1746816     126525  1057260       95
+  africa_sym                   4 bfs-vgc-hashbag    2.392743     39842812    9888620     517176  1325512       95
+  africa_sym                   8 bfs-vgc            1.260354     32687287    2387284     171365  1087044       95
+  africa_sym                   8 bfs-vgc-hashbag    1.585755     40696685   10859136     633819  1355525       95
+  africa_sym                  16 bfs-vgc            0.729064     33590216    3358664     239816  1136979       95
+  africa_sym                  16 bfs-vgc-hashbag    0.834275     41803474   12063915     731809  1402951       95
+  africa_sym                  32 bfs-vgc            0.529505     34116963    3943582     297987  1155777       95
+  africa_sym                  32 bfs-vgc-hashbag    0.602902     41874799   12230686     827255  1392612       95
+  africa_sym                  48 bfs-vgc            0.557108     34507393    4380577     344552  1172051       95
+  africa_sym                  48 bfs-vgc-hashbag    0.556151     42117594   12552436     906210  1408143       95
+  africa_sym                  64 bfs-vgc            0.643360     35055422    4970974     386920  1202941       95
+  africa_sym                  64 bfs-vgc-hashbag    0.887640     45663687   16227554    1035235  1547952       95
+  grid_1000_100000             1 bfs-vgc           13.873600    110196063   12108285     749744  3837451       66
+  grid_1000_100000             1 bfs-vgc-hashbag   20.328128    131237630   33832821    1432713  4520420       66
+  grid_1000_100000             2 bfs-vgc           10.057158    116541122   18886126    1182526  4139744       66
+  grid_1000_100000             2 bfs-vgc-hashbag   11.320841    130877865   34274872    2234529  4350281       66
+  grid_1000_100000             4 bfs-vgc            4.469271    122150802   24946290    1633010  4382701       66
+  grid_1000_100000             4 bfs-vgc-hashbag    5.760705    130972763   34275357    2140116  4328623       66
+  grid_1000_100000             8 bfs-vgc            2.555606    126897949   30063890    2003463  4549810       66
+  grid_1000_100000             8 bfs-vgc-hashbag    3.077355    127452602   30471145    1856065  4172524       66
+  grid_1000_100000            16 bfs-vgc            1.442082    130215174   33729907    2352255  4689794       66
+  grid_1000_100000            16 bfs-vgc-hashbag    1.796578    127630196   30952280    2159606  4193377       66
+  grid_1000_100000            32 bfs-vgc            0.922887    125942177   29431617    2326962  4428873       66
+  grid_1000_100000            32 bfs-vgc-hashbag    1.185590    124022616   27987951    2802857  4207397       66
+  grid_1000_100000            48 bfs-vgc            0.819626    107732433   10426027    1531116  3656980       66
+  grid_1000_100000            48 bfs-vgc-hashbag    0.928417    105571643    8697518    1963397  3559845       66
+  grid_1000_100000            64 bfs-vgc            0.969272    103304346    5897200    1430376  3475943       66
+  grid_1000_100000            64 bfs-vgc-hashbag    1.081081    106162930    9788931    2463523  3660872       66
+  north-america_sym            1 bfs-vgc           22.234851     88081951    2291518     161598  2851670       48
+  north-america_sym            1 bfs-vgc-hashbag   26.467899    103159636   18100970     893365  3583437       48
+  north-america_sym            2 bfs-vgc           14.511123     89482835    3805184     274380  2945563       48
+  north-america_sym            2 bfs-vgc-hashbag   12.542415    110123603   25419552    1247980  3748232       48
+  north-america_sym            4 bfs-vgc            5.499665     90687594    5110257     374694  3016532       48
+  north-america_sym            4 bfs-vgc-hashbag    6.686971    111482726   27006419    1475724  3813002       48
+  north-america_sym            8 bfs-vgc            3.603995     91762575    6275230     464686  3070366       48
+  north-america_sym            8 bfs-vgc-hashbag    3.811973    114338819   30079322    1692534  3904179       48
+  north-america_sym           16 bfs-vgc            1.748229     93543191    8202458     611298  3160975       48
+  north-america_sym           16 bfs-vgc-hashbag    2.002427    115399140   31310707    1863598  3941038       48
+  north-america_sym           32 bfs-vgc            1.153739     95182518    9999154     768667  3241461       48
+  north-america_sym           32 bfs-vgc-hashbag    1.276534    113864677   30008187    2095541  3840281       48
+  north-america_sym           48 bfs-vgc            1.076405     96210440   11127872     869463  3290141       48
+  north-america_sym           48 bfs-vgc-hashbag    1.180351    116641543   32989683    2300171  3965552       48
+  north-america_sym           64 bfs-vgc            1.467956     98304635   13389808    1037204  3402625       48
+  north-america_sym           64 bfs-vgc-hashbag    1.539155    123446243   40040197    2545985  4241659       48
+  roadNet-CA_sym               1 bfs-vgc            0.195777      2093133     145743       9637    71362       87
+  roadNet-CA_sym               1 bfs-vgc-hashbag    0.194033      2449435     513909      21501    83226       87
+  roadNet-CA_sym               2 bfs-vgc            0.109536      2168076     226527      15478    75979       87
+  roadNet-CA_sym               2 bfs-vgc-hashbag    0.147571      2636110     713278      34195    88864       87
+  roadNet-CA_sym               4 bfs-vgc            0.067295      2259431     324553      22149    79032       87
+  roadNet-CA_sym               4 bfs-vgc-hashbag    0.086088      2750286     840706      47447    92867       87
+  roadNet-CA_sym               8 bfs-vgc            0.042361      2331406     403844      29465    82437       87
+  roadNet-CA_sym               8 bfs-vgc-hashbag    0.055028      2767986     867436      56477    93260       87
+  roadNet-CA_sym              16 bfs-vgc            0.029518      2411097     490959      36889    85773       87
+  roadNet-CA_sym              16 bfs-vgc-hashbag    0.039369      2851169     957913      63771    97253       87
+  roadNet-CA_sym              32 bfs-vgc            0.026844      2494209     583413      46231    89632       87
+  roadNet-CA_sym              32 bfs-vgc-hashbag    0.031141      2836372     951674      72329    98541       87
+  roadNet-CA_sym              48 bfs-vgc            0.027398      2522761     617190      51456    91117       87
+  roadNet-CA_sym              48 bfs-vgc-hashbag    0.033995      2886657    1010642      81012   101210       87
+  roadNet-CA_sym              64 bfs-vgc            0.049745      2570741     670876      57162    94294     1323
+  roadNet-CA_sym              64 bfs-vgc-hashbag    0.037202      2970426    1101140      87741   105638       87
+  soc-LiveJournal1             1 bfs-vgc            1.000255      4854771     454424          0        0        0
+  soc-LiveJournal1             1 bfs-vgc-hashbag    1.594047      4888374     488027          0        0        0
+  soc-LiveJournal1             2 bfs-vgc            0.947546      5038122    1194401     556626        0    92163
+  soc-LiveJournal1             2 bfs-vgc-hashbag    0.773412      5036381    1022930     386896        0        0
+  soc-LiveJournal1             4 bfs-vgc            0.715654      5574407    1835779     661719        0   508956
+  soc-LiveJournal1             4 bfs-vgc-hashbag    0.427609      5416874    1615266     598739        0   255701
+  soc-LiveJournal1             8 bfs-vgc            0.417724      5884665    2000500     516182        0   242139
+  soc-LiveJournal1             8 bfs-vgc-hashbag    0.269015      5227624    1098220     270943        0        0
+  soc-LiveJournal1            16 bfs-vgc            0.268979      6113537    2218038     504848        0   253271
+  soc-LiveJournal1            16 bfs-vgc-hashbag    0.231818      5349978    1159035     209404        0    78562
+  soc-LiveJournal1            32 bfs-vgc            0.220421      6085563    2262933     577717        0   297453
+  soc-LiveJournal1            32 bfs-vgc-hashbag    0.188573      5498321    1317955     219981        0   169652
+  soc-LiveJournal1            48 bfs-vgc            0.193358      5998926    2343102     744523        6   373284
+  soc-LiveJournal1            48 bfs-vgc-hashbag    0.153465      5476038    1465110     389419        0   192101
+  soc-LiveJournal1            64 bfs-vgc            0.191692      6037795    2322651     685203        0   494795
+  soc-LiveJournal1            64 bfs-vgc-hashbag    0.140669      5653921    1506709     253135        0   130215
+
+==== load (other_cpus per bench process; NOISY above 2)
+  340 processes: other_cpus median 10.70, max 62.84, 332 above 2; load1 4.21..125.76
+
+Table and plots (settings without a clean process are marked NOISY):
+  uv run scripts/plot_sweep.py --host crunchy1 --out results/hashbag-crunchy1 \
+    results/hashbag-p1-crunchy1.csv results/hashbag-p2-crunchy1.csv

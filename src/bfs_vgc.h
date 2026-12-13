@@ -38,7 +38,11 @@
 //    entry (y, dx + 1) of F_{k+1}.
 //
 // Entries are written to per-worker buffers; F_{k+1} is their concatenation
-// without the stale entries. The run ends when F_{k+1} is empty.
+// without the stale entries. The run ends when F_{k+1} is empty. (The
+// frontier container is a template parameter of bfs_vgc_with: bfs_vgc uses
+// these buffers, VgcBuffers; bfs_vgc_hashbag.h a hash bag. Nothing below
+// depends on which, as long as F_{k+1} consists of the live entries handed
+// on during round k: none lost, none added.)
 //
 // ---- Why dist ends exact ---------------------------------------------------
 //
@@ -252,9 +256,10 @@ struct VgcGraph {
 
 // Removes the stale entries of every worker's buffer `member`, and returns
 // their concatenation, leaving the buffers empty; *low is set to the smallest
-// distance in it (UNREACHED if it is empty).
+// distance in it (UNREACHED if it is empty). W is VgcWorker or derived from it.
+template <typename W>
 inline parlay::sequence<VgcEntry>
-collect(std::vector<VgcWorker>& ws, std::vector<VgcEntry> VgcWorker::* member,
+collect(std::vector<W>& ws, std::vector<VgcEntry> VgcWorker::* member,
         const Dist* d, Dist* low) {
   const size_t p = ws.size();
   parlay::parallel_for(
@@ -291,7 +296,7 @@ collect(std::vector<VgcWorker>& ws, std::vector<VgcEntry> VgcWorker::* member,
             0, b.size(), [&](size_t j) { out[j] = b[j]; }, PACK_GRAIN);
       },
       1);
-  for (VgcWorker& w : ws)
+  for (W& w : ws)
     (w.*member).clear();
   return all;
 }
@@ -299,9 +304,12 @@ collect(std::vector<VgcWorker>& ws, std::vector<VgcEntry> VgcWorker::* member,
 // One local search from the seeds [seeds, seeds + ns), on worker slot w; see
 // the comment at the top of the file. It may expand or hand off budget
 // entries, and expands only distances below limit. It sorts the seeds in
-// place: the range is this task's own part of the frontier.
-inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
-                       size_t ns, size_t budget, Dist limit) {
+// place: the range is this task's own part of the frontier. W is VgcWorker,
+// or a type derived from it whose own member `next` takes the entries for the
+// next frontier (bfs_vgc_hashbag.h).
+template <typename W>
+inline void vgc_search(const VgcGraph& g, W& w, VgcEntry* seeds, size_t ns,
+                       size_t budget, Dist limit) {
   const EdgeId* off = g.off;
   const VertexId* adj = g.adj;
   Dist* d = g.d;
@@ -374,18 +382,58 @@ inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
   w.next.insert(w.next.end(), seeds + si, seeds + ns);
 }
 
-inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
-                                          VgcParams prm, BfsVgcStats* stats) {
-  check_bfs_args(g, s, "bfs_vgc");
+// The frontier container of bfs_vgc: per-worker buffers (VgcWorker::next),
+// concatenated by collect after each round. A frontier policy F of
+// bfs_vgc_with has
+//  - F::Worker, VgcWorker or a type derived from it: during a round,
+//    vgc_search and the heavy pass put the entries for the next frontier
+//    into w.next with push_back(e) and insert(w.next.end(), first, last). A
+//    derived worker may declare its own `next` of another type with these
+//    two operations (bfs_vgc_hashbag.h); VgcWorker::next is then free for
+//    other uses. (The code that uses w.next is the same text as before the
+//    policy existed, so that bfs_vgc compiles to the same machine code: a
+//    call through a member function changed GCC's register allocation in
+//    vgc_search.)
+//  - NAME, TAU_ERROR and DEPTH_ERROR, for the error messages, which name the
+//    public function;
+//  - init(g, workers), called once before the first round;
+//  - take(workers, d, low), called after each round: returns the live
+//    entries added since the last call, each once, adds the number of stale
+//    ones it dropped to the workers' stale counts, sets *low to the smallest
+//    distance among them (UNREACHED if none), and empties the container.
+// bfs_vgc_hashbag.h has the other one, VgcHashBag.
+struct VgcBuffers {
+  using Worker = VgcWorker;
+  static constexpr const char* NAME = "bfs_vgc";
+  static constexpr const char* TAU_ERROR = "bfs_vgc: tau must be at least 1";
+  static constexpr const char* DEPTH_ERROR =
+      "bfs_vgc: depth must be at least 1";
+  void init(const Graph&, std::vector<Worker>&) {}
+  parlay::sequence<VgcEntry> take(std::vector<Worker>& ws, const Dist* d,
+                                  Dist* low) {
+    return collect(ws, &VgcWorker::next, d, low);
+  }
+};
+
+// bfs_vgc with the next frontier built by fr (see VgcBuffers). Not inlined,
+// as bfs_vgc_run was not before it became this template, so that the
+// callers' code stays as it was.
+template <typename Frontier>
+[[gnu::noinline]] inline parlay::sequence<Dist>
+bfs_vgc_with(const Graph& g, VertexId s, VgcParams prm, BfsVgcStats* stats,
+             Frontier& fr) {
+  using Worker = typename Frontier::Worker;
+  check_bfs_args(g, s, Frontier::NAME);
   if (prm.tau == 0)
-    die("bfs_vgc: tau must be at least 1");
+    die(Frontier::TAU_ERROR);
   if (prm.depth < 1)
-    die("bfs_vgc: depth must be at least 1");
+    die(Frontier::DEPTH_ERROR);
   parlay::sequence<Dist> dist(g.n, UNREACHED);
   dist[s] = 0;
   const VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data()};
 
-  std::vector<VgcWorker> ws(parlay::num_workers());
+  std::vector<Worker> ws(parlay::num_workers());
+  fr.init(g, ws);
   const size_t max_tasks = std::max<size_t>(
       1, ws.size() * std::max<size_t>(1, prm.tasks_per_worker));
 
@@ -421,7 +469,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
         0, heavy.size(),
         [&](size_t i) {
           VgcEntry h = heavy[i];
-          VgcWorker& w = ws[parlay::worker_id()];
+          Worker& w = ws[parlay::worker_id()];
           w.expansions++;
           w.heavy_expansions++;
           w.max_d = std::max(w.max_d, h.d);
@@ -431,7 +479,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
                               [&](size_t, size_t lo, size_t hi) {
                                 // Blocks of one vertex may run on different
                                 // workers.
-                                VgcWorker& wb = ws[parlay::worker_id()];
+                                Worker& wb = ws[parlay::worker_id()];
                                 wb.edges += hi - lo;
                                 for (size_t j = lo; j < hi; j++) {
                                   Dist old;
@@ -456,7 +504,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
       st.frontier_low.push_back(low);
       st.max_ahead.push_back(max_d < 0 ? -1 : max_d - low);
     }
-    frontier = collect(ws, &VgcWorker::next, vg.d, &low);
+    frontier = fr.take(ws, vg.d, &low);
   }
 
   if (stats != nullptr) {
@@ -472,6 +520,13 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
     *stats = std::move(st);
   }
   return dist;
+}
+
+// bfs_vgc's run with explicit parameters (tests use the task parameters).
+inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
+                                          VgcParams prm, BfsVgcStats* stats) {
+  VgcBuffers fr;
+  return bfs_vgc_with(g, s, prm, stats, fr);
 }
 
 } // namespace detail

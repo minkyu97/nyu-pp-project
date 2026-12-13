@@ -104,6 +104,9 @@ add_custom_target(vgc_build_rev
   BYPRODUCTS "${VGC_BUILD_REV_DIR}/vgc_build_rev.h"
   VERBATIM)
 if(TARGET bench)
+  # After bench.cpp, so that the linker keeps bench.cpp's copy of any inline
+  # function that both files emit.
+  target_sources(bench PRIVATE apps/bench_hashbag.cpp)
   add_dependencies(bench vgc_build_rev)
   target_include_directories(bench PRIVATE "${VGC_BUILD_REV_DIR}")
 endif()
@@ -121,6 +124,7 @@ vgc_add_executable(test_bench tests/test_bench.cpp)
 vgc_add_executable(test_reach_vgc tests/test_reach_vgc.cpp)
 vgc_add_executable(test_reach_seq tests/test_reach_seq.cpp)
 vgc_add_executable(test_reach_frontier tests/test_reach_frontier.cpp)
+vgc_add_executable(test_hash_bag tests/test_hash_bag.cpp)
 
 # Tests that run a tool from the build directory need it built first.
 if(TARGET gen AND TARGET test_generators)
