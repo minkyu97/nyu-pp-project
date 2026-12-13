@@ -85,11 +85,11 @@ trends larger than that, or consistent over several parameter values, are
 meaningful there; 1-worker points agree within a few percent.
 
 Findings (the same as with C++17):
-- bfs-vgc by tau: at 1 worker the time is flat within 5% (edges examined /
+- bfs-vgc by tau: at 1 worker the time is flat within 7% (edges examined /
   m 0.93-1.10); rounds fall about 2x from tau 16 to about 256 and then stay
   flat. At 64 workers tau 512 is the best or within the noise.
-- bfs-vgc by depth: depth matters. Depth 1 is the slowest everywhere (1.5x
-  at 1 worker, 5-11x at 64 workers, up to 59,049 rounds on the grid);
+- bfs-vgc by depth: depth matters. Depth 1 is the slowest everywhere (1.4-1.6x
+  at 1 worker, 3.8-10x at 64 workers, up to 59,049 rounds on the grid);
   uncapped depth cuts rounds to 4-169 but examines up to 6.3x the edges at 64
   workers. The best depth is 8-64; depth 32 is within 11% of the best in
   every case.
