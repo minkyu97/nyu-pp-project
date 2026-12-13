@@ -336,16 +336,17 @@ runs the measurement for it.
 
 `reach-vgc-store` is `reach-vgc` with the claim of a vertex done by a relaxed
 load and a relaxed store of 1 (`reach_mark` in `src/bfs_common.h`) instead of
-`reach_claim`'s locked compare-and-swap, which is a full barrier on x86 and
-stops cache misses from overlapping. The flags stay right (setting a flag is
-idempotent; the argument is in `src/reach_vgc.h`), but two searches that race
-on an unset vertex may both claim and expand it: a vertex is claimed (and so
-expanded) at most once per worker, and only in the round in which it is
-first set. The
-duplicate expansions are `expansions` minus `reached`, the duplicate edge
-visits `edges_examined` minus `edges_traversed`; with one worker both are 0
-and it does exactly what `reach-vgc` does. `reach-vgc` itself is unchanged:
-the two share one template, and in `bench` the claim loops of `reach-vgc`
-compile to the same instructions as before, up to register names (GCC 11 and
-13).
+`reach_claim`'s locked compare-and-swap. A locked instruction is a full
+barrier on x86, which we expect limits how far cache misses overlap (on
+crunchy2, `reach-vgc` at 1 worker was ~2x slower than `bfs_seq` with equal
+cache misses); the `scripts/reach_store_sweep.sh` sweep tests that. The flags
+stay right (setting a flag is idempotent; the argument is in
+`src/reach_vgc.h`), but two searches that race on an unset vertex may both
+claim and expand it: a vertex is claimed (and so expanded) at most once per
+worker, and only in the round in which it is first set. The duplicate
+expansions are `expansions` minus `reached`, the duplicate edge visits
+`edges_examined` minus `edges_traversed`; with one worker both are 0 and it
+does exactly what `reach-vgc` does. `reach-vgc` itself is unchanged: the two
+share one template, and in `bench` the claim loops of `reach-vgc` compile to
+the same instructions as before, up to register names (GCC 11 and 13).
 `scripts/reach_store_sweep.sh` compares the two.
