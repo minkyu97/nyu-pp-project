@@ -121,50 +121,47 @@
           \textbf{Output:} $\dist[v]$, hops from $s$ (BFS), or $\mathit{reach}[v]$
         \item \textbf{Frontier BFS:} one round per hop; $O(n+m)$ work,
           $O(D\log n)$ span for $D$ rounds
-        \item $D=$ 14 to 59,049; the grid has only ${\sim}5{,}000$ edges per round
+        \item $D=$ 7 to 59{,}049, but the diameter alone does not decide it:
+          the work per level does, only ${\sim}5$K edges on the grid
       \end{itemize}
       \vspace{0.5em}
       {\small\color{muted} Parallel BFS can lose to sequential BFS on such
       graphs [PASGAL, SPAA'24]}
     \end{column}
-    \begin{column}{0.5\textwidth}
-      \centering
-      \begin{tikzpicture}
-        \begin{axis}[
-          xbar, scale only axis, width=0.52\linewidth, height=4.3cm,
-          xmode=log, log basis x=10, xmin=5, xmax=2e6,
-          symbolic y coords={grid,N.~America,africa,roadNet,LiveJournal},
-          ytick=data, yticklabel style={font=\small},
-          xtick={10,100,1000,10000,100000}, xticklabel style={font=\scriptsize},
-          xlabel={BFS rounds $D$ (log scale)}, xlabel style={font=\small},
-          nodes near coords, nodes near coords style={font=\scriptsize, anchor=west, xshift=2pt},
-          point meta=explicit symbolic,
-          bar width=8pt, enlarge y limits=0.15,
-          axis line style={muted}, tick style={muted},
-          xmajorgrids, grid style={black!10},
-        ]
-          \addplot[fill=accent!80, draw=none] coordinates {
-            (14,LiveJournal) [14]
-            (727,roadNet) [727]
-            (3312,africa) [3{,}312]
-            (4054,N.~America) [4{,}054]
-            (59049,grid) [59{,}049]
-          };
-        \end{axis}
-      \end{tikzpicture}\\[-0.2em]
-      {\scriptsize\color{muted} source: highest-out-degree vertex;
-      LiveJournal = small-diameter control}
+    \begin{column}{0.51\textwidth}
+      \centering\scriptsize
+      \setlength{\tabcolsep}{3.5pt}
+      \begin{tabular}{@{}llrrrr@{}}
+        \toprule
+        graph & kind & $n$ / $m$ & $D$ & $m/D$ & (a) best \\
+        \midrule
+        grid & grid & 100M / 297M & 59{,}049 & 5.0K & \textcolor{accent}{\textbf{0.85$\times$}} (16) \\
+        roadNet & road & 2.0M / 5.5M & 727 & 7.6K & \textcolor{accent}{\textbf{1.04$\times$}} (16) \\
+        africa & road & 34M / 89M & 3{,}312 & 27K & 3.05$\times$ (32) \\
+        N.~America & road & 87M / 220M & 4{,}054 & 54K & 4.35$\times$ (48) \\
+        \midrule
+        \color{muted}LiveJournal & \color{muted}social & \color{muted}4.8M / 69M & \color{muted}14 & \color{muted}4.9M & \color{muted}5.60$\times$ (64) \\
+        \color{muted}com-orkut$^\ast$ & \color{muted}social & \color{muted}3.1M / 234M & \color{muted}7 & \color{muted}33M & \color{muted}7.04$\times$ (48) \\
+        \bottomrule
+      \end{tabular}\\[0.4em]
+      \parbox{\linewidth}{\raggedright\scriptsize\color{muted}
+      Sorted by edges per level. (a) best: frontier BFS over \code{bfs\_seq}
+      (workers), crunchy2; \textcolor{accent}{\textbf{violet}}: never beats
+      sequential. Source: highest-out-degree vertex. Grey: small-diameter
+      controls; $^\ast$measured under load (\code{0a62711}).}
     \end{column}
   \end{columns}
   \note{
     \textbf{(50 s)} The problem: given a directed graph and a source, compute
     every vertex's hop distance, that is BFS, or just whether it is
-    reachable. The parallel BFS from lecture goes level by level, so its span
-    is the number of rounds times a log. On LiveJournal that is 14 rounds. On
-    road networks it is hundreds to thousands, and on this grid almost sixty
-    thousand, each ending in a barrier with only about five thousand edges of
-    work. So the goal is to beat a plain sequential BFS on these graphs with
-    64 workers, which the frontier BFS cannot do on the grid.
+    reachable. The parallel BFS from lecture goes one level per round, and
+    each round ends in a barrier. The table is sorted by edges per level, and
+    the last column, the frontier BFS's best speedup, rises with it, not with
+    the diameter. The grid and roadNet have five to eight thousand edges per
+    level, and frontier BFS never really beats sequential. Africa and
+    north-america, with tens of thousands, reach 3 to 4 times; the two social
+    controls, with millions, 5.6 and 7. So the goal: beat sequential BFS on
+    the graphs at the top, with 64 workers.
   }
 \end{frame}
 
@@ -320,7 +317,8 @@
     worker count. Green, VGC BFS: 6.8 on africa, 8.6 on north-america, 6.8
     on the grid. Under each graph are the rounds: about 32 times fewer, and
     that is the depth cap of 32. On LiveJournal, with only 14 rounds, the
-    frontier BFS wins, 5.6 against 4.2. The pink and orange bars are
+    frontier BFS wins, 5.6 against 4.2; on com-orkut, measured under load,
+    the two tie at 7.0. The pink and orange bars are
     reachability, against a sequential reachability on a quieter, identical
     machine: VGC reachability gets 5 to 6. On the shared machine, runs at 64
     workers vary by up to 1.5 times.
@@ -365,8 +363,8 @@
     \end{groupplot}
   \end{tikzpicture}\\[0.3em]
   {\small At $\tau=512$ the cap stops 90k--3.4M entries per BFS; the budget
-  only 48--95.\par}
-  {\scriptsize\color{muted} crunchy5, heavily loaded: one process per point
+  only 48--95.\\ On the social graphs (7--14 levels), caps from 8--16 up act like no cap.\par}
+  {\scriptsize\color{muted} Large-diameter graphs; crunchy5, heavily loaded: one process per point
   (default: mean of 2); only trends beyond 1.5$\times$ count.\par}
   \note{
     \textbf{(45 s)} A search stops at the budget tau or at the depth cap,
@@ -375,8 +373,9 @@
     hundred. So on the left, tau barely matters once it is about 256. On the
     right, the cap matters a lot. Cap 1, one level per round, is 3.5 to 10
     times slower. No cap gives few rounds, but up to 6 times the edges from
-    re-expansions: 2 to 3 times slower. The best cap is between 8 and 64 on
-    every graph; 32 is within 12 percent of it.
+    re-expansions: 2 to 3 times slower. On these four graphs the best cap
+    is between 8 and 64, and 32 is within 12 percent of it. On the social
+    graphs, with 7 to 14 levels, the cap hardly matters.
   }
 \end{frame}
 
@@ -389,17 +388,18 @@
     \item \textbf{VGC BFS:} ${\sim}32\times$ fewer rounds for 3--15\% more
       edge visits $\to$ 6.8--8.6$\times$ at 64 workers (4.9--7.5$\times$
       over the prefetching baseline)
-    \item \textbf{VGC BFS is not for small diameters:} LiveJournal
-      4.2$\times$ vs.\ frontier 5.6$\times$
-    \item \textbf{For VGC BFS the knob is the depth cap, not $\tau$:} best
-      cap 8--64; 32 within 12\%
+    \item \textbf{No clear gain on small diameters:} frontier wins on
+      LiveJournal (5.6$\times$ vs.\ 4.2$\times$), ties on com-orkut (7.0$\times$)
+    \item \textbf{For VGC BFS the knob is the depth cap, not $\tau$:} on the
+      large-diameter graphs best cap 8--64, 32 within 12\%
   \end{itemize}
   \note{
     \textbf{(30 s)} To sum up. On large-diameter graphs, rounds, not work,
     decide the time: the frontier BFS never beats sequential on the grid.
     VGC BFS cuts the rounds about 32 times for a few percent more work, 6.8
-    to 8.6 times over sequential at 64 workers, but it does not help on
-    small-diameter graphs. And its knob is the depth cap, not tau.
+    to 8.6 times over sequential at 64 workers. On small-diameter graphs it
+    gives no clear gain over the frontier BFS. And its knob is the depth cap,
+    not tau.
   }
 \end{frame}
 
@@ -445,7 +445,9 @@
       \code{other\_cpus} median / max / processes above 2:
       main sweep (crunchy2) 0.82 / 9.18 / 77 of 260, every setting has a
       clean process; reachability (crunchy5) 0.34 / 1.31 / 0 of 180;
-      $\tau$/cap study (crunchy5) 3.00 / 7.64 / 213 of 272.
+      $\tau$/cap study (crunchy5) 3.00 / 7.64 / 213 of 272; com-orkut
+      (crunchy2, \code{0a62711}) 3.05 / 18.2 / 69 of 70; control study
+      (crunchy5, \code{0a62711}) 2.87 / 6.12 / 140 of 144.
     \item Spread (crunchy6, 5 processes per setting): up to 1.48$\times$ at
       64 workers; correlates with others' CPU use (Spearman $+0.41$) more
       than NUMA placement ($+0.24$), at 64 workers.

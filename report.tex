@@ -17,7 +17,7 @@
 \definecolor{gna}{HTML}{A0522D}
 
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.25em}
+\setlength{\parskip}{0.15em}
 \pagestyle{empty}
 
 \setlist{leftmargin=1.6em, itemsep=0pt, topsep=0pt, parsep=0pt, partopsep=0pt}
@@ -54,11 +54,10 @@ to future work, as the runtime does for horizontal granularity~[3].
 
 \head{Problem and input/output}
 \emph{Input:} a directed graph with $n$ vertices and $m$ edges in CSR form and
-a source $s$, in the binary format of GBBS and PASGAL~[2]: \code{uint64} $n$,
-$m$ and the file size, then \code{uint64 offsets[$n{+}1$]} and \code{uint32
-edges[$m$]}, validated in parallel on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
+a source $s$, in the binary format of GBBS and PASGAL~[2] (\code{uint64
+offsets[$n{+}1$]}, \code{uint32 edges[$m$]}), validated on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
 distance from $s$, or $-1$ if unreachable; for reachability, a byte array
-$\reach$ with 1 exactly at the vertices reachable from $s$. Both outputs are unique.
+$\reach$ with 1 exactly at the vertices reachable from $s$.
 
 \head{Checker}
 \code{bfs\_error} (\code{src/checker.h}) verifies $\dist$ without a
@@ -67,9 +66,8 @@ edge $(u,v)$ with $\dist[u]\ge0$ has $0\le\dist[v]\le\dist[u]+1$; (3)~every
 $v\ne s$ with $\dist[v]\ge0$ has an in-edge from some $u$ with
 $\dist[u]=\dist[v]-1$. By induction, (1),(2) give $\dist[v]\le h(v)$ (the
 true distance) for every reachable $v$, and (1),(3) give $h(v)\le\dist[v]$
-whenever $\dist[v]\ge0$. One parallel edge pass checks (2) and marks parents for (3). \code{dist\_mismatch} and \code{reach\_mismatch}
-compare an output with a verified $\dist$. Tests: each
-accepts exactly the correct output.
+whenever $\dist[v]\ge0$. One parallel edge pass checks (2) and marks parents for (3); \code{dist\_mismatch} and \code{reach\_mismatch}
+compare an output with a verified $\dist$. Tests: each accepts exactly the correct output.
 
 \head{Sequential baselines}
 \code{bfs\_seq} (\code{src/bfs\_seq.h}) is the standard queue BFS, also the
@@ -85,8 +83,7 @@ frontier and its out-edges tests each target with a relaxed load and, if it is
 still $-1$, a compare-and-swap to $r+1$. The winner writes the vertex into its
 slot, the others a sentinel, and \code{filter} packs the buffer into the next
 frontier, which has no duplicates: $O(n+m)$ work, $O(D\log n)$ span. $\dist$ is a
-plain \code{int32} array, accessed via \code{std::atomic\_ref}. ParlayLib's grain detection costs more than a road vertex's 2--4 out-edges,
-so the inner loop uses grain 1024.
+plain \code{int32} array, accessed via \code{std::atomic\_ref}.
 
 \head{(b) VGC reachability}
 \code{reach\_vgc} (\code{src/reach\_vgc.h}) is round-synchronous like (a), but
@@ -95,9 +92,7 @@ unreached targets of its out-edges (byte compare-and-swap, so each vertex has
 one claimer) into a FIFO queue and expands the claimed vertices in order until
 it has claimed $\tau$ (512). What it claimed but did not expand goes to its
 worker's buffer; the buffers, concatenated, are the next frontier. A vertex of
-degree above 1024 is never expanded inside a search: in the next round its
-out-edges are cut into 1024-edge chunks, each a search of its own. Each claimed
-vertex is expanded once, so the claimed set is the reachable set.
+degree above 1024 is not expanded in a search; next round its out-edges are cut into 1024-edge searches. 
 
 \head{(c) VGC BFS}
 \code{bfs\_vgc} (\code{src/bfs\_vgc.h}) keeps tentative distances: $\dist[v]$
@@ -128,35 +123,31 @@ each), 8 NUMA nodes, 251\,GB, GCC 11.5 (C++20), Release, \code{-march=native}.
 Graphs from PASGAL~[2] ($n$, $m$): symmetric road networks roadNet-CA
 (1.97M, 5.53M), africa (33.5M, 88.9M), north-america (87.0M, 220M); a directed
 wrap-around $1000\times10^5$ grid (100M, 297M); and the directed,
-small-diameter soc-LiveJournal1 (4.85M, 69.0M). The source is the vertex of highest out-degree. \code{bench}
+small-diameter controls soc-LiveJournal1 (4.85M, 69.0M, directed) and com-orkut (3.07M, 234M). The source is the vertex of highest out-degree. \code{bench}
 times one call per run, allocations included. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
 process per count, without pinning; the baselines run with 1 worker.
 Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
 \code{d65f463}; reachability sweep at \code{61b9efa}). \emph{Load.} The crunchy hosts are shared; we ran alongside other users' jobs
-instead of waiting them out, and each process records \code{other\_cpus}, the
-CPUs others used meanwhile. Main sweep (crunchy2): two passes in opposite
+instead of waiting them out; each process records \code{other\_cpus}, others' CPU use. Main sweep (crunchy2): two passes in opposite
 orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
 setting's value is its fastest process with $\code{other\_cpus}\le2$ (every
-setting has one). Spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
+setting has one); spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
 settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, 13 of 16;
 $\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256;
-reachability sweep (crunchy5): 0.34, 1.31, 0 of 180.
-Each measures its own baselines.
-\emph{Timer slack} (Linux's wake-up delay for an idle worker, default
-50\,$\mu$s): \code{bench} sets 1\,ns; under crunchy1's load the default had no
-measurable effect.
+reachability sweep (crunchy5): 0.34, 1.31, 0 of 180; com-orkut (crunchy2, \code{0a62711}): 3.05, 18.2, 69 of 70, 34 of 35, baselines included; control study (crunchy5, \code{0a62711}): 2.87, 6.12, 140 of 144, 132 of 136.
+Each measures its own baselines. \code{bench} sets 1\,ns timer slack (Linux's idle wake-up
+delay); under load the 50\,$\mu$s default had no measurable effect.
 
 \head{Results}
-Table~1, Figure~1 (crunchy2); all 260 processes passed the checker. Below 32
-workers the processes of a setting agree within a few percent; at 48--64 they
-differ by up to 1.48$\times$ (crunchy6, 5 per setting; (c): median/fastest
-1.08--1.31 at 64); at 64 they track others' CPU use (Spearman $+0.41$)
-more than NUMA ($+0.24$). (b) is compared with the reachability
-baselines of one quiet crunchy5 sweep: \code{reach\_seq} takes 82--92\% of
+Table~1, Figure~1 (crunchy2); every process passed the checker. A setting's
+processes agree within a few percent below 32 workers and differ by up to
+1.48$\times$ at 48--64 (crunchy6, 5 each), tracking others' CPU use (Spearman
+$+0.41$ at 64) more than NUMA ($+0.24$). (b) is compared with one quiet
+crunchy5 sweep's reachability baselines: \code{reach\_seq} takes 82--92\% of
 \code{bfs\_seq}'s time, which lowers (b)'s speedups by 8--18\%. Like (a),
 \code{reach\_frontier} only breaks even on roadNet-CA (1.02$\times$) and never
 beats \code{reach\_seq} on the grid (0.83$\times$); (b) reaches 5.8--8.7$\times$
-over \code{reach\_seq} (5.1--6.1$\times$ at 64 workers) and 1.8--9.1$\times$
+over \code{reach\_seq} (5.1--6.1$\times$ at 64) and 1.8--9.1$\times$
 over the best \code{reach\_frontier}.
 \begin{center}\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -169,19 +160,20 @@ Graph & \code{seq} & \code{prefetch} & (a) & (c) & \code{prefetch}
 \midrule
 roadNet-CA     & 0.0829 & 0.0911 & 1.04 (16) & 3.36 (32) & 3.69 (32) & 6.04 (64) & 5.95 & 727 & 40 & 24 & 1.29 \\
 soc-LiveJournal1 & 0.7649 & 0.6127 & 5.60 (64) & 4.97 (48) & 3.98 (48) & 8.70 (48) & 1.94 & 14 & 4 & 3 & 1.30 \\
+com-orkut$^\ast$ & 1.8002 & 1.4309 & 7.04 (48) & 7.94 (64) & 6.31 (64) & 8.73 (48) & 1.87 & 7 & 4 & 4 & 1.19 \\
 africa         & 3.3749 & 2.4139 & 3.05 (32) & 7.97 (32) & 5.70 (32) & 5.77 (48) & 2.48 & 3{,}312 & 119 & 104 & 1.15 \\
 north-america  & 9.7821 & 7.2168 & 4.35 (48) & 9.65 (48) & 7.12 (48) & 6.18 (32) & 1.84 & 4{,}054 & 176 & 128 & 1.14 \\
 grid           & 5.0727 & 5.5685 & 0.85 (16) & 6.79 (64) & 7.45 (64) & 7.58 (48) & 9.09 & 59{,}049 & 1{,}705 & 1{,}846 & 1.03 \\
 \bottomrule
 \end{tabular}\\[0.2em]
 Table 1: crunchy2; (b) (reachability): crunchy5, over its \code{reach\_seq} and best
-\code{reach\_frontier}. (c) edges: over those of (a).
+\code{reach\_frontier}. (c) edges: over those of (a). $^\ast$crunchy2 at \code{0a62711}, own baselines, all noisy.
 \end{center}
 \begin{center}
 \begin{tikzpicture}
   \begin{groupplot}[
       group style={group size=6 by 1, horizontal sep=0.5cm},
-      width=0.88in, height=0.72in, scale only axis,
+      width=0.88in, height=0.62in, scale only axis,
       xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
       ymin=0.35, ymax=12, xtick={1,4,16,64}, ytick={0.5,1,2,5,10},
       yticklabels={0.5,1,2,5,10}, xticklabels={1,4,16,64},
@@ -228,26 +220,24 @@ Table 1: crunchy2; (b) (reachability): crunchy5, over its \code{reach\_seq} and 
 and over \code{reach\_seq} on crunchy5 for (b): \textcolor{impla}{$\bullet$}~(a), \textcolor{implb}{$\blacksquare$}~(b),
 \textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$. Right: (c), 64 workers,
 crunchy5, time over the mean of cap 32's two processes (other points: one): roadNet-CA \textcolor{black!45}{$\circ$}, africa
-\textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$. (c) on africa at 48: one process (0.63\,s); crunchy6's five took 0.38--0.51\,s.}
+\textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$. (c), africa, 48: one process (0.63\,s; crunchy6: 0.38--0.51\,s).}
 \end{center}
 
 \head{Analysis}
 \emph{(a) is bounded by its rounds.} It examines the edges
 \code{bfs\_seq} does, in $D$ rounds; at 1 worker its prefix sum,
 buffer and \code{filter} make it 1.9--2.4$\times$ slower than \code{bfs\_seq}.
-The grid averages $292.9\text{M}/59{,}049 = 4{,}960$ edges per round, which
-\code{bfs\_seq} processes in 86\,$\mu$s at its average rate; (a) averages
-101\,$\mu$s per round at its best (5.99\,s, 16 workers) and loses at every
-worker count. The africa and north-america graphs, with 5--11$\times$
-the edges per round, reach 3.05--4.35$\times$.
+A grid level is 86\,$\mu$s of \code{bfs\_seq}'s work; (a) averages
+101\,$\mu$s per round at its best (5.99\,s, 16 workers). Its best speedup follows $m$ per level, not $D$: 5.0K, 7.6K, 27K,
+54K, 4.9M and 33M (grid, roadNet-CA, africa, north-america, LiveJournal, com-orkut) give
+0.85, 1.04, 3.05, 4.35, 5.60 and 7.04$\times$.
 \emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
 levels per round cuts the rounds 30--32$\times$ on the large-diameter graphs,
 for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
-edge visits at 64 workers, growing with the workers on the
-road graphs (africa: 2.4\% at 1 worker, 15\% at 64). On africa, north-america and the grid that
-gives 7.97$\times$, 9.65$\times$ and 6.79$\times$ over \code{bfs\_seq} and
-5.70--7.45$\times$ over \code{bfs\_seq\_prefetch}, at 32, 48 and 64 workers.
-On roadNet-CA it stops at 3.4$\times$. soc-LiveJournal1 (14 levels) has few rounds to save; (a) wins.
+edge visits at 64 workers: 6.8--9.7$\times$ over \code{bfs\_seq} and 5.70--7.45$\times$ over
+\code{bfs\_seq\_prefetch} on africa, north-america and the grid, 3.4$\times$ on roadNet-CA. The controls have 14 and 7 levels, few rounds to save:
+(a) wins on LiveJournal, and on com-orkut they tie at 48 workers (7.04, 6.99$\times$); (c)'s
+lead at 64 (7.94, 5.40$\times$) is within the spread.
 
 \head{Choice of $\tau$ and the depth cap}
 A search in (c) stops at whichever binds first: the budget $\tau$ or the cap.
@@ -261,29 +251,29 @@ $\tau\approx256$ on the rounds stop falling, and at 1 worker the time stays
 within 7\% and edges$/m$ within 0.93--1.10 over the whole range. At 64 workers
 roadNet-CA, north-america and the grid scatter within the spread, but africa
 takes 1.15--1.69$\times$ the default's time at every other $\tau$ (above
-1.5$\times$ at 16 and 2048--8192); its two default processes (0.41, 0.42\,s) beat all
-five crunchy6 ones (0.44--0.65\,s), so the reference may be the outlier. The cap does (Figure~1, right): a search far ahead writes long tentative
+1.5$\times$ at 16 and 2048--8192), but its default (0.41, 0.42\,s) beat all
+five crunchy6 runs (0.44--0.65\,s). The cap does (Figure~1, right): a search far ahead writes long tentative
 distances that must later be lowered and re-expanded. Uncapped, (c) takes
 10--169 rounds but examines up to 6.3$\times$ the edges and is 1.9--3.0$\times$
 slower at 64 workers; cap 1 is frontier BFS, 3.5--9.7$\times$ slower. The best
-cap is 8--64; 32 is within 12\% of it everywhere. (b) needs no cap: it expands
+cap is 8--64; 32 is within 12\% of it on all four. On the loaded controls (64 workers: 0.59--1.26, no trend), with 7--14 levels, caps
+from 8--16 on act like no cap; cap 1 is slowest at 1 worker (1.30--1.33$\times$), the default within 2--9\% of the best. (b) needs no cap: it expands
 each vertex once (edges$/m\le1$), so its $\tau$ only trades rounds for
 parallelism (grid, 64 workers: 0.41\,s at $\tau=16384$, 1.06\,s at 512).
 
 \head{Conclusion}
-On large-diameter graphs rounds, not work, limit frontier BFS (on the grid it
-never beats \code{bfs\_seq}). VGC BFS cuts them about 32$\times$ for 3--15\%
-more edge visits and reaches 6.8--9.7$\times$, except on small-diameter
-LiveJournal. Its knob is the depth cap, not $\tau$; a fixed 32 was near-best on
-every graph.
+On large-diameter graphs rounds, not work, limit frontier BFS. VGC BFS cuts them about 32$\times$ for 3--15\%
+more edge visits and reaches 6.8--9.7$\times$; on the small-diameter controls it
+gives no clear gain over (a). Its knob is the depth cap, not $\tau$: 32 was within 12\% of
+the best on the large-diameter graphs; with few levels the cap hardly matters.
 
 {\footnotesize
 \head{References}
-[1]~Letong Wang, Xiaojun Dong, Yan Gu, and Yihan Sun. Parallel Strong
+[1]~L.~Wang, X.~Dong, Y.~Gu, Y.~Sun. Parallel Strong
 Connectivity Based on Faster Reachability. SIGMOD 2023.
-[2]~Xiaojun Dong, Yan Gu, Yihan Sun, and Letong Wang. PASGAL: Parallel And
+[2]~X.~Dong, Y.~Gu, Y.~Sun, L.~Wang. PASGAL: Parallel And
 Scalable Graph Algorithm Library. SPAA 2024.
-[3]~Sam Westrick, Matthew Fluet, Mike Rainey, and Umut A. Acar. Automatic
+[3]~S.~Westrick, M.~Fluet, M.~Rainey, U.~A.~Acar. Automatic
 Parallelism Management. POPL 2024.
 \par}
 
