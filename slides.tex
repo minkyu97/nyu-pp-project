@@ -141,14 +141,14 @@
         N.~America & road & 87M / 220M & 4{,}054 & 54K & 4.35$\times$ (48) \\
         \midrule
         \color{muted}LiveJournal & \color{muted}social & \color{muted}4.8M / 69M & \color{muted}14 & \color{muted}4.9M & \color{muted}5.60$\times$ (64) \\
-        \color{muted}com-orkut$^\ast$ & \color{muted}social & \color{muted}3.1M / 234M & \color{muted}7 & \color{muted}33M & \color{muted}7.04$\times$ (48) \\
+        \color{muted}com-orkut & \color{muted}social & \color{muted}3.1M / 234M & \color{muted}7 & \color{muted}33M & \color{muted}7.04$\times$ (48) \\
         \bottomrule
       \end{tabular}\\[0.4em]
       \parbox{\linewidth}{\raggedright\scriptsize\color{muted}
       Sorted by edges per level. (a) best: frontier BFS over \code{bfs\_seq}
       (workers), crunchy2; \textcolor{accent}{\textbf{violet}}: never beats
       sequential. Source: highest-out-degree vertex. Grey: small-diameter
-      controls; $^\ast$measured under load (\code{0a62711}).}
+      controls.}
     \end{column}
   \end{columns}
   \note{
@@ -317,7 +317,7 @@
     worker count. Green, VGC BFS: 6.8 on africa, 8.6 on north-america, 6.8
     on the grid. Under each graph are the rounds: about 32 times fewer, and
     that is the depth cap of 32. On LiveJournal, with only 14 rounds, the
-    frontier BFS wins, 5.6 against 4.2; on com-orkut, measured under load,
+    frontier BFS wins, 5.6 against 4.2; on com-orkut
     the two tie at 7.0. The pink and orange bars are
     reachability, against a sequential reachability on a quieter, identical
     machine: VGC reachability gets 5 to 6. On the shared machine, runs at 64
