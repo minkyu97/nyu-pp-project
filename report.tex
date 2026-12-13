@@ -138,7 +138,7 @@ CPUs others used meanwhile. Main sweep (crunchy2): two passes in opposite
 orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
 setting's value is its fastest process with $\code{other\_cpus}\le2$, which
 every setting has. Spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
-settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, all 16;
+settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, 13 of 16;
 $\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256;
 reachability sweep (crunchy5): 0.34, 1.31, 0 of 180.
 Each measures its own baselines.
@@ -151,7 +151,7 @@ Table~1, Figure~1 (crunchy2); all 260 processes passed the checker. Below 32
 workers the processes of a setting agree within a few percent; at 48--64 they
 differ by up to 1.48$\times$ (crunchy6, 5 per setting; (c): median/fastest
 1.08--1.31 at 64), more with others' CPU use (Spearman $+0.41$)
-than NUMA placement ($+0.26$). (b) is compared with the reachability
+than NUMA placement ($+0.24$). (b) is compared with the reachability
 baselines of one quiet crunchy5 sweep: \code{reach\_seq} takes 82--92\% of
 \code{bfs\_seq}'s time, which lowers (b)'s speedups by 8--18\%. Like (a),
 \code{reach\_frontier} only breaks even on roadNet-CA (1.02$\times$) and never
