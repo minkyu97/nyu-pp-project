@@ -136,14 +136,15 @@ if [[ $caps != "$plan_caps" || $threads != "$plan_threads" ||
   planned=no
 fi
 
-# The groups of a pass: name|impls|graphs|threads|bench args.
+# The groups of a pass: name|impls|graphs|threads|bench args|expected task
+# cap (empty: none), which the plan check below compares with the rows.
 groups=(
-  "ref|seq bfs-vgc bfs-vgc-edges|$lj|1 $threads|"
-  "ref-ctl|seq bfs-vgc bfs-vgc-edges|$ctl|$ctl_threads|"
+  "ref|seq bfs-vgc bfs-vgc-edges|$lj|1 $threads||"
+  "ref-ctl|seq bfs-vgc bfs-vgc-edges|$ctl|$ctl_threads||"
 )
 for b in $caps; do
-  groups+=("cap$b|bfs-vgc-edges|$lj|$threads|--task-cap $b")
-  groups+=("cap$b-ctl|bfs-vgc-edges|$ctl|$ctl_threads|--task-cap $b")
+  groups+=("cap$b|bfs-vgc-edges|$lj|$threads|--task-cap $b|$b")
+  groups+=("cap$b-ctl|bfs-vgc-edges|$ctl|$ctl_threads|--task-cap $b|$b")
 done
 
 echo "bfs_vgc_edges_cap_sweep.sh: host $host, rev $(git -C "$root" rev-parse --short HEAD)"
@@ -171,7 +172,7 @@ trap 'on_signal INT 2' INT
 trap 'on_signal TERM 15' TERM
 trap 'on_signal HUP 1' HUP
 
-csvs=()
+csvs=() wants=() # each CSV and the task cap its group expects
 for pass in 1 2; do
   order=("${groups[@]}")
   if [[ $pass == 2 ]]; then
@@ -179,7 +180,7 @@ for pass in 1 2; do
     for ((j = ${#groups[@]} - 1; j >= 0; j--)); do order+=("${groups[j]}"); done
   fi
   for grp in "${order[@]}"; do
-    IFS='|' read -r gname i g t args <<<"$grp"
+    IFS='|' read -r gname i g t args cap <<<"$grp"
     if [[ $pass == 2 ]]; then
       i=$(reverse "$i") g=$(reverse "$g") t=$(reverse "$t")
     fi
@@ -197,23 +198,23 @@ for pass in 1 2; do
     sweep_pid=""
     [[ $status -eq 0 ]] || die "pass $pass, $gname failed (run_sweep.sh exit $status)"
     csvs+=("$root/results/$name.csv")
+    wants+=("$cap")
   done
 done
 
 # Check what ran against the plan: 1 ns slack everywhere, bfs-vgc at tau 512
 # and depth 32, bfs-vgc-edges at tau 2048, depth 32 and heavy degree 1024,
 # with task_cap=<B> in impl_stats exactly in the cap<B> groups (bench prints
-# heavy_degree and task_cap; run_sweep.sh keeps them in impl_stats).
+# heavy_degree and task_cap; run_sweep.sh keeps them in impl_stats). Each CSV
+# is checked against the cap of its group (wants), not one parsed from its
+# file name, which also holds the host name.
 # shellcheck disable=SC2016 # awk program
 cols='FNR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }'
-bad=$(awk -F, "$cols"'
+bad=""
+for j in "${!csvs[@]}"; do
+  bad+=$(awk -F, -v want="${wants[j]}" "$cols"'
   { at = FILENAME ": " $col["impl"] " " $col["graph"] " " $col["threads"] ": "
-    stats = ";" $col["impl_stats"] ";"
-    want = ""
-    if (match(FILENAME, /-cap[0-9]+(-ctl)?-[^-\/]*\.csv$/)) {
-      want = substr(FILENAME, RSTART + 4)
-      sub(/[^0-9].*/, "", want)
-    } }
+    stats = ";" $col["impl_stats"] ";" }
   $col["timer_slack_ns"] != 1 { print at "timer_slack_ns " $col["timer_slack_ns"] }
   $col["impl"] == "bfs-vgc" && ($col["tau"] != 512 || $col["depth"] != 32) {
     print at "tau " $col["tau"] ", depth " $col["depth"] }
@@ -222,7 +223,9 @@ bad=$(awk -F, "$cols"'
     print at "tau " $col["tau"] ", depth " $col["depth"] ", " $col["impl_stats"] }
   want != "" && ($col["impl"] != "bfs-vgc-edges" || stats !~ (";task_cap=" want ";")) {
     print at "want bfs-vgc-edges with task_cap " want ": " $col["impl_stats"] }
-  want == "" && stats ~ /;task_cap=/ { print at "a task cap in a ref group" }' "${csvs[@]}")
+  want == "" && stats ~ /;task_cap=/ { print at "a task cap in a ref group" }' "${csvs[j]}")
+  [[ -z $bad || $bad == *$'\n' ]] || bad+=$'\n'
+done
 [[ -z $bad ]] || die "rows that differ from the plan:"$'\n'"$bad"
 
 # The load to state with the results: other_cpus over all processes (median,
