@@ -8,11 +8,13 @@
 // Times are in units of U ms. A strand spins at least its time, and longer
 // for the hooks and the scheduler, and much longer if the OS deschedules it
 // (strand timers are wall-clock; seen: +3.7 ms on a loaded 2-core CI runner
-// under ASan). So a measured time must be at least the expected one and at
-// most LOOSE times it plus SLACK_MS; and work - span, the time of the strands
-// off the longest chain, must be at least its expected value whatever the
-// delays (a delay on the chain adds to both), which tells the max of a join
-// from a sum.
+// under ASan). So a measured time must be at least the expected one, and
+// work - span, the time of the strands off the longest chain, at least its
+// expected value whatever the delays (a delay on the chain adds to both):
+// these lower bounds tell the max of a join from a sum. The upper bound,
+// LOOSE times the expected time plus SLACK_MS, only catches gross errors
+// (a unit mix-up, a timer never stopped); it is that loose so that a loaded
+// machine does not fail it.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -31,8 +33,8 @@ using vgc::testing::finish;
 namespace {
 
 constexpr double U = 2.0; // ms
-constexpr double LOOSE = 1.5;
-constexpr double SLACK_MS = 10.0;
+constexpr double LOOSE = 3.0;
+constexpr double SLACK_MS = 50.0;
 
 void spin(double ms) {
   auto t0 = std::chrono::steady_clock::now();
