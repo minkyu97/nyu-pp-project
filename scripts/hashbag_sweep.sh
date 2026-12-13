@@ -8,7 +8,10 @@
 # timer slack. Pass 2 reverses the order of graphs, impls and worker counts.
 # Each hash-bag variant runs next to the impl it varies (the same code with
 # per-worker buffers as the frontier container) in the same session, on the
-# same host, so their ratio compares only the frontier containers.
+# same host. For reach-vgc the ratio compares the frontier containers; for
+# bfs-vgc it also includes the effect of the hash-ordered frontier on the
+# local searches' work, so the summary at the end puts expansions,
+# decreases, stale, capped and deferred next to the BFS times.
 #
 # Usage: scripts/hashbag_sweep.sh [--graphs "<names>"]
 #            [--threads "<counts>"] [--warmup <s>] [--repeat <n>]
@@ -54,7 +57,7 @@ pass_through=()
 while [[ $# -gt 0 ]]; do
   case $1 in
     -h | --help)
-      sed -n '2,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     --graphs | --threads | --warmup | --repeat | --prefix | --bench | --data | --lock)
@@ -181,6 +184,33 @@ if [[ -n $spills ]]; then
   echo "NOTE: hash bags that refused keys into the spill buffers:"
   echo "$spills"
 fi
+
+# The hash-bag variant of bfs-vgc changes two things: the container's cost and
+# the frontier's order (hash order scatters the seeds a task takes), which
+# changes the work the local searches do. Put that work next to the times:
+# for each graph and worker count, the fastest run of each BFS impl over both
+# passes, with that run's statistics.
+echo
+echo "==== bfs-vgc vs bfs-vgc-hashbag: fastest run, and its work"
+printf '  %-22s %7s %-16s %10s %12s %10s %10s %8s %8s\n' graph threads impl \
+  min_s expansions decreases stale capped deferred
+awk -F, "$cols"'
+  function stat(k,   r) {
+    r = ";" $col["impl_stats"] ";"
+    if (match(r, ";" k "=[0-9]+;")) return substr(r, RSTART + length(k) + 2, RLENGTH - length(k) - 3)
+    return "-"
+  }
+  $col["impl"] ~ /^bfs-vgc/ {
+    key = $col["graph"] " " $col["threads"] " " $col["impl"]
+    if (!(key in best) || $col["minimum_s"] + 0 < best[key] + 0) {
+      best[key] = $col["minimum_s"]
+      line[key] = sprintf("  %-22s %7d %-16s %10.6f %12s %10s %10s %8s %8s",
+        $col["graph"], $col["threads"], $col["impl"], $col["minimum_s"],
+        stat("expansions"), stat("decreases"), stat("stale"), stat("capped"),
+        stat("deferred"))
+    }
+  }
+  END { for (k in line) print line[k] }' "${csvs[@]}" | sort -k1,1 -k2,2n -k3,3
 
 # The load to state with the results: other_cpus over all processes (median,
 # max, how many above 2) and the range of the 1-minute load average.

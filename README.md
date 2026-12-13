@@ -214,7 +214,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; `reach-vgc-hashbag`: those of `reach-vgc` and `bag_slots` (hash-bag slots scanned by the extracts of all rounds), `spilled` (keys the full bag refused into the spill buffers; 0 unless a bag fills up); `bfs-vgc-hashbag`: those of `bfs-vgc` but `capped` and `deferred`, and `bag_slots`, `spilled`, see `HashBagStats` in `src/hash_bag.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; `reach-vgc-hashbag`: those of `reach-vgc` and `bag_slots` (hash-bag slots scanned by the extracts of all rounds), `spilled` (keys the full bag refused into the spill buffers; 0 unless a bag fills up); `bfs-vgc-hashbag`: those of `bfs-vgc` and `bag_slots`, `spilled`, see `HashBagStats` in `src/hash_bag.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
@@ -348,12 +348,19 @@ slots in a row. After a round, `extract` packs the chunks in use into the
 frontier and clears them, at a cost proportional to the keys plus the first
 chunk. The last chunk has 2n slots or more and takes n keys (it stays at
 most half full, and an insert probes at most 256 of its slots), so the bag
-never refuses a vertex for reachability. For BFS, whose entries per round n
-does not bound, a refused entry goes to a per-worker spill buffer (statistic
-`spilled`); once the bag holds n keys, a sticky flag makes every further
-insert return at once, so a round that overfills the bag pays O(1) per
-spilled entry. The array is mapped with `mmap`, so a run touches only the
-pages its frontiers reach.
+practically never refuses a vertex for reachability (a refusal below n keys
+needs 256 full slots in a row at load 1/2, probability about e^-49). For BFS,
+whose entries per round n does not bound, refusals are a real path. Either
+way a refused key goes to a per-worker spill buffer (statistic `spilled`),
+so the results stay exact; once the last chunk holds n keys, a sticky flag
+makes every further insert return at once, so a round that overfills the bag
+pays O(1) per spilled entry. Once inserts reach the last chunk, each one also
+increments that chunk's one shared counter, so a round that fills the bag
+contends on one cache line; if a sweep row has `spilled > 0`, suspect this
+first in its time. The array is mapped with `mmap`, so a run touches only
+the pages its frontiers reach; each run builds a fresh bag, so the page
+faults of the slots it touches are inside the timed region (as are those of
+the per-worker vectors of `reach-vgc` and `bfs-vgc` when they grow).
 
 Everything else is the code of `reach-vgc` and `bfs-vgc`: their rounds and
 local searches are templates on the frontier container
@@ -362,6 +369,10 @@ are other instantiations, compiled in their own file
 (`apps/bench_hashbag.cpp`) so that the existing instantiations compile as
 before. The hash-bag frontier is in hash order, so the seeds that `bfs-vgc`'s
 tasks take from consecutive frontier entries no longer come from one wave.
+So `bfs-vgc-hashbag`'s timings mix the container's cost with the effect of
+that reordering on the searches' work; compare them with `expansions`,
+`decreases`, `stale`, `capped` and `deferred`, which the sweep's summary
+prints next to the times.
 
 `scripts/hashbag_sweep.sh` runs the comparison on one host: two passes of
 `seq`, `reach-seq` (1 worker) and `reach-vgc`, `reach-vgc-hashbag`,
