@@ -300,7 +300,7 @@ Measurement rules:
 |---|---|---|---|---|---|
 | `seq` | `bfs_seq` (`src/bfs_seq.h`) | distances | no | none | (the BFS baseline) |
 | `seq-prefetch` | `bfs_seq_prefetch` (`src/bfs_seq.h`) | distances | no | none | (a faster BFS baseline) |
-| `reach-seq` | `reach_seq` (`src/bfs_seq.h`) | flags | no | none | (the reachability baseline) |
+| `reach-seq` | `reach_seq` (`src/reach_seq.h`) | flags | no | none | (the reachability baseline) |
 | `frontier` | `bfs_frontier` (`src/bfs_frontier.h`), (a) | distances | yes | `rounds`, `max_frontier`, `edges_examined` | `seq`, `seq-prefetch` |
 | `reach-frontier` | `reach_frontier` (`src/reach_frontier.h`) | flags | yes | as `frontier` | `reach-seq` |
 | `reach-vgc` | `reach_vgc` (`src/reach_vgc.h`), (b) | flags | yes | see the keys below | `reach-seq` |

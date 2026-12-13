@@ -1,6 +1,6 @@
 // test_reach_seq.cpp
 //
-// Tests for reach_seq (bfs_seq.h): on every graph its flags must be the set
+// Tests for reach_seq.h: on every graph its flags must be the set
 // that bfs_seq reaches (checker.h reach_mismatch). reach_seq is sequential,
 // so the suite runs once, with the default worker count. Cases where
 // reach_seq must die run as `test_reach_seq --source <n> <s>` (path graph on
@@ -23,6 +23,7 @@
 #include "generators.h"
 #include "graph.h"
 #include "graph_testing.h"
+#include "reach_seq.h"
 #include "testing.h"
 
 using vgc::EdgeId;

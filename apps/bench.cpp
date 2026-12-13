@@ -41,6 +41,7 @@
 #include "graph.h"
 #include "graph_io.h"
 #include "reach_frontier.h"
+#include "reach_seq.h"
 #include "reach_vgc.h"
 #include "vgc_build_rev.h"
 
