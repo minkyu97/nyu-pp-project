@@ -161,7 +161,9 @@ awk -F, "$cols"'{ print $col["other_cpus"], $col["load1"] }' "${csvs[@]}" |
     }'
 
 # Duplicate work of reach-vgc-store: expansions is in impl_stats
-# (key=value;...); with one worker both differences must be 0.
+# (key=value;...); with one worker both differences must be 0. A row without
+# expansions (a bench that does not report it) is printed as MISSING, and the
+# script then dies, as it does on a wrong tau or slack.
 echo
 echo "==== reach-vgc-store duplicates (last timed run of each process)"
 echo "  pass graph threads dup_expansions dup_edges dup_edges_pct"
@@ -169,13 +171,20 @@ awk -F, "$cols"'
   $col["impl"] == "reach-vgc-store" {
     ex = ""
     n = split($col["impl_stats"], kv, ";")
-    for (k = 1; k <= n; k++) if (kv[k] ~ /^expansions=/) ex = substr(kv[k], 12)
-    de = ex - $col["reached"]; dd = $col["edges_examined"] - $col["edges_traversed"]
+    for (k = 1; k <= n; k++) if (kv[k] ~ /^expansions=[0-9]+$/) ex = substr(kv[k], 12)
     pass = FILENAME; sub(/.*-p/, "", pass); sub(/-.*/, "", pass)
+    if (ex == "") {
+      printf "  %s %s %s MISSING expansions in impl_stats\n", pass, $col["graph"], $col["threads"]
+      missing = 1
+      next
+    }
+    de = ex - $col["reached"]; dd = $col["edges_examined"] - $col["edges_traversed"]
     printf "  %s %s %s %d %d %.4f%s\n", pass, $col["graph"], $col["threads"], de, dd,
       100 * dd / ($col["edges_traversed"] > 0 ? $col["edges_traversed"] : 1),
       ($col["threads"] == 1 && (de != 0 || dd != 0)) ? "  UNEXPECTED at 1 worker" : ""
-  }' "${csvs[@]}"
+  }
+  END { exit missing }' "${csvs[@]}" ||
+  die "reach-vgc-store rows without expansions in impl_stats (MISSING above); was bench built from this branch?"
 
 echo
 echo "Table and plots (settings without a clean process are marked NOISY):"
