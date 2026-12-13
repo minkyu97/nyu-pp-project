@@ -4,8 +4,8 @@
 // of every timed run and prints statistics about it, one `key value` line each
 // (keys in README.md):
 //   bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>]
-//         [--heavy-degree <n>] [--warmup <seconds>] [--repeat <n>]
-//         [--no-check] [--os-timer-slack]
+//         [--heavy-degree <n>] [--task-cap <edges>] [--warmup <seconds>]
+//         [--repeat <n>] [--no-check] [--os-timer-slack]
 //   bench --list
 //   bench --version
 // Only the calls of the implementation are timed; loading, source selection,
@@ -56,27 +56,49 @@ using vgc::VertexId;
 
 static const char* usage =
     "usage: bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>]"
-    " [--depth <n>] [--heavy-degree <n>] [--warmup <seconds>] [--repeat <n>]"
-    " [--no-check] [--os-timer-slack]\n"
+    " [--depth <n>] [--heavy-degree <n>] [--task-cap <edges>]"
+    " [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]\n"
     "       bench --list    (the names for --impl)\n"
     "       bench --version (the git commit bench was built from)\n"
     "-s defaults to the vertex of highest out-degree, smallest id on ties.\n"
     "--tau (default 512; bfs-vgc-edges: 2048 edges), --depth (default 32;\n"
-    "2147483647: no cap) and --heavy-degree (default 1024; bfs-vgc-edges)\n"
-    "are only for implementations that take them.\n"
+    "2147483647: no cap), --heavy-degree (default 1024; bfs-vgc-edges) and\n"
+    "--task-cap (default: no cap; bfs-vgc-edges) are only for\n"
+    "implementations that take them.\n"
     "--os-timer-slack keeps the inherited timer slack instead of 1 ns.\n"
     "The number of workers is PARLAY_NUM_THREADS (default: all hardware\n"
     "threads); time sequential implementations with PARLAY_NUM_THREADS=1.";
 
 // Every key bench prints itself (with run()); an implementation's statistics
 // must use other keys. Keep in sync with the printf calls and README.md.
-static const char* const BENCH_KEYS[] = {
-    "graph",           "n",           "m",          "load_time", "source",
-    "source_degree",   "source_rule", "impl",       "warning",   "threads",
-    "warmup",          "repeat",      "warmup_run", "time",      "average",
-    "minimum",         "maximum",     "std",        "reached",   "levels",
-    "edges_traversed", "check",       "check_time", "tau",       "depth",
-    "timer_slack_ns",  "heavy_degree"};
+static const char* const BENCH_KEYS[] = {"graph",
+                                         "n",
+                                         "m",
+                                         "load_time",
+                                         "source",
+                                         "source_degree",
+                                         "source_rule",
+                                         "impl",
+                                         "warning",
+                                         "threads",
+                                         "warmup",
+                                         "repeat",
+                                         "warmup_run",
+                                         "time",
+                                         "average",
+                                         "minimum",
+                                         "maximum",
+                                         "std",
+                                         "reached",
+                                         "levels",
+                                         "edges_traversed",
+                                         "check",
+                                         "check_time",
+                                         "tau",
+                                         "depth",
+                                         "timer_slack_ns",
+                                         "heavy_degree",
+                                         "task_cap"};
 
 static constexpr size_t DEFAULT_TAU = 512;
 
@@ -99,6 +121,9 @@ struct ImplParams {
   // --heavy-degree, the heavy threshold of bfs_vgc_edges; read only by
   // implementations with takes_heavy.
   EdgeId heavy_degree = vgc::detail::HEAVY_DEGREE;
+  // --task-cap, the per-task edge-budget cap of bfs_vgc_edges; read only by
+  // implementations with takes_task_cap.
+  size_t task_cap = vgc::VGC_NO_TASK_CAP;
 };
 
 // One run from s: a BFS returns distances (Dist, UNREACHED if not reached), a
@@ -116,6 +141,7 @@ using RunFn = parlay::sequence<T> (*)(const Graph& g, VertexId s,
 struct ImplExtras {
   size_t default_tau = DEFAULT_TAU; // params.tau without --tau
   bool takes_heavy = false;         // reads params.heavy_degree; likewise
+  bool takes_task_cap = false;      // reads params.task_cap; likewise
 };
 
 struct Impl {
@@ -206,15 +232,17 @@ static constexpr Impl IMPLS[] = {
      },
      nullptr},
     {"bfs-vgc-edges",
-     "bfs_vgc with the budget in edges (bfs_vgc_edges); takes --heavy-degree",
+     "bfs_vgc with the budget in edges (bfs_vgc_edges); takes --heavy-degree"
+     " and --task-cap",
      false,
      true,
      true,
      [](const Graph& g, VertexId s, const ImplParams& params,
         ImplStats& stats) {
        vgc::BfsVgcEdgesStats st;
-       parlay::sequence<Dist> dist = vgc::bfs_vgc_edges(
-           g, s, params.tau, &st, params.depth, params.heavy_degree);
+       parlay::sequence<Dist> dist =
+           vgc::bfs_vgc_edges(g, s, params.tau, &st, params.depth,
+                              params.heavy_degree, params.task_cap);
        stats = {{{"rounds", st.rounds},
                  {"max_frontier", st.max_frontier},
                  {"edges_examined", st.edges_examined},
@@ -229,7 +257,7 @@ static constexpr Impl IMPLS[] = {
        return dist;
      },
      nullptr,
-     {vgc::VGC_TAU_EDGES, true}},
+     {vgc::VGC_TAU_EDGES, true, true}},
 };
 
 // ---- TEST ONLY: broken implementations for tests/test_bench.cpp ----
@@ -633,8 +661,8 @@ int main(int argc, char** argv) {
   check_num_threads();
   benchmark::init(argc, argv);
   benchmark::set_usage(usage);
-  std::vector<std::string> value_keys = {"i",   "impl",  "s",
-                                         "tau", "depth", "heavy-degree"};
+  std::vector<std::string> value_keys = {
+      "i", "impl", "s", "tau", "depth", "heavy-degree", "task-cap"};
   value_keys.insert(value_keys.end(), benchmark::RUN_VALUE_KEYS.begin(),
                     benchmark::RUN_VALUE_KEYS.end());
   benchmark::check_args(value_keys,
@@ -679,6 +707,10 @@ int main(int argc, char** argv) {
                            " does not take --heavy-degree");
   params.heavy_degree =
       benchmark::parse<EdgeId>("heavy-degree", vgc::detail::HEAVY_DEGREE);
+  const bool given_task_cap = benchmark::find_value("task-cap").has_value();
+  if (given_task_cap && !impl.extras.takes_task_cap)
+    benchmark::usage_error("--impl " + impl_name + " does not take --task-cap");
+  params.task_cap = benchmark::parse<size_t>("task-cap", vgc::VGC_NO_TASK_CAP);
   set_timer_slack(benchmark::has_flag("os-timer-slack"));
 
   auto t0 = benchmark::Clock::now();
@@ -706,6 +738,8 @@ int main(int argc, char** argv) {
   if (impl.extras.takes_heavy)
     printf("heavy_degree %llu\n",
            static_cast<unsigned long long>(params.heavy_degree));
+  if (given_task_cap)
+    printf("task_cap %zu\n", params.task_cap);
   printf("timer_slack_ns %d\n", prctl(PR_GET_TIMERSLACK, 0UL, 0UL, 0UL, 0UL));
   if (impl.sequential && parlay::num_workers() > 1)
     printf("warning sequential implementation timed with %zu workers; "

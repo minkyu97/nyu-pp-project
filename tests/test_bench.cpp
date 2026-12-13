@@ -7,12 +7,12 @@
 // a wrong answer in any timed run fails the check, for distances and for
 // reachability flags, that wrong-length output and bad statistic keys end the
 // run, that --tau reaches the implementation (--tau and --depth reaching
-// bfs-vgc is checked with bfs-vgc itself, and --heavy-degree with
-// bfs-vgc-edges), and that ParlayLib's workers get bench's timer slack. The
-// reachability baselines (reach-seq, reach-frontier) are checked with the BFS
-// ones, and the real VGC implementations (reach-vgc, bfs-vgc, bfs-vgc-edges)
-// likewise, with their statistics.
-// Children run with PARLAY_NUM_THREADS=1 unless a case sets it.
+// bfs-vgc is checked with bfs-vgc itself, and --heavy-degree and --task-cap
+// with bfs-vgc-edges), and that ParlayLib's workers get bench's timer slack.
+// The reachability baselines (reach-seq, reach-frontier) are checked with the
+// BFS ones, and the real VGC implementations (reach-vgc, bfs-vgc,
+// bfs-vgc-edges) likewise, with their statistics. Children run with
+// PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -276,7 +276,7 @@ static void test_outputs(const std::vector<Case>& cs) {
         expect_output(out, path, c.g, e, given, reach);
         EXPECT(value(out, "impl") == impl);
         EXPECT(count(out, "tau") == 0 && count(out, "depth") == 0 &&
-               count(out, "heavy_degree") == 0);
+               count(out, "heavy_degree") == 0 && count(out, "task_cap") == 0);
         // reach-frontier reports the statistics of frontier: one round per
         // BFS level.
         if (std::string(impl) == "frontier" ||
@@ -383,7 +383,21 @@ static void test_vgc_edges(const std::vector<Case>& cs) {
       expect_output(out, path, c.g, e, true);
       EXPECT(value(out, "tau") == "2048" && value(out, "depth") == "32" &&
              value(out, "heavy_degree") == "1024");
+      EXPECT(count(out, "task_cap") == 0); // no cap by default
       EXPECT(value(out, "heavy_expansions") == "0");
+      // --task-cap 0 at the default tau: only forced pops, one BFS level per
+      // round, frontier's statistics, so the cap reaches the search.
+      out = run_ok({"-i", path, "--impl", "bfs-vgc-edges", "-s", src,
+                    "--task-cap", "0", "--repeat", "2"});
+      if (!out.empty()) {
+        expect_output(out, path, c.g, e, true);
+        EXPECT(value(out, "tau") == "2048" && value(out, "task_cap") == "0");
+        EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
+        EXPECT(value(out, "max_frontier") == num(e.max_frontier));
+        EXPECT(value(out, "edges_examined") == num(e.edges));
+        EXPECT(value(out, "expansions") == num(e.reached));
+        EXPECT(value(out, "decreases") == "0" && value(out, "stale") == "0");
+      }
       for (const char* heavy : {"0", "1", "1024"}) {
         out = run_ok({"-i", path, "--impl", "bfs-vgc-edges", "-s", src, "--tau",
                       "1", "--heavy-degree", heavy, "--repeat", "2"});
@@ -405,8 +419,8 @@ static void test_vgc_edges(const std::vector<Case>& cs) {
     }
   }
 
-  // The keys, in order: heavy_degree after depth, and three statistics more
-  // than bfs-vgc.
+  // The keys, in order: heavy_degree after depth, task_cap after it when
+  // given, and three statistics more than bfs-vgc.
   const std::vector<std::string> want = {"graph",
                                          "n",
                                          "m",
@@ -418,6 +432,7 @@ static void test_vgc_edges(const std::vector<Case>& cs) {
                                          "tau",
                                          "depth",
                                          "heavy_degree",
+                                         "task_cap",
                                          "timer_slack_ns",
                                          "threads",
                                          "warmup",
@@ -446,11 +461,12 @@ static void test_vgc_edges(const std::vector<Case>& cs) {
   std::string grid = tmp_path("grid.bin");
   setenv("PARLAY_NUM_THREADS", "2", 1);
   Lines out = run_ok({"-i", grid, "--impl", "bfs-vgc-edges", "--tau", "3",
-                      "--depth", "2", "--heavy-degree", "2", "--repeat", "3"});
+                      "--depth", "2", "--heavy-degree", "2", "--task-cap",
+                      "100", "--repeat", "3"});
   setenv("PARLAY_NUM_THREADS", "1", 1);
   EXPECT(keys(out) == want);
   EXPECT(value(out, "tau") == "3" && value(out, "depth") == "2" &&
-         value(out, "heavy_degree") == "2");
+         value(out, "heavy_degree") == "2" && value(out, "task_cap") == "100");
   EXPECT(value(out, "threads") == "2" && count(out, "warning") == 0);
   EXPECT(value(out, "check") == "ok");
   // The grid's inner vertices have out-degree 4 > 2.
@@ -645,6 +661,16 @@ static void test_errors() {
               "--heavy-degree: invalid value '-1'" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--heavy-degree"},
               "missing value for --heavy-degree" + usage);
+  // --task-cap likewise only for bfs-vgc-edges, from 0 up.
+  for (const char* impl : IMPLS)
+    if (std::string(impl) != "bfs-vgc-edges")
+      expect_fail({"-i", chain, "--impl", impl, "--task-cap", "1000"},
+                  "--impl " + std::string(impl) + " does not take --task-cap" +
+                      usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--task-cap", "-1"},
+              "--task-cap: invalid value '-1'" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--task-cap"},
+              "missing value for --task-cap" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--tau", "0"},
               "--tau must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--depth", "0"},

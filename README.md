@@ -140,7 +140,7 @@ ASan, Debug with UBSan), and `scripts/lint.sh`.
 the answer and prints statistics about it. It is the program behind every measurement:
 
     PARLAY_NUM_THREADS=1 build/release/bench -i <graph.bin> --impl seq --warmup 2 --repeat 3
-    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>] [--heavy-degree <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
+    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>] [--heavy-degree <n>] [--task-cap <edges>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
     build/release/bench --list    # the names for --impl, with descriptions
     build/release/bench --version # build_rev <commit>: the git commit it was built from
 
@@ -159,6 +159,7 @@ is not the checkout's `HEAD`.
 | `--tau <n>` | granularity parameter of the VGC implementations, at least 1: the local-search budget per frontier vertex, in vertices (default 512), for `bfs-vgc-edges` in edges (default 2048); an error for an implementation that does not take it (all but `reach-vgc`, `bfs-vgc` and `bfs-vgc-edges`) |
 | `--depth <n>` | depth cap of `bfs-vgc` and `bfs-vgc-edges`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` included |
 | `--heavy-degree <n>` | heavy threshold of `bfs-vgc-edges`: vertices of more than `n` out-edges are expanded by a parallel loop, never inside a local search; 0 or more (default 1024, the fixed value of `bfs-vgc`); an error for the other implementations |
+| `--task-cap <edges>` | per-task cap of `bfs-vgc-edges`: a local search's budget is at most `edges` edges, whatever its seeds times `--tau` (seeds with the round's smallest distance are still expanded: 0 means only those, one BFS level per round); 0 or more (default: no cap); an error for the other implementations |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
@@ -210,6 +211,7 @@ rely on them.
 | `tau` | the value of `--tau`; only for an implementation that takes it |
 | `depth` | the value of `--depth`; only for an implementation that takes it |
 | `heavy_degree` | the value of `--heavy-degree`; only for `bfs-vgc-edges` (`scripts/run_sweep.sh` keeps it in its `impl_stats` column) |
+| `task_cap` | the value of `--task-cap`; only for `bfs-vgc-edges`, and only when `--task-cap` is given (likewise in `impl_stats`) |
 | `timer_slack_ns` | timer slack of the main thread in nanoseconds, which ParlayLib's workers inherit: 1, or the inherited one with `--os-timer-slack` |
 | `warning` | only for a sequential implementation run with more than one worker |
 | `threads` | number of ParlayLib workers |
@@ -333,7 +335,8 @@ and `reach-frontier` against `reach-seq`; `bfs-vgc` (c) and `frontier` (a)
 against `seq` (and `seq-prefetch`).
 `bfs-vgc-edges` is `bfs-vgc` with the local-search budget counted in edges
 scanned instead of vertices expanded, and a configurable heavy threshold (the
-header comment of `src/bfs_vgc_edges.h`); compare it with `bfs-vgc`
+header comment of `src/bfs_vgc_edges.h`), and an optional per-task cap on
+that budget (`--task-cap`, off by default); compare it with `bfs-vgc`
 (the "vs bfs-vgc" column of `scripts/plot_sweep.py`'s table: bfs-vgc's time
 over its own at the same worker count) and against the same baselines. `scripts/bfs_vgc_edges_sweep.sh` runs the
 measurement for it. `reach-frontier` against `frontier`, and
