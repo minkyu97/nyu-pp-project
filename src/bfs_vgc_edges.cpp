@@ -111,9 +111,11 @@ void vgc_search_edges(const VgcGraph& g, EdgeId heavy, VgcWorker& w,
   w.next.insert(w.next.end(), seeds + si, seeds + ns);
 }
 
-// bfs_vgc_run with vgc_search_edges and the heavy threshold heavy.
+// bfs_vgc_run with vgc_search_edges, the heavy threshold heavy and the
+// per-task cap task_cap.
 parlay::sequence<Dist> bfs_vgc_edges_run(const Graph& g, VertexId s,
                                          VgcParams prm, EdgeId heavy,
+                                         size_t task_cap,
                                          BfsVgcEdgesStats* stats) {
   check_bfs_args(g, s, "bfs_vgc_edges");
   if (prm.tau == 0)
@@ -145,6 +147,7 @@ parlay::sequence<Dist> bfs_vgc_edges_run(const Graph& g, VertexId s,
           size_t lo = t * f / tasks, hi = (t + 1) * f / tasks;
           size_t c = hi - lo;
           size_t budget = c > SIZE_MAX / prm.tau ? SIZE_MAX : c * prm.tau;
+          budget = std::min(budget, task_cap); // edge budget: per-task cap
           size_t i = parlay::worker_id();
           vgc_search_edges(vg, heavy, ws[i], xs[i], frontier.data() + lo, c,
                            budget, limit, low); // edge budget

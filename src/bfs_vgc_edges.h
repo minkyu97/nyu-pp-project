@@ -30,11 +30,22 @@
 // unchanged.
 //
 // Edges per search: a pop that is not forced happens only while the costs so
-// far add up to less than c * tau, and every cost is at most max(1, H). The
-// forced pops come first, cost at most max(1, H) each, and are at most c. So
-// one search scans at most max(c * max(1, H), c * tau + max(1, H) - 1)
+// far add up to less than the budget c * tau, and every cost is at most max(1,
+// H). The forced pops come first, cost at most max(1, H) each, and are at most
+// c. So one search scans at most max(c * max(1, H), c * tau + max(1, H) - 1)
 // edges; with tau >= H that is c * tau + H - 1, against c * tau * H with the
 // vertex budget.
+//
+// Per-task cap (optional, off by default): a task's budget is
+// b = min(c * tau, B) for a cap B >= 0. With many seeds per task (a large
+// frontier is split into 2 tasks per worker), c * tau can be far more than
+// the edges a task meets before its search runs dry, so the budget does not
+// bind and one task scans millions of edges while the others wait; the cap
+// bounds that. Nothing above depends on how b is chosen: the forced pops
+// still pop every seed with d = m_k, so m_{k+1} > m_k and there are at most
+// e + 1 rounds, and exactness is unchanged. The per-search bound below holds
+// with b in place of c * tau, by the same argument. With B = 0 a search makes
+// only forced pops, which is again one BFS level per round, as with tau = 1.
 //
 // tau = 1 in the variant is again one BFS level per round: if all of F_k has
 // the distance m_k and is exact, every seed is a forced pop or costs at least
@@ -54,6 +65,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include "parlay/sequence.h"
 
@@ -67,6 +79,9 @@ namespace vgc {
 // of out-degree 4, so that on road graphs and grids (average out-degree 2-3)
 // it allows at least as much as VGC_TAU, where the depth cap binds first.
 inline constexpr size_t VGC_TAU_EDGES = 2048;
+
+// The per-task cap of bfs_vgc_edges when there is none (the default).
+inline constexpr size_t VGC_NO_TASK_CAP = SIZE_MAX;
 
 // What a bfs_vgc_edges run did: BfsVgcStats, and the largest local search.
 struct BfsVgcEdgesStats : BfsVgcStats {
@@ -90,9 +105,11 @@ void vgc_search_edges(const VgcGraph& g, EdgeId heavy, VgcWorker& w,
                       VgcSearchMax& x, VgcEntry* seeds, size_t ns,
                       size_t budget, Dist limit, Dist low);
 
-// bfs_vgc_run with vgc_search_edges and the heavy threshold heavy.
+// bfs_vgc_run with vgc_search_edges, the heavy threshold heavy and the
+// per-task cap task_cap (VGC_NO_TASK_CAP: none).
 parlay::sequence<Dist> bfs_vgc_edges_run(const Graph& g, VertexId s,
                                          VgcParams prm, EdgeId heavy,
+                                         size_t task_cap,
                                          BfsVgcEdgesStats* stats);
 
 } // namespace detail
@@ -101,14 +118,17 @@ parlay::sequence<Dist> bfs_vgc_edges_run(const Graph& g, VertexId s,
 // frontier entry gives its task a budget of tau_edges out-edges to scan
 // (tau_edges = 1: one BFS level per round), and vertices of out-degree above
 // heavy_degree (any value; 0: every vertex with an out-edge) go to the heavy
-// pass. depth as in bfs_vgc; stats as in bfs_vgc, plus the largest local
-// search. Dies as bfs_vgc does on bad arguments.
+// pass. A task's budget is at most task_cap edges (any value; 0: only the
+// forced pops; VGC_NO_TASK_CAP, the default: no cap). depth as in bfs_vgc;
+// stats as in bfs_vgc, plus the largest local search. Dies as bfs_vgc does
+// on bad arguments.
 inline parlay::sequence<Dist>
 bfs_vgc_edges(const Graph& g, VertexId s, size_t tau_edges,
               BfsVgcEdgesStats* stats = nullptr, Dist depth = VGC_DEPTH,
-              EdgeId heavy_degree = detail::HEAVY_DEGREE) {
+              EdgeId heavy_degree = detail::HEAVY_DEGREE,
+              size_t task_cap = VGC_NO_TASK_CAP) {
   return detail::bfs_vgc_edges_run(g, s, {tau_edges, depth}, heavy_degree,
-                                   stats);
+                                   task_cap, stats);
 }
 
 } // namespace vgc

@@ -45,6 +45,7 @@ using vgc::Graph;
 using vgc::UNREACHED;
 using vgc::VertexId;
 using vgc::VGC_DEPTH;
+using vgc::VGC_NO_TASK_CAP;
 using vgc::VGC_TAU_EDGES;
 using vgc::VGC_UNCAPPED;
 using vgc::detail::HEAVY_DEGREE;
@@ -84,12 +85,14 @@ static const EdgeId HEAVIES[] = {0, 2};
 
 // tiny: tasks of one seed each, up to 64 per worker, so that even small
 // frontiers are split among many racing tasks (bfs_vgc itself keeps
-// MIN_SEEDS seeds per task). heavy: only for bfs_vgc_edges.
+// MIN_SEEDS seeds per task). heavy and cap (the per-task cap): only for
+// bfs_vgc_edges.
 struct Setting {
   size_t tau;
   Dist depth;
   bool tiny = false;
   EdgeId heavy = HEAVY_DEGREE;
+  size_t cap = VGC_NO_TASK_CAP;
 };
 
 // For larger graphs: frontier-like, small and large budgets, with and
@@ -106,22 +109,28 @@ static const Setting FEW[] = {{1, VGC_UNCAPPED},
                               {512, VGC_DEPTH, true},
                               {SIZE_MAX, VGC_UNCAPPED, true}};
 
-// FEW for bfs_vgc_edges, at its default tau, and with lower heavy thresholds.
-static const Setting FEW_EDGES[] = {{1, VGC_UNCAPPED},
-                                    {7, 2},
-                                    {64, VGC_DEPTH},
-                                    {VGC_TAU_EDGES, 5},
-                                    {VGC_TAU_EDGES, VGC_DEPTH},
-                                    {VGC_TAU_EDGES, VGC_UNCAPPED},
-                                    {SIZE_MAX, VGC_UNCAPPED},
-                                    {1, VGC_DEPTH, true},
-                                    {7, VGC_UNCAPPED, true},
-                                    {VGC_TAU_EDGES, VGC_DEPTH, true},
-                                    {SIZE_MAX, VGC_UNCAPPED, true},
-                                    {1, VGC_DEPTH, false, 2},
-                                    {64, VGC_DEPTH, false, 3},
-                                    {VGC_TAU_EDGES, VGC_DEPTH, false, 0},
-                                    {16, VGC_UNCAPPED, true, 1}};
+// FEW for bfs_vgc_edges, at its default tau, with lower heavy thresholds, and
+// with per-task caps (0: only forced pops).
+static const Setting FEW_EDGES[] = {
+    {1, VGC_UNCAPPED},
+    {7, 2},
+    {64, VGC_DEPTH},
+    {VGC_TAU_EDGES, 5},
+    {VGC_TAU_EDGES, VGC_DEPTH},
+    {VGC_TAU_EDGES, VGC_UNCAPPED},
+    {SIZE_MAX, VGC_UNCAPPED},
+    {1, VGC_DEPTH, true},
+    {7, VGC_UNCAPPED, true},
+    {VGC_TAU_EDGES, VGC_DEPTH, true},
+    {SIZE_MAX, VGC_UNCAPPED, true},
+    {1, VGC_DEPTH, false, 2},
+    {64, VGC_DEPTH, false, 3},
+    {VGC_TAU_EDGES, VGC_DEPTH, false, 0},
+    {16, VGC_UNCAPPED, true, 1},
+    {VGC_TAU_EDGES, VGC_DEPTH, false, HEAVY_DEGREE, 0},
+    {VGC_TAU_EDGES, VGC_UNCAPPED, false, HEAVY_DEGREE, 1},
+    {SIZE_MAX, VGC_UNCAPPED, true, HEAVY_DEGREE, 100},
+    {64, VGC_DEPTH, false, 2, 3000}};
 
 // Sums over the suite, printed at the end, so that a run shows that the
 // cases exercised re-relaxation and the heavy pass at all.
@@ -148,11 +157,14 @@ static size_t sat_add(size_t a, size_t b) {
 }
 
 // The most edges one local search of bfs_vgc_edges may scan with s seeds,
-// budget tau per seed and heavy threshold h (see bfs_vgc_edges.h):
-// max(s * max(1, h), s * tau + max(1, h) - 1).
-static size_t edge_bound(size_t s, size_t tau, EdgeId h) {
+// budget tau per seed, heavy threshold h and per-task cap cap (see
+// bfs_vgc_edges.h): with b = min(s * tau, cap),
+// max(s * max(1, h), b + max(1, h) - 1).
+static size_t edge_bound(size_t s, size_t tau, EdgeId h,
+                         size_t cap = VGC_NO_TASK_CAP) {
   size_t h1 = std::max<size_t>(1, h);
-  return std::max(sat_mul(s, h1), sat_add(sat_mul(s, tau), h1 - 1));
+  size_t b = std::min(sat_mul(s, tau), cap);
+  return std::max(sat_mul(s, h1), sat_add(b, h1 - 1));
 }
 
 // What the statistics are checked against: the BFS levels of the run.
@@ -259,13 +271,13 @@ static bool check_stats(const BfsVgcEdgesStats& st, const Truth& t, Setting set,
     if (st.max_search_edges > st.edges_examined)
       return bad("max_search_edges > edges_examined", st.max_search_edges,
                  st.edges_examined);
-    size_t bound = edge_bound(st.max_search_seeds, set.tau, set.heavy);
+    size_t bound = edge_bound(st.max_search_seeds, set.tau, set.heavy, set.cap);
     if (st.max_search_edges > bound)
       return bad("max_search_edges above the bound of its budget",
                  st.max_search_edges, bound);
   }
-  // One BFS level per round, as in bfs_frontier.
-  if (set.tau == 1 || set.depth == 1) {
+  // One BFS level per round, as in bfs_frontier (cap 0: only forced pops).
+  if (set.tau == 1 || set.depth == 1 || set.cap == 0) {
     if (st.rounds != levels)
       return bad("rounds != eccentricity + 1", st.rounds, levels);
     if (st.decreases != 0 || st.stale != 0)
@@ -298,14 +310,18 @@ static bool check_stats(const BfsVgcEdgesStats& st, const Truth& t, Setting set,
 // distances against bfs_seq's, the certificate, and the statistics.
 static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
                       const std::string& what) {
-  if (!edges())
+  if (!edges()) {
     set.heavy = HEAVY_DEGREE;
-  std::string at = std::string(edges() ? "bfs_vgc_edges " : "bfs_vgc ") + what +
-                   " (s = " + std::to_string(s) +
-                   ", tau = " + show_tau(set.tau) +
-                   ", depth = " + show_depth(set.depth) +
-                   (edges() ? ", heavy = " + std::to_string(set.heavy) : "") +
-                   (set.tiny ? ", tiny tasks" : "") + ")";
+    set.cap = VGC_NO_TASK_CAP;
+  }
+  std::string at =
+      std::string(edges() ? "bfs_vgc_edges " : "bfs_vgc ") + what +
+      " (s = " + std::to_string(s) + ", tau = " + show_tau(set.tau) +
+      ", depth = " + show_depth(set.depth) +
+      (edges() ? ", heavy = " + std::to_string(set.heavy) : "") +
+      (set.cap != VGC_NO_TASK_CAP ? ", task cap = " + std::to_string(set.cap)
+                                  : "") +
+      (set.tiny ? ", tiny tasks" : "") + ")";
   // Whatever *stats held before must be overwritten.
   BfsVgcEdgesStats st;
   if (edges())
@@ -320,10 +336,11 @@ static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
   parlay::sequence<Dist> got =
       set.tiny && edges()
           ? vgc::detail::bfs_vgc_edges_run(g, s, {set.tau, set.depth, 64, 1},
-                                           set.heavy, &st)
+                                           set.heavy, set.cap, &st)
       : set.tiny
           ? vgc::detail::bfs_vgc_run(g, s, {set.tau, set.depth, 64, 1}, &st)
-      : edges() ? vgc::bfs_vgc_edges(g, s, set.tau, &st, set.depth, set.heavy)
+      : edges() ? vgc::bfs_vgc_edges(g, s, set.tau, &st, set.depth, set.heavy,
+                                     set.cap)
                 : vgc::bfs_vgc(g, s, set.tau, &st, set.depth);
   total_runs++;
   total_decreases += st.decreases;
@@ -353,9 +370,15 @@ static bool check(const Graph& g, VertexId s, const std::string& what,
       for (Dist depth : DEPTHS) {
         for (bool tiny : {false, true})
           ok = check_one(g, s, t, {tau, depth, tiny}, what) && ok;
-        if (edges())
+        if (edges()) {
           for (EdgeId heavy : HEAVIES)
             ok = check_one(g, s, t, {tau, depth, false, heavy}, what) && ok;
+          // Per-task caps: only forced pops, and a small cap with tiny tasks.
+          ok = check_one(g, s, t, {tau, depth, false, HEAVY_DEGREE, 0}, what) &&
+               ok;
+          ok = check_one(g, s, t, {tau, depth, true, HEAVY_DEGREE, 5}, what) &&
+               ok;
+        }
       }
   } else {
     for (Setting set : edges() ? std::span<const Setting>(FEW_EDGES)
@@ -991,10 +1014,32 @@ static void test_edge_budget(size_t workers) {
            static_cast<unsigned long long>(g.degree(1)), next_seeds, k - 1);
   }
 
-  // Random seeds, small and large budgets, lower heavy thresholds. The hub
-  // and the semi-hubs are among the candidates, so that seeds with d = low
-  // are heavy or cost more than the whole budget.
-  for (int t = 0; t < 60; t++) {
+  // A per-task cap below seeds x tau: 40 light seeds at low + 1 (no forced
+  // pops) with tau = VGC_TAU_EDGES. Without the cap the search scans more
+  // than the capped bound; with it, at most that bound, with entries left.
+  {
+    const size_t k = 40, cap = 1000;
+    std::vector<VgcEntry> seeds;
+    for (VertexId v = semis + 1; seeds.size() < k; v++)
+      seeds.push_back({v, 1});
+    const size_t capped_bound = edge_bound(k, VGC_TAU_EDGES, HEAVY_DEGREE, cap);
+    Search uncapped = search(true, seeds, k * VGC_TAU_EDGES, 0, HEAVY_DEGREE);
+    Search capped =
+        search(true, seeds, std::min(k * VGC_TAU_EDGES, cap), 0, HEAVY_DEGREE);
+    if (uncapped.w.edges <= capped_bound || capped.w.edges > capped_bound ||
+        capped.w.edges < cap || capped.w.deferred == 0)
+      fail("%s: %zu seeds, cap %zu: %llu edges without the cap, %llu with it "
+           "(bound %zu), %zu deferred",
+           sd.c_str(), k, cap,
+           static_cast<unsigned long long>(uncapped.w.edges),
+           static_cast<unsigned long long>(capped.w.edges), capped_bound,
+           capped.w.deferred);
+  }
+
+  // Random seeds, small and large budgets, lower heavy thresholds, per-task
+  // caps. The hub and the semi-hubs are among the candidates, so that seeds
+  // with d = low are heavy or cost more than the whole budget.
+  for (int t = 0; t < 90; t++) {
     size_t k = 1 + rng() % 40;
     std::vector<VertexId> order;
     for (size_t i = 0; order.size() < k; i++) {
@@ -1011,13 +1056,17 @@ static void test_edge_budget(size_t workers) {
     seeds[rng() % k].d = low; // at least one seed has d = low
     const size_t taus[] = {1, 64, VGC_TAU_EDGES};
     const EdgeId heavies[] = {HEAVY_DEGREE, 100, 0};
+    const size_t caps[] = {VGC_NO_TASK_CAP, 0, 1, 500, 3000};
     size_t tau = taus[t % 3];
     EdgeId heavy = heavies[(t / 3) % 3];
+    size_t cap = caps[(t / 9) % 5];
     std::string at = sd + " trial " + std::to_string(t) + " (" +
                      std::to_string(k) + " seeds, tau " + std::to_string(tau) +
-                     ", heavy " + std::to_string(heavy) + ")";
-    Search r = search(true, seeds, k * tau, low, heavy);
-    size_t bound = edge_bound(k, tau, heavy);
+                     ", heavy " + std::to_string(heavy) + ", cap " +
+                     (cap == VGC_NO_TASK_CAP ? "none" : std::to_string(cap)) +
+                     ")";
+    Search r = search(true, seeds, std::min(k * tau, cap), low, heavy);
+    size_t bound = edge_bound(k, tau, heavy, cap);
     if (r.w.edges > bound)
       fail("%s: %llu edges, bound %zu", at.c_str(),
            static_cast<unsigned long long>(r.w.edges), bound);
