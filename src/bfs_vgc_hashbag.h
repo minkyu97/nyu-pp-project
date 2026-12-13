@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "parlay/monoid.h"
@@ -21,6 +22,7 @@
 
 #include "bfs_common.h"
 #include "bfs_vgc.h"
+#include "die.h"
 #include "graph.h"
 #include "hash_bag.h"
 
@@ -39,16 +41,20 @@ inline VgcEntry vgc_entry(uint64_t k) {
 
 // What vgc_search's and the heavy pass's w.next.push_back(e) and
 // w.next.insert(w.next.end(), first, last) do in a VgcBagWorker: insert into
-// the bag, and append to the spill buffer whatever the bag refuses.
+// the bag, and append to the spill buffer whatever the bag refuses, counting
+// it in `refused`.
 class VgcBagNext {
 public:
   struct End {}; // the position of insert; there is only the end
   HashBag<uint64_t>* bag = nullptr;
   std::vector<VgcEntry>* spill = nullptr;
+  size_t refused = 0;
 
   void push_back(VgcEntry e) {
-    if (!bag->insert(vgc_key(e)))
+    if (!bag->insert(vgc_key(e))) {
       spill->push_back(e);
+      refused++;
+    }
   }
   End end() const { return {}; }
   template <typename It> void insert(End, It first, It last) {
@@ -60,6 +66,12 @@ public:
 // A worker of bfs_vgc_hashbag: VgcWorker, whose next is the spill buffer,
 // with a `next` that vgc_search and the heavy pass fill, hiding
 // VgcWorker::next.
+//
+// Code that reaches a VgcBagWorker as a VgcWorker& (bfs_vgc_with's loops over
+// workers do, for other members) and writes w.next there would bypass the
+// bag and write the spill buffer. That cannot go wrong silently: take()
+// returns the spill buffers too, so the frontier stays right, and it dies if
+// a spill buffer holds more than its sink's `refused`.
 struct VgcBagWorker : VgcWorker {
   VgcBagNext next;
 };
@@ -96,7 +108,6 @@ struct VgcHashBag {
   parlay::sequence<VgcEntry> take(std::vector<Worker>& ws, const Dist* d,
                                   Dist* low) {
     stats.slots_scanned += bag->slots_in_use();
-    stats.max_chunks = std::max(stats.max_chunks, bag->chunks_in_use());
     size_t dropped = 0;
     parlay::sequence<VgcEntry> next = bag->extract<VgcEntry>(
         [d](uint64_t k) {
@@ -111,8 +122,15 @@ struct VgcHashBag {
                               next.size(), [&](size_t i) { return next[i].d; }),
                           parlay::minimum<Dist>());
     size_t spilled = 0;
-    for (const Worker& w : ws)
-      spilled += w.VgcWorker::next.size();
+    for (Worker& w : ws) {
+      if (w.VgcWorker::next.size() != w.next.refused)
+        die("bfs_vgc_hashbag: a spill buffer holds " +
+            std::to_string(w.VgcWorker::next.size()) + " entries, not the " +
+            std::to_string(w.next.refused) +
+            " the bag refused: code wrote VgcWorker::next directly");
+      spilled += w.next.refused;
+      w.next.refused = 0;
+    }
     if (spilled == 0) {
       *low = lo;
       return next;

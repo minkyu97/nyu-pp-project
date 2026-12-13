@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "parlay/primitives.h"
@@ -16,6 +17,7 @@
 #include "parlay/slice.h"
 
 #include "bfs_common.h"
+#include "die.h"
 #include "graph.h"
 #include "hash_bag.h"
 #include "reach_vgc.h"
@@ -26,16 +28,19 @@ namespace detail {
 
 // What local_search's w.next.push_back(x) and w.next.insert(w.next.end(),
 // first, last) do in a ReachBagWorker: insert into the bag, and append to the
-// spill buffer whatever the bag refuses.
+// spill buffer whatever the bag refuses, counting it in `refused`.
 class ReachBagNext {
 public:
   struct End {}; // the position of insert; there is only the end
   HashBag<VertexId>* bag = nullptr;
   std::vector<VertexId>* spill = nullptr;
+  size_t refused = 0;
 
   void push_back(VertexId x) {
-    if (!bag->insert(x))
+    if (!bag->insert(x)) {
       spill->push_back(x);
+      refused++;
+    }
   }
   End end() const { return {}; }
   template <typename It> void insert(End, It first, It last) {
@@ -46,6 +51,12 @@ public:
 
 // A worker of reach_vgc_hashbag: ReachWorker, whose next is the spill buffer,
 // with a `next` that local_search fills, hiding ReachWorker::next.
+//
+// Code that reaches a ReachBagWorker as a ReachWorker& (reach_vgc_run's
+// loops over workers do, for other members) and writes w.next there would
+// bypass the bag and write the spill buffer. That cannot go wrong silently:
+// take() returns the spill buffers too, so the frontier stays right, and it
+// dies if a spill buffer holds more than its sink's `refused`.
 struct ReachBagWorker : ReachWorker {
   ReachBagNext next;
 };
@@ -77,11 +88,17 @@ struct ReachHashBag {
 
   parlay::sequence<VertexId> take(std::vector<Worker>& workers) {
     stats.slots_scanned += bag->slots_in_use();
-    stats.max_chunks = std::max(stats.max_chunks, bag->chunks_in_use());
     parlay::sequence<VertexId> next = bag->extract();
     size_t spilled = 0;
-    for (const Worker& w : workers)
-      spilled += w.ReachWorker::next.size();
+    for (Worker& w : workers) {
+      if (w.ReachWorker::next.size() != w.next.refused)
+        die("reach_vgc_hashbag: a spill buffer holds " +
+            std::to_string(w.ReachWorker::next.size()) + " vertices, not the " +
+            std::to_string(w.next.refused) +
+            " the bag refused: code wrote ReachWorker::next directly");
+      spilled += w.next.refused;
+      w.next.refused = 0;
+    }
     if (spilled == 0)
       return next;
     stats.spilled += spilled;
