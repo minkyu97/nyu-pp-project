@@ -1,0 +1,332 @@
+# sweep cxx20-ctrl-study-base2-crunchy5
+# host crunchy5.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/main/build/release/bench
+# started 2026-12-13T20:25:32Z
+# impls: frontier seq-prefetch seq
+# graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/com-orkut_sym.bin
+# threads: 64 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: (none)
+# runs: 8
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  15:25:32 up 6 days, 17:51,  2 users,  load average: 14.64, 13.59, 10.69
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1702124 ag11163   20   0 2519964   2.2g   3000 R 395.4   0.9   0:32.94 main
+#      2461 root      20   0  666268  53184  23036 S  13.8   0.0   1074:59 BESClient
+#   1702268 ml10160   20   0  235560   5596   4108 R   8.3   0.0   0:00.25 top
+#   1701179 nobody    20   0   46072  18792  15312 S   3.7   0.0   0:00.73 BESClient
+#      5553 ganglia   20   0  259136  18992   8628 S   2.8   0.0  32:03.01 gmond
+#      2066 root      20   0 2136408 440648 139952 S   1.8   0.2 314:17.11 pmd
+# NOTE: 1-minute load average is 13.79 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl frontier graph soc-LiveJournal1 threads 64 start 2026-12-13T20:25:34Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 13.79 13.43 10.66 5/1200 1702281
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.099514s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.225183s
+warmup_run 0.203634s
+warmup_run 0.188350s
+warmup_run 0.185205s
+warmup_run 0.208162s
+warmup_run 0.176553s
+warmup_run 0.199564s
+warmup_run 0.180726s
+warmup_run 0.182230s
+warmup_run 0.190823s
+warmup_run 0.233314s
+==== END WARMUP ====
+time 0.230591s
+time 0.204510s
+time 0.204056s
+time 0.232390s
+time 0.197784s
+
+average 0.213866s
+minimum 0.197784s
+maximum 0.232390s
+std dev 0.016319s
+rounds 14
+max_frontier 1837825
+edges_examined 68175771
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 0.099235s
+==== wall 3.746s  bench cpu 197.14s  other cpus 5.20
+
+==== run: impl frontier graph soc-LiveJournal1 threads 1 start 2026-12-13T20:25:37Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 13.09 13.29 10.63 6/1202 1702381
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.397889s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.864608s
+warmup_run 2.055997s
+==== END WARMUP ====
+time 1.506451s
+time 1.891086s
+time 2.117151s
+time 2.073033s
+time 2.071072s
+
+average 1.931759s
+minimum 1.506451s
+maximum 2.117151s
+std dev 0.253119s
+rounds 14
+max_frontier 1837825
+edges_examined 68175771
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 1.284956s
+==== wall 15.494s  bench cpu 15.33s  other cpus 4.32
+
+==== run: impl seq-prefetch graph soc-LiveJournal1 threads 1 start 2026-12-13T20:25:53Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl seq-prefetch --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 11.30 12.88 10.54 7/1195 1702467
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.335694s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl seq-prefetch
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.813592s
+warmup_run 0.979067s
+warmup_run 0.914198s
+==== END WARMUP ====
+time 0.802537s
+time 0.775670s
+time 0.764211s
+time 0.772916s
+time 0.853659s
+
+average 0.793799s
+minimum 0.764211s
+maximum 0.853659s
+std dev 0.036400s
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 1.216740s
+==== wall 8.508s  bench cpu 8.41s  other cpus 4.38
+
+==== run: impl seq graph soc-LiveJournal1 threads 1 start 2026-12-13T20:26:02Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 10.87 12.77 10.51 5/1194 1702500
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.325407s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.180299s
+warmup_run 1.434516s
+==== END WARMUP ====
+time 1.071740s
+time 1.058491s
+time 1.213218s
+time 1.148595s
+time 1.093796s
+
+average 1.117168s
+minimum 1.058491s
+maximum 1.213218s
+std dev 0.063770s
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 1.313102s
+==== wall 10.102s  bench cpu 9.96s  other cpus 5.24
+
+==== run: impl frontier graph com-orkut_sym threads 64 start 2026-12-13T20:26:12Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 10.13 12.54 10.46 7/1203 1702555
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 0.221744s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.377488s
+warmup_run 0.372411s
+warmup_run 0.415577s
+warmup_run 0.366126s
+warmup_run 0.370402s
+warmup_run 0.420899s
+==== END WARMUP ====
+time 0.357875s
+time 0.382053s
+time 0.349166s
+time 0.358307s
+time 0.333116s
+
+average 0.356103s
+minimum 0.333116s
+maximum 0.382053s
+std dev 0.017734s
+rounds 7
+max_frontier 1076816
+edges_examined 234370166
+reached 3072441
+levels 7
+edges_traversed 234370166
+check ok
+check_time 0.295506s
+==== wall 5.355s  bench cpu 260.15s  other cpus 6.12
+
+==== run: impl frontier graph com-orkut_sym threads 1 start 2026-12-13T20:26:18Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 14.20 13.37 10.76 7/1193 1702644
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 1.113045s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 4.518783s
+==== END WARMUP ====
+time 3.341324s
+time 3.146815s
+time 3.106140s
+time 3.058122s
+time 3.061737s
+
+average 3.142828s
+minimum 3.058122s
+maximum 3.341324s
+std dev 0.116741s
+rounds 7
+max_frontier 1076816
+edges_examined 234370166
+reached 3072441
+levels 7
+edges_traversed 234370166
+check ok
+check_time 3.130410s
+==== wall 24.904s  bench cpu 24.64s  other cpus 3.81
+
+==== run: impl seq-prefetch graph com-orkut_sym threads 1 start 2026-12-13T20:26:43Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl seq-prefetch --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 11.06 12.70 10.60 6/1192 1702724
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 1.069001s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl seq-prefetch
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 2.367772s
+==== END WARMUP ====
+time 2.019071s
+time 1.594075s
+time 1.427335s
+time 1.540441s
+time 1.644527s
+
+average 1.645090s
+minimum 1.427335s
+maximum 2.019071s
+std dev 0.224072s
+reached 3072441
+levels 7
+edges_traversed 234370166
+check ok
+check_time 3.168238s
+==== wall 15.104s  bench cpu 14.92s  other cpus 4.48
+
+==== run: impl seq graph com-orkut_sym threads 1 start 2026-12-13T20:26:58Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/com-orkut_sym.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 9.85 12.35 10.52 7/1193 1702946
+graph /scratch/ml10160/vgc-data/com-orkut_sym.bin
+n 3072627
+m 234370166
+load_time 1.083924s
+source 43608
+source_degree 33313
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 3.027298s
+==== END WARMUP ====
+time 2.034548s
+time 1.781116s
+time 1.798627s
+time 1.793640s
+time 1.801922s
+
+average 1.841971s
+minimum 1.781116s
+maximum 2.034548s
+std dev 0.107944s
+reached 3072441
+levels 7
+edges_traversed 234370166
+check ok
+check_time 3.116249s
+==== wall 16.705s  bench cpu 16.51s  other cpus 4.25
+# finished 2026-12-13T20:27:15Z  uptime:  15:27:15 up 6 days, 17:53,  2 users,  load average: 8.78, 11.99, 10.43

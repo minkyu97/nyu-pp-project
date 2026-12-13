@@ -44,6 +44,7 @@ large diameters):
 | Final thread sweep | crunchy2 | d65f463 | R L A N G |
 | com-orkut thread sweep | crunchy2 | 0a62711 | O |
 | Tau and depth study | crunchy5 | d65f463 | R A N G |
+| Tau and depth study, controls | crunchy5 | 0a62711 | L O |
 | Spread check | crunchy6 | d65f463 | A N G |
 | Timer slack | crunchy1 | d65f463 | A G |
 | Reachability baselines | crunchy5 | 61b9efa | R L A N G |
@@ -152,6 +153,54 @@ Findings (the same as with C++17):
   faster on the road maps and, at 64 workers, on the grid, where tau 16384
   takes 0.41 s against 1.06 s at tau 512 (a steady fall over the whole range,
   so beyond the noise).
+
+### Tau and depth study on the controls (crunchy5, ckpt.26, 2026-12-13)
+
+The plan of the study above on the two small-diameter controls,
+soc-LiveJournal1 and com-orkut_sym: bfs-vgc with tau = 2^4 .. 2^14 (depth
+32), bfs-vgc with depth 1, 2, 4, ..., 256 and uncapped at tau 512, reach-vgc
+with tau = 2^4 .. 2^14, each at 1 and 64 workers, one pass per value in the
+same shuffled order. Baseline rounds before and after (`base1`, `base2`):
+seq and seq-prefetch at 1 worker, and, added to the plan, frontier at 1 and
+64 workers, so that bfs-vgc can be compared with frontier on the same host.
+Bench rev 0a62711, built as for the com-orkut sweep (`-DVGC_WERROR=ON`,
+ctest 12/12). 144 processes, all `check ok`.
+
+| Files | What |
+|---|---|
+| `cxx20-ctrl-study-bfsvgc-tau<T>-crunchy5` | bfs-vgc by tau |
+| `cxx20-ctrl-study-bfsvgc-depth<D>-crunchy5` | bfs-vgc by depth |
+| `cxx20-ctrl-study-reach-tau<T>-crunchy5` | reach-vgc by tau |
+| `cxx20-ctrl-study-base{1,2}-crunchy5` | seq, seq-prefetch, frontier |
+| `study-controls/*.pdf`, `study-controls/*-study-*.txt` | the commands of the study above with `--out results/study-controls` and `S="results/cxx20-ctrl-study-*-crunchy5.csv"` |
+| `study-controls/normalized-{64,1}-workers.txt` | `scripts/study_norm.py --workers <w> $S`: each point over the mean of the default's 2 processes, as in the report, and frontier vs bfs-vgc |
+
+Load: heavy. Another user's jobs (`main`) ran throughout: `other_cpus`
+median 2.87, max 6.12; 140 of 144 processes above 2; the 1-minute load was
+2.6 before the first run. NOISY settings: 42 of 44 in the bfs-vgc tau study,
+40 of 40 in the depth study, 42 of 44 in the reach-vgc tau study, and all 8
+baseline settings (seq, seq-prefetch, frontier at 1 and 64 workers). Points
+at 64 workers scatter between 0.59 and 1.26 of the default without a trend,
+inside the 1.5x process spread, so only the 1-worker points and the round
+and edge counts (which do not depend on load) support conclusions.
+
+Findings:
+- The depth cap stops mattering from about 8 levels: with 7 (com-orkut)
+  and 14 (LiveJournal) BFS levels, bfs-vgc takes 4 and 3 rounds from depth
+  8-16 up, the same as uncapped, and examines 1.17-1.21x (com-orkut) and
+  1.22-1.31x (LiveJournal) the edges. Depth 1 is round-synchronous BFS
+  (7 and 14 rounds, 1.0x the edges) and is the slowest point at 1 worker
+  (1.30-1.33 of the default).
+- At 1 worker every tau and every depth from 4 up is within 0.91-1.11 of
+  the default except single outliers (tau 32: 1.23 on com-orkut and, for
+  reach-vgc, 1.36 on LiveJournal).
+- At 64 workers no setting is distinguishable from the default.
+- frontier vs bfs-vgc at 64 workers (frontier's best of 2 over bfs-vgc):
+  LiveJournal 0.78 at the default (frontier faster, as on crunchy2) and 1.29
+  at the fastest single bfs-vgc point (tau 32); com-orkut 1.04 at the
+  default and 1.25 at the fastest (tau 16384). Those fastest points are the
+  minimum of about 30 noisy single processes, inside the spread, so no
+  setting reliably makes bfs-vgc beat frontier on LiveJournal.
 
 ### Spread check (crunchy6)
 
