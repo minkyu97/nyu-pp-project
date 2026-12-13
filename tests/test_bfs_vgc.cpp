@@ -2,7 +2,8 @@
 //
 // Tests for bfs_vgc.h and bfs_vgc_edges.h: on every graph, for many (tau,
 // depth) settings, its distances must equal bfs_seq's and pass checker.h's
-// certificate, and its statistics must obey the bounds argued in bfs_vgc.h. The
+// certificate, and its statistics must obey the bounds argued in bfs_vgc.h
+// (bfs_vgc_edges.h for the edge budget, max_search_* and heavy_expansions). The
 // suite runs once in a child `test_bfs_vgc --threads <P>` for each P in
 // THREAD_COUNTS, for bfs_vgc, and once more in `test_bfs_vgc --threads <P>
 // --edges` for the edge-budget variant bfs_vgc_edges, with its own settings
@@ -147,7 +148,7 @@ static size_t sat_add(size_t a, size_t b) {
 }
 
 // The most edges one local search of bfs_vgc_edges may scan with s seeds,
-// budget tau per seed and heavy threshold h (see bfs_vgc.h):
+// budget tau per seed and heavy threshold h (see bfs_vgc_edges.h):
 // max(s * max(1, h), s * tau + max(1, h) - 1).
 static size_t edge_bound(size_t s, size_t tau, EdgeId h) {
   size_t h1 = std::max<size_t>(1, h);
@@ -178,9 +179,10 @@ static Truth truth(const Graph& g, VertexId s) {
   return t;
 }
 
-// The bounds of bfs_vgc.h on the statistics of a correct run. heavy_reached
-// is the number of reached vertices of out-degree above set.heavy (above
-// HEAVY_DEGREE for bfs_vgc).
+// The bounds of bfs_vgc.h on the statistics of a correct run, and in edges
+// mode those of bfs_vgc_edges.h on max_search_* and heavy_expansions.
+// heavy_reached is the number of reached vertices of out-degree above set.heavy
+// (above HEAVY_DEGREE for bfs_vgc).
 static bool check_stats(const BfsVgcEdgesStats& st, const Truth& t, Setting set,
                         size_t heavy_reached, const std::string& at) {
   auto bad = [&](const char* what, uint64_t got, uint64_t bound) {
