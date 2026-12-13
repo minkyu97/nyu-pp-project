@@ -134,6 +134,6 @@ bfs-vgc africa_sym 64:
     1.13  other_cpus 2.22  main node 1  largest share 0.27 (node 7)    759 MB  threads/node [9, 8, 8, 9, 8, 7, 7, 8]
 
 Spearman correlation of time / setting median with other_cpus and with the largest node's share:
-  48 and 64 workers  n= 89  other_cpus +0.28  memory share +0.15
-  64 workers         n= 45  other_cpus +0.41  memory share +0.26
-  48 workers         n= 44  other_cpus +0.05  memory share -0.00
+  48 and 64 workers  n= 89  other_cpus +0.272  memory share +0.139
+  64 workers         n= 45  other_cpus +0.410  memory share +0.241
+  48 workers         n= 44  other_cpus +0.033  memory share -0.022

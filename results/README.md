@@ -135,7 +135,8 @@ during the warmup, after the graph load; the sampler only reads `/proc` and
 (largest node about 17%), reach-vgc places up to 67% on one node. Across
 processes at 64 workers, the time relative to its setting's median
 correlates with `other_cpus` (Spearman +0.41) more than with the largest
-node's memory share (+0.26); at 48 workers neither correlates (+0.05, 0.00).
+node's memory share (+0.24); at 48 workers neither correlates (+0.03,
+-0.02). Tied values get their average rank.
 So the 64-worker spread is mostly other users' load (with 64 workers on 64
 cores, any other process takes a core from a worker), not NUMA placement.
 
