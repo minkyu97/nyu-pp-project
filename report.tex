@@ -54,11 +54,10 @@ $\tau$ is a base-case size set by hand; [1] leaves choosing it automatically
 to future work, as the runtime does for horizontal granularity~[3].
 
 \head{Problem and input/output}
-\emph{Input:} a directed graph with $n$ vertices and $m$ edges in CSR form and
-a source $s$, in the binary format of GBBS and PASGAL~[2] (\code{uint64
-offsets[$n{+}1$]}, \code{uint32 edges[$m$]}), validated on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ with the hop
-distance from $s$, or $-1$ if unreachable; for reachability, a byte array
-$\reach$ with 1 exactly at the vertices reachable from $s$.
+\emph{Input:} a directed graph ($n$ vertices, $m$ edges) and
+a source $s$, in the binary CSR format of GBBS and PASGAL~[2] (\code{uint64
+offsets[$n{+}1$]}, \code{uint32 edges[$m$]}), validated on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ of hop
+distances from $s$ ($-1$: unreachable); for reachability, byte flags $\reach$ for the vertices $s$ reaches.
 
 \head{Checker}
 \code{bfs\_error} (\code{src/checker.h}) verifies $\dist$ without a
@@ -132,12 +131,10 @@ Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4,
 instead of waiting them out; each process records \code{other\_cpus}, others' CPU use. Main sweep (crunchy2): two passes in opposite
 orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
 setting's value is its fastest process with $\code{other\_cpus}\le2$ (every
-setting has one); spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24
-settings without one; slack test (crunchy1): 4.73, 10.94, 76 of 80, 13 of 16;
-$\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 199 of 256;
-reachability sweep (crunchy5): 0.34, 1.31, 0 of 180; com-orkut (crunchy2, \code{0a62711}): 3.05, 18.2, 69 of 70, 34 of 35, baselines included; control study (crunchy5, \code{0a62711}): 2.87, 6.12, 140 of 144, 132 of 136.
-Each measures its own baselines. \code{bench} sets 1\,ns timer slack (Linux's idle wake-up
-delay); under load the 50\,$\mu$s default had no measurable effect.
+setting has one). Others (median, max; processes above 2; noisy settings, baselines included): spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24; slack test (crunchy1): 4.73, 10.94, 76 of 80, 13 of 16;
+$\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 201 of 264;
+reachability sweep (crunchy5): 0.34, 1.31, 0 of 180, none; com-orkut (crunchy2, \code{0a62711}): 3.05, 18.2, 69 of 70, 34 of 35; control study (crunchy5, \code{0a62711}): 2.87, 6.12, 140 of 144, 132 of 136.
+Each measures its own baselines. \code{bench} sets 1\,ns timer slack (idle wake-up delay); under load the 50\,$\mu$s default had no measurable effect.
 
 \head{Results}
 Table~1, Figure~1 (crunchy2); every process passed the checker. A setting's
@@ -150,7 +147,7 @@ crunchy5 sweep's reachability baselines; on its five graphs \code{reach\_seq} ta
 beats \code{reach\_seq} on the grid (0.83$\times$); (b) reaches 5.8--8.7$\times$
 over \code{reach\_seq} (5.1--6.1$\times$ at 64) and 1.8--9.1$\times$
 over the best \code{reach\_frontier}.
-\begin{center}\footnotesize
+\par\vspace{0.3em}{\centering\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrr@{\quad}rrr@{\quad}rr@{\quad}rrr@{\quad}r@{}}
 \toprule
@@ -169,12 +166,12 @@ grid           & 5.0727 & 5.5685 & 0.85 (16) & 6.79 (64) & 7.45 (64) & 7.58 (48)
 \end{tabular}\\[0.2em]
 Table 1: crunchy2; (b) (reachability): crunchy5, over its \code{reach\_seq} and best
 \code{reach\_frontier}. (c) edges: over those of (a). $^\ast$crunchy2 at \code{0a62711}, own baselines, all noisy.
-\end{center}
-\begin{center}
+\par}
+\vspace{0.3em}{\centering
 \begin{tikzpicture}
   \begin{groupplot}[
       group style={group size=6 by 1, horizontal sep=0.5cm},
-      width=0.88in, height=0.62in, scale only axis,
+      width=0.88in, height=0.56in, scale only axis,
       xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
       ymin=0.35, ymax=12, xtick={1,4,16,64}, ytick={0.5,1,2,5,10},
       yticklabels={0.5,1,2,5,10}, xticklabels={1,4,16,64},
@@ -222,7 +219,7 @@ and over \code{reach\_seq} on crunchy5 for (b): \textcolor{impla}{$\bullet$}~(a)
 \textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$. Right: (c), 64 workers,
 crunchy5, time over the mean of cap 32's two processes (other points: one): roadNet-CA \textcolor{black!45}{$\circ$}, africa
 \textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$. (c), africa, 48: one process (0.63\,s; crunchy6: 0.38--0.51\,s).}
-\end{center}
+\par}\vspace{0.2em}
 
 \head{Analysis}
 \emph{(a) is bounded by its rounds.} It examines the edges
@@ -238,7 +235,7 @@ for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
 edge visits at 64 workers: 6.8--9.7$\times$ over \code{bfs\_seq} and 5.70--7.45$\times$ over
 \code{bfs\_seq\_prefetch} on africa, north-america and the grid, 3.4$\times$ on roadNet-CA. The controls have 14 and 7 levels, few rounds to save:
 (a) wins on LiveJournal, and on com-orkut they tie at 48 workers (7.04, 6.99$\times$); (c)'s
-lead at 64 (7.94, 5.40$\times$) is within the spread.
+7.94 vs.\ 5.40$\times$ at 64 is within the spread.
 
 \head{Choice of $\tau$ and the depth cap}
 A search in (c) stops at whichever binds first: the budget $\tau$ or the cap.
@@ -258,15 +255,15 @@ distances that must later be lowered and re-expanded. Uncapped, (c) takes
 10--169 rounds but examines up to 6.3$\times$ the edges and is 1.9--3.0$\times$
 slower at 64 workers; cap 1 is frontier BFS, 3.5--9.7$\times$ slower. The best
 cap is 8--64; 32 is within 12\% of it on all four. On the loaded controls (64 workers: 0.59--1.26, no trend), with 7--14 levels, caps
-from 8--16 on act like no cap; cap 1 is slowest at 1 worker (1.30--1.33$\times$), the default within 2--10\% of the best. (b) needs no cap: it expands
-each vertex once (edges$/m\le1$), so its $\tau$ only trades rounds for
+from 8--16 on act like no cap; cap 1 is slowest at 1 worker (1.30--1.33$\times$), the default 2--10\% off the best. (b) needs no cap: it expands
+each vertex once (edges$/m\le1$), so $\tau$ only trades rounds for
 parallelism (grid, 64 workers: 0.41\,s at $\tau=16384$, 1.06\,s at 512).
 
 \head{Conclusion}
 On large-diameter graphs rounds, not work, limit frontier BFS. VGC BFS cuts them about 32$\times$ for 3--15\%
 more edge visits on africa, north-america and the grid (6.8--9.7$\times$) and 29\% on roadNet-CA (3.4$\times$); on the small-diameter controls it
-gives no clear gain over (a). Its knob is the depth cap, not $\tau$: 32 was within 12\% of
-the best on the large-diameter graphs; with few levels the cap hardly matters.
+gives no clear gain. Its knob is the depth cap, not $\tau$: 32 was within 12\% of
+the best on the large-diameter graphs; with few levels the cap barely matters.
 
 {\footnotesize
 \head{References}
