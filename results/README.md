@@ -191,9 +191,11 @@ Findings:
   1.22-1.31x (LiveJournal) the edges. Depth 1 is round-synchronous BFS
   (7 and 14 rounds, 1.0x the edges) and is the slowest point at 1 worker
   (1.30-1.33 of the default).
-- At 1 worker every tau and every depth from 4 up is within 0.91-1.11 of
-  the default except single outliers (tau 32: 1.23 on com-orkut and, for
-  reach-vgc, 1.36 on LiveJournal).
+- At 1 worker most tau values and depths from 4 up are within 0.9-1.1 of
+  the default; the exceptions are single points without a trend, up to 1.36
+  (com-orkut: bfs-vgc tau 32 1.23, depth 64 1.21, reach-vgc tau 2048 1.18;
+  LiveJournal: bfs-vgc depth 256 1.16, reach-vgc tau 32 1.36). The best
+  points are 0.91-0.98 of the default.
 - At 64 workers no setting is distinguishable from the default.
 - frontier vs bfs-vgc at 64 workers (frontier's best of 2 over bfs-vgc):
   LiveJournal 0.78 at the default (frontier faster, as on crunchy2) and 1.29
