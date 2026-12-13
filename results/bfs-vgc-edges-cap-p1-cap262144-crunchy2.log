@@ -1,0 +1,262 @@
+# sweep bfs-vgc-edges-cap-p1-cap262144-crunchy2
+# host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+# started 2026-12-13T15:59:16Z
+# impls: bfs-vgc-edges
+# graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+# threads: 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --task-cap 262144
+# runs: 4
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  10:59:16 up 9 days, 15:40,  1 user,  load average: 8.97, 7.43, 4.89
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#      2480 root      20   0  669268  55932  22716 S  13.0   0.0   1534:21 BESClient
+#   1899434 ml10160   20   0  235552   5388   3884 R   9.3   0.0   0:00.26 top
+#      2062 root      20   0 2263892 456492 140896 S   2.8   0.2 404:59.58 pmd
+#      5401 ganglia   20   0  258812  18008   8000 S   0.9   0.0  43:00.19 gmond
+#         1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.80 systemd
+#         2 root      20   0       0      0      0 S   0.0   0.0   0:03.76 kthreadd
+# NOTE: 1-minute load average is 8.33 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc-edges graph soc-LiveJournal1 threads 16 start 2026-12-13T15:59:18Z exit 0
+==== command: PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc-edges --warmup 2 --repeat 5 --task-cap 262144
+==== loadavg when the lock was taken: 8.33 7.32 4.87 1/1687 1899450
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.090011s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl bfs-vgc-edges
+tau 2048
+depth 32
+heavy_degree 1024
+task_cap 262144
+timer_slack_ns 1
+threads 16
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.257697s
+warmup_run 0.230840s
+warmup_run 0.206194s
+warmup_run 0.223738s
+warmup_run 0.242045s
+warmup_run 0.219092s
+warmup_run 0.233854s
+warmup_run 0.205840s
+warmup_run 0.200389s
+==== END WARMUP ====
+time 0.217995s
+time 0.184212s
+time 0.196181s
+time 0.202479s
+time 0.203926s
+
+average 0.200959s
+minimum 0.184212s
+maximum 0.217995s
+std dev 0.012295s
+rounds 7
+max_frontier 2019672
+edges_examined 69988784
+expansions 4460504
+decreases 1007220
+capped 0
+deferred 6992585
+stale 947063
+heavy_expansions 60
+max_search_edges 2247145
+max_search_seeds 63115
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 0.109827s
+==== wall 3.458s  bench cpu 48.53s  other cpus 0.56
+
+==== run: impl bfs-vgc-edges graph soc-LiveJournal1 threads 32 start 2026-12-13T15:59:21Z exit 0
+==== command: PARLAY_NUM_THREADS=32 /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc-edges --warmup 2 --repeat 5 --task-cap 262144
+==== loadavg when the lock was taken: 8.33 7.32 4.87 2/1688 1899489
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.070150s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl bfs-vgc-edges
+tau 2048
+depth 32
+heavy_degree 1024
+task_cap 262144
+timer_slack_ns 1
+threads 32
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.210380s
+warmup_run 0.180533s
+warmup_run 0.177747s
+warmup_run 0.171030s
+warmup_run 0.164106s
+warmup_run 0.186273s
+warmup_run 0.159856s
+warmup_run 0.157021s
+warmup_run 0.178377s
+warmup_run 0.155984s
+warmup_run 0.139856s
+warmup_run 0.155432s
+==== END WARMUP ====
+time 0.151062s
+time 0.153793s
+time 0.142886s
+time 0.150504s
+time 0.146837s
+
+average 0.149017s
+minimum 0.142886s
+maximum 0.153793s
+std dev 0.004229s
+rounds 6
+max_frontier 2054308
+edges_examined 76983500
+expansions 5119942
+decreases 2084520
+capped 0
+deferred 7145122
+stale 1364925
+heavy_expansions 60
+max_search_edges 1081555
+max_search_seeds 32099
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 0.067041s
+==== wall 3.183s  bench cpu 89.60s  other cpus 0.71
+
+==== run: impl bfs-vgc-edges graph soc-LiveJournal1 threads 48 start 2026-12-13T15:59:25Z exit 0
+==== command: PARLAY_NUM_THREADS=48 /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc-edges --warmup 2 --repeat 5 --task-cap 262144
+==== loadavg when the lock was taken: 10.14 7.72 5.01 6/1688 1899542
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.093393s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl bfs-vgc-edges
+tau 2048
+depth 32
+heavy_degree 1024
+task_cap 262144
+timer_slack_ns 1
+threads 48
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.224398s
+warmup_run 0.172778s
+warmup_run 0.151027s
+warmup_run 0.158667s
+warmup_run 0.159339s
+warmup_run 0.181680s
+warmup_run 0.170606s
+warmup_run 0.162180s
+warmup_run 0.185130s
+warmup_run 0.142532s
+warmup_run 0.140230s
+warmup_run 0.144682s
+warmup_run 0.148968s
+==== END WARMUP ====
+time 0.131009s
+time 0.137114s
+time 0.132281s
+time 0.145266s
+time 0.135433s
+
+average 0.136221s
+minimum 0.131009s
+maximum 0.145266s
+std dev 0.005611s
+rounds 5
+max_frontier 1930351
+edges_examined 81914023
+expansions 5599295
+decreases 2643212
+capped 0
+deferred 5680194
+stale 1444264
+heavy_expansions 60
+max_search_edges 662377
+max_search_seeds 20108
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 0.059885s
+==== wall 3.217s  bench cpu 135.00s  other cpus 2.06
+
+==== run: impl bfs-vgc-edges graph soc-LiveJournal1 threads 64 start 2026-12-13T15:59:28Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc-edges --warmup 2 --repeat 5 --task-cap 262144
+==== loadavg when the lock was taken: 12.94 8.33 5.23 2/1689 1899620
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+load_time 0.078521s
+source 10009
+source_degree 20293
+source_rule max-degree
+impl bfs-vgc-edges
+tau 2048
+depth 32
+heavy_degree 1024
+task_cap 262144
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.221631s
+warmup_run 0.176540s
+warmup_run 0.177161s
+warmup_run 0.175619s
+warmup_run 0.176263s
+warmup_run 0.225423s
+warmup_run 0.200041s
+warmup_run 0.193669s
+warmup_run 0.189060s
+warmup_run 0.200277s
+warmup_run 0.210657s
+==== END WARMUP ====
+time 0.195277s
+time 0.202249s
+time 0.187905s
+time 0.195834s
+time 0.198242s
+
+average 0.195901s
+minimum 0.187905s
+maximum 0.202249s
+std dev 0.005247s
+rounds 5
+max_frontier 1980634
+edges_examined 85224347
+expansions 5930917
+decreases 2896427
+capped 10
+deferred 4420348
+stale 1365857
+heavy_expansions 60
+max_search_edges 533968
+max_search_seeds 15474
+reached 4400347
+levels 14
+edges_traversed 68175771
+check ok
+check_time 0.095588s
+==== wall 3.593s  bench cpu 199.72s  other cpus 1.29
+# finished 2026-12-13T15:59:32Z  uptime:  10:59:32 up 9 days, 15:40,  1 user,  load average: 11.98, 8.21, 5.20

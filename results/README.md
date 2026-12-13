@@ -161,3 +161,75 @@ How to read it:
   seeds, a budget of about 29M edges, and scans 2.0-2.2M (`max_search_edges`;
   2.6-2.7M at 48 workers, 4.5-5.6M at 16), against 86M edges in the whole
   run, i.e. 675K per task on average over 128 tasks.
+
+## Per-task cap: bfs-vgc-edges --task-cap (ckpt.20, 2026-12-13; C++20)
+
+Host crunchy2 only. bench rev 6fa1ccb (PR #25 head, a fresh Release build in
+the clone under `/scratch/ml10160/vgc-work/bfs-vgc-edges`; `bench --version`
+6fa1ccb, not dirty). GCC 11.5, `-DVGC_WERROR=ON`; ctest 12/12 on the host
+before the sweep. `scripts/bfs_vgc_edges_cap_sweep.sh` as written: 1 ns timer
+slack, `--warmup 2 --repeat 5`, 2 passes (pass 2 reverses the groups and,
+within each, graphs, impls and worker counts), every bench process under
+`/scratch/ml10160/vgc-bench.lock`; 2 x 45 processes, 2026-12-13
+15:49-16:18 UTC, all `check ok`, plan check passed.
+- References from the same build: seq (1 worker), bfs-vgc (tau 512, depth
+  32) and bfs-vgc-edges without a cap (tau 2048, depth 32, heavy 1024) on
+  soc-LiveJournal1 at 1, 16, 32, 48, 64 workers, and on africa_sym and
+  grid_1000_100000 at 1 and 64.
+- bfs-vgc-edges with `--task-cap` B = 131072, 262144, 524288 (2^17, 2^18,
+  2^19) on soc-LiveJournal1 at 16, 32, 48, 64 workers, and on africa and grid
+  at 1 and 64 (controls).
+
+| Files | What |
+|---|---|
+| `bfs-vgc-edges-cap-p<pass>-<group>-crunchy2` | one CSV and log per pass and group: `ref`, `ref-ctl`, `cap<B>`, `cap<B>-ctl` |
+| `bfs-vgc-edges-cap/sweep-crunchy2.out` | the driver's output: plan, uptime and top per group, load summary |
+| `bfs-vgc-edges-cap/table.txt`, `bfs-vgc-edges-cap/*.pdf` | the commands below |
+
+    S=$(ls results/bfs-vgc-edges-cap-p[12]-*-crunchy2.csv)
+    uv run scripts/plot_sweep.py --host crunchy2 --out results/bfs-vgc-edges-cap $S
+    uv run scripts/plot_sweep.py --host crunchy2 --out results/bfs-vgc-edges-cap --bar-workers 48 $S
+
+Load: `other_cpus` median 0.77, max 2.06 over the 90 processes; 1 above 2
+(the cap 2^18 run on LiveJournal at 48 workers in pass 1), so its setting
+takes the clean pass-2 process; no setting is NOISY. 1-minute load average
+0.67-20.16 (the high end is our own 64-worker bench).
+
+LiveJournal, speedup of each cap over bfs-vgc / over uncapped bfs-vgc-edges
+(best of 2 processes each, same session):
+
+| Cap B | 16 | 32 | 48 | 64 workers |
+|---|---|---|---|---|
+| none (bfs-vgc-edges) | 1.33x / 1 | 1.29x / 1 | 1.20x / 1 | 1.19x / 1 |
+| 2^17 | 1.59x / 1.19x | 1.56x / 1.20x | 1.31x / 1.09x | 1.26x / 1.06x |
+| 2^18 | 1.49x / 1.12x | 1.44x / 1.11x | 0.87x / 0.73x | 1.14x / 0.96x |
+| 2^19 | 1.41x / 1.06x | 1.37x / 1.06x | 1.24x / 1.03x | 1.32x / 1.11x |
+
+`max_search_edges` on LiveJournal (the two passes): uncapped 4.1-4.7M at 16
+workers, 3.0-3.2M at 32, 2.1-2.8M at 48, 1.8M at 64; with 2^17 1.7M, 1.1-1.2M,
+0.78-0.88M, 0.58-0.62M; with 2^19 1.9-2.0M, 0.84-0.87M, 0.52M, 0.52M.
+
+How to read it:
+- **The cap binds on LiveJournal, and 2^17 is the best cap at 16 and 32
+  workers** (1.19-1.20x over the uncapped edge budget, 1.56-1.59x over
+  bfs-vgc; both passes agree within 3-6%). It takes 6-7 rounds instead of 4,
+  but examines fewer edges (69-77M instead of 85-86M), because smaller
+  searches leave fewer vertices to be re-relaxed later.
+- **The largest search does not shrink to B.** With B = 2^17 it is still
+  0.6-1.7M edges: seeds at the round's smallest distance are popped whatever
+  the budget, and a task of the big round has thousands of them (the bound is
+  max(c * H, B + H - 1)). The forced pops, not the budget, are now the floor,
+  as the stats-only `--tau 1` probe predicted (about 0.5M).
+- **At 48-64 workers the gain is within noise.** The two processes of one
+  setting differ by up to 35% there (e.g. 2^19 at 64 workers: 0.182 and
+  0.134 s; 2^18 at 48: 0.131 s in the noisy pass-1 process, 0.200 s in the
+  clean pass-2 one, which is why that cell reads 0.87x). Uncapped
+  bfs-vgc-edges over bfs-vgc at 64 workers was 0.86x in the first sweep and
+  is 1.19x here. Read 1.03-1.11x over the uncapped edge budget at 48-64 as
+  "no clear change".
+- **Controls.** grid: unchanged (the largest search is 119K edges at 1 worker
+  and 6-8K at 64, below every cap; rounds and edges equal; 0.97-1.00x).
+  africa at 64 workers: unchanged rounds (104) and searches below the cap;
+  0.97x. africa at 1 worker: the cap binds there (one task holds the whole
+  frontier; the largest search is 1.2M edges uncapped), so rounds go from 104
+  to 116-325 and time is 2-4% slower (0.96-0.98x).
