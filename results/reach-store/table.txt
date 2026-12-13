@@ -1,0 +1,102 @@
+host crunchy6; time = minimum of the timed runs (s); best of n: the
+fastest of n processes; NOISY: other_cpus > 2; speedups divide
+by the baseline of the same rev and slack; '*': that baseline is NOISY;
+reachability impls divide by reach-seq, distance impls by seq and
+seq-prefetch; reach-seq/seq: reach-seq time / seq time
+
+reach-vgc (b): reachability only [tau=512]
+  graph                workers       time                best of other_cpus      vs reach-seq
+  roadNet-CA_sym             1     0.1123                      2       9.90            0.70x*  NOISY
+  roadNet-CA_sym             2     0.0680                      2       9.38            1.16x*  NOISY
+  roadNet-CA_sym             4     0.0431                      2       9.42            1.83x*  NOISY
+  roadNet-CA_sym             8     0.0271                      2       9.35            2.92x*  NOISY
+  roadNet-CA_sym            16     0.0185                      2       9.57            4.27x*  NOISY
+  roadNet-CA_sym            32     0.0145                      2       9.86            5.46x*  NOISY
+  roadNet-CA_sym            48     0.0138                      2       9.43            5.72x*  NOISY
+  roadNet-CA_sym            64     0.0150                      2       8.54            5.27x*  NOISY
+  soc-LiveJournal1           1     0.9628                      2       9.21            0.67x*  NOISY
+  soc-LiveJournal1           2     0.6158                      2       9.28            1.05x*  NOISY
+  soc-LiveJournal1           4     0.4006                      2       9.50            1.62x*  NOISY
+  soc-LiveJournal1           8     0.2305                      2       9.34            2.81x*  NOISY
+  soc-LiveJournal1          16     0.1300                      2       9.29            4.99x*  NOISY
+  soc-LiveJournal1          32     0.0838                      2       9.92            7.73x*  NOISY
+  soc-LiveJournal1          48     0.0862                      2       9.26            7.52x*  NOISY
+  soc-LiveJournal1          64     0.0886                      2       7.09            7.32x*  NOISY
+  africa_sym                 1     6.6712                      2       8.72            0.48x*  NOISY
+  africa_sym                 2     4.1445                      2       9.18            0.77x*  NOISY
+  africa_sym                 4     2.3911                      2       9.21            1.34x*  NOISY
+  africa_sym                 8     1.2948                      2       9.24            2.47x*  NOISY
+  africa_sym                16     0.7402                      2       9.34            4.33x*  NOISY
+  africa_sym                32     0.5477                      2       9.35            5.85x*  NOISY
+  africa_sym                48     0.6658                      2       9.43            4.81x*  NOISY
+  africa_sym                64     0.8628                      2       8.11            3.71x*  NOISY
+  north-america_sym          1    19.9665                      2       9.26            0.46x*  NOISY
+  north-america_sym          2    12.5704                      2       9.38            0.73x*  NOISY
+  north-america_sym          4     6.3756                      2       9.25            1.44x*  NOISY
+  north-america_sym          8     3.7280                      2       8.89            2.46x*  NOISY
+  north-america_sym         16     2.1757                      2       9.01            4.22x*  NOISY
+  north-america_sym         32     1.5806                      2       9.40            5.80x*  NOISY
+  north-america_sym         48     1.7428                      2       9.32            5.26x*  NOISY
+  north-america_sym         64     2.2701                      2       7.81            4.04x*  NOISY
+  grid_1000_100000           1     6.0592                      2       9.24            0.78x*  NOISY
+  grid_1000_100000           2     3.4342                      2       9.15            1.37x*  NOISY
+  grid_1000_100000           4     2.3152                      2       9.27            2.03x*  NOISY
+  grid_1000_100000           8     1.4357                      2       9.31            3.28x*  NOISY
+  grid_1000_100000          16     0.8849                      2       9.50            5.31x*  NOISY
+  grid_1000_100000          32     0.7280                      2       8.97            6.46x*  NOISY
+  grid_1000_100000          48     0.6586                      2       9.43            7.14x*  NOISY
+  grid_1000_100000          64     1.1179                      2       8.39            4.21x*  NOISY
+
+reach-vgc-store: (b) claiming without CAS [tau=512]
+  graph                workers       time                best of other_cpus      vs reach-seq
+  roadNet-CA_sym             1     0.1005                      2       9.21            0.79x*  NOISY
+  roadNet-CA_sym             2     0.0562                      2       9.32            1.41x*  NOISY
+  roadNet-CA_sym             4     0.0364                      2       9.42            2.18x*  NOISY
+  roadNet-CA_sym             8     0.0237                      2       9.00            3.34x*  NOISY
+  roadNet-CA_sym            16     0.0160                      2       9.43            4.94x*  NOISY
+  roadNet-CA_sym            32     0.0116                      2       9.48            6.83x*  NOISY
+  roadNet-CA_sym            48     0.0115                      2       9.95            6.89x*  NOISY
+  roadNet-CA_sym            64     0.0118                      2       8.74            6.68x*  NOISY
+  soc-LiveJournal1           1     0.8868                      2       9.22            0.73x*  NOISY
+  soc-LiveJournal1           2     0.6371                      2       9.17            1.02x*  NOISY
+  soc-LiveJournal1           4     0.3534                      2       9.36            1.83x*  NOISY
+  soc-LiveJournal1           8     0.1878                      2       9.28            3.45x*  NOISY
+  soc-LiveJournal1          16     0.1072                      2       9.88            6.05x*  NOISY
+  soc-LiveJournal1          32     0.0789                      2       9.55            8.21x*  NOISY
+  soc-LiveJournal1          48     0.0632                      2       9.41           10.25x*  NOISY
+  soc-LiveJournal1          64     0.1039                      2       7.69            6.24x*  NOISY
+  africa_sym                 1     4.5851                      2       9.19            0.70x*  NOISY
+  africa_sym                 2     2.8899                      2       9.23            1.11x*  NOISY
+  africa_sym                 4     1.4484                      2       9.26            2.21x*  NOISY
+  africa_sym                 8     0.8782                      2       9.31            3.65x*  NOISY
+  africa_sym                16     0.5778                      2       9.34            5.54x*  NOISY
+  africa_sym                32     0.6754                      2       9.40            4.74x*  NOISY
+  africa_sym                48     0.5449                      2       9.38            5.88x*  NOISY
+  africa_sym                64     0.8520                      2       8.18            3.76x*  NOISY
+  north-america_sym          1    12.7094                      2       8.87            0.72x*  NOISY
+  north-america_sym          2     7.8387                      2       9.21            1.17x*  NOISY
+  north-america_sym          4     4.2234                      2       9.26            2.17x*  NOISY
+  north-america_sym          8     2.4800                      2       9.19            3.70x*  NOISY
+  north-america_sym         16     1.5596                      2       9.36            5.88x*  NOISY
+  north-america_sym         32     1.5955                      2       9.41            5.75x*  NOISY
+  north-america_sym         48     1.5921                      2       9.58            5.76x*  NOISY
+  north-america_sym         64     2.1655                      2       8.30            4.24x*  NOISY
+  grid_1000_100000           1     5.1197                      2       8.84            0.92x*  NOISY
+  grid_1000_100000           2     2.7723                      2       9.21            1.70x*  NOISY
+  grid_1000_100000           4     1.9546                      2       9.21            2.41x*  NOISY
+  grid_1000_100000           8     1.2560                      2       9.25            3.74x*  NOISY
+  grid_1000_100000          16     0.8148                      2       9.84            5.77x*  NOISY
+  grid_1000_100000          32     0.6774                      2       9.27            6.94x*  NOISY
+  grid_1000_100000          48     0.6700                      2       9.37            7.02x*  NOISY
+  grid_1000_100000          64     1.1000                      2       8.55            4.27x*  NOISY
+
+reach-seq (1 worker): reachability only
+  graph                workers       time                best of other_cpus     reach-seq/seq
+  roadNet-CA_sym             1     0.0792                      2       9.50                 -  NOISY
+  soc-LiveJournal1           1     0.6482                      2       9.18                 -  NOISY
+  africa_sym                 1     3.2026                      2       9.34                 -  NOISY
+  north-america_sym          1     9.1730                      2       8.75                 -  NOISY
+  grid_1000_100000           1     4.7023                      2       9.24                 -  NOISY
+
+wrote results/reach-store/speedup-vs-seq.pdf
+wrote results/reach-store/speedup-at-max-workers.pdf

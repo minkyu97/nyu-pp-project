@@ -153,10 +153,10 @@ shows an older commit; `scripts/reach_baselines_sweep.sh` refuses to time a
 | Option | Meaning |
 |---|---|
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
-| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `reach-seq`, `frontier`, `reach-frontier`, `reach-vgc`, `bfs-vgc` (see [Implementations](#implementations)); the `reach-*` ones return reachability flags, the others BFS distances |
+| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `reach-seq`, `frontier`, `reach-frontier`, `reach-vgc`, `reach-vgc-store`, `bfs-vgc` (see [Implementations](#implementations)); the `reach-*` ones return reachability flags, the others BFS distances |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
-| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc` and `bfs-vgc`) |
-| `--depth <n>` | depth cap of `bfs-vgc`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` included |
+| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc`, `reach-vgc-store` and `bfs-vgc`) |
+| `--depth <n>` | depth cap of `bfs-vgc`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` and `reach-vgc-store` included |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
@@ -175,8 +175,9 @@ copy of the first. Flags: each with `reach_mismatch` against the distances of
 `bfs_seq`, computed once before timing (its time counts in `check_time`).
 Since that reference is a BFS, a checked run of any implementation, the
 reachability ones included, needs n to fit in `Dist` (n < 2^31; `bfs_seq`
-dies otherwise), although `reach_seq`, `reach_frontier` and `reach_vgc`
-themselves have no such limit; with `--no-check` no reference is computed. A
+dies otherwise), although `reach_seq`, `reach_frontier`, `reach_vgc` and
+`reach_vgc_store` themselves have no such limit; with `--no-check` no
+reference is computed. A
 wrong answer prints `check failed`, then on stderr which timed run failed and
 the checker's message, and exits with status 1. A script that uses `bench` must therefore:
 
@@ -214,7 +215,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `reach-vgc-store`: those of `reach-vgc` and `expansions` (vertex expansions, the source's included; `expansions` minus `reached` is the number of duplicate expansions, `edges_examined` minus `edges_traversed` that of duplicate edge visits; both 0 with one worker); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
@@ -304,6 +305,7 @@ Measurement rules:
 | `frontier` | `bfs_frontier` (`src/bfs_frontier.h`), (a) | distances | yes | `rounds`, `max_frontier`, `edges_examined` | `seq`, `seq-prefetch` |
 | `reach-frontier` | `reach_frontier` (`src/reach_frontier.h`) | flags | yes | as `frontier` | `reach-seq` |
 | `reach-vgc` | `reach_vgc` (`src/reach_vgc.h`), (b) | flags | yes | see the keys below | `reach-seq` |
+| `reach-vgc-store` | `reach_vgc_store` (`src/reach_vgc.h`), (b) without CAS | flags | yes | see the keys below | `reach-seq`, `reach-vgc` |
 | `bfs-vgc` | `bfs_vgc` (`src/bfs_vgc.h`), (c) | distances | yes | see the keys below | `seq`, `seq-prefetch` |
 
 A speedup divides only by a baseline with the same output. A BFS writes a
@@ -331,3 +333,20 @@ against `seq` (and `seq-prefetch`). `reach-frontier` against `frontier`, and
 reachability baseline takes `--tau` or `--depth`. `scripts/plot_sweep.py`
 divides that way (see its docstring), and `scripts/reach_baselines_sweep.sh`
 runs the measurement for it.
+
+`reach-vgc-store` is `reach-vgc` with the claim of a vertex done by a relaxed
+load and a relaxed store of 1 (`reach_mark` in `src/bfs_common.h`) instead of
+`reach_claim`'s locked compare-and-swap. A locked instruction is a full
+barrier on x86, which we expect limits how far cache misses overlap (on
+crunchy2, `reach-vgc` at 1 worker was ~2x slower than `bfs_seq` with equal
+cache misses); the `scripts/reach_store_sweep.sh` sweep tests that. The flags
+stay right (setting a flag is idempotent; the argument is in
+`src/reach_vgc.h`), but two searches that race on an unset vertex may both
+claim and expand it: a vertex is claimed (and so expanded) at most once per
+worker, and only in the round in which it is first set. The duplicate
+expansions are `expansions` minus `reached`, the duplicate edge visits
+`edges_examined` minus `edges_traversed`; with one worker both are 0 and it
+does exactly what `reach-vgc` does. `reach-vgc` itself is unchanged: the two
+share one template, and in `bench` the claim loops of `reach-vgc` compile to
+the same instructions as before, up to register names (GCC 11 and 13).
+`scripts/reach_store_sweep.sh` compares the two.

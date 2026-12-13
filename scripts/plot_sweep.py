@@ -28,8 +28,8 @@ the panel title and on the bar.
 
 Baselines by output: speedups never divide a reachability impl by a BFS
 baseline or the other way round. Distance impls (frontier, bfs-vgc) divide by
-seq (and seq-prefetch); reachability impls (reach-frontier, reach-vgc)
-divide by reach-seq. Without any reach-seq row in the CSVs, the reachability
+seq (and seq-prefetch); reachability impls (reach-frontier, reach-vgc,
+reach-vgc-store) divide by reach-seq. Without any reach-seq row in the CSVs, the reachability
 impls fall back to the old behaviour, divided by seq and seq-prefetch, and
 their labels say "vs BFS seq (no reach-seq run)". With reach-seq rows, they
 are left out of the seq-prefetch figure (there is no prefetching reach-seq),
@@ -81,11 +81,19 @@ BASELINES = ["seq", "seq-prefetch"]  # BFS baselines (1 worker), one figure each
 REACH_BASELINE = "reach-seq"  # the baseline of the reachability impls
 SEQUENTIAL = ("seq", "seq-prefetch", "reach-seq")  # run with 1 worker only
 # Base impls in legend order.
-IMPL_ORDER = ["frontier", "reach-frontier", "reach-vgc", "bfs-vgc", "seq-prefetch"]
+IMPL_ORDER = [
+    "frontier",
+    "reach-frontier",
+    "reach-vgc",
+    "reach-vgc-store",
+    "bfs-vgc",
+    "seq-prefetch",
+]
 LABELS = {
     "frontier": "frontier (a): BFS",
     "reach-frontier": "reach-frontier: reachability only",
     "reach-vgc": "reach-vgc (b): reachability only",
+    "reach-vgc-store": "reach-vgc-store: (b) claiming without CAS",
     "bfs-vgc": "bfs-vgc (c): BFS",
     "seq-prefetch": "seq-prefetch (1 worker)",
     "reach-seq": "reach-seq (1 worker): reachability only",
@@ -97,6 +105,9 @@ SLOTS = {
     "frontier": ("#257de0", "o"),
     "reach-frontier": ("#b03ab8", "P"),
     "reach-vgc": ("#f47230", "s"),
+    # reach-vgc's sibling: a darker orange (adjacent normal-vision delta E 16.8
+    # with reach-vgc, validated with the categorical palette checker).
+    "reach-vgc-store": ("#9c4a14", "X"),
     "bfs-vgc": ("#00b894", "^"),
     "seq-prefetch": ("#008a17", "D"),
 }

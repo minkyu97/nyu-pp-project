@@ -1,0 +1,315 @@
+reach_store_sweep.sh: host crunchy6, rev a4123ef
+  impls: reach-seq reach-vgc reach-vgc-store
+  graphs: roadNet-CA_sym soc-LiveJournal1 africa_sym north-america_sym grid_1000_100000
+  threads: 1 2 4 8 16 32 48 64  warmup 2  repeat 5  passes 2 (pass 2 reversed)
+  uptime:  08:42:34 up 9 days, 18:07,  2 users,  load average: 12.52, 10.47, 9.60
+
+==== pass 1: results/reach-store-p1-crunchy6.csv
+sweep reach-store-p1-crunchy6
+host crunchy6.cims.nyu.edu  rev a4123ef  bench /scratch/ml10160/vgc-work/reach-store/build/release/bench
+started 2026-12-13T13:42:34Z
+impls: reach-seq reach-vgc reach-vgc-store
+graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/north-america_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 2 4 8 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 85
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  08:42:35 up 9 days, 18:07,  2 users,  load average: 12.52, 10.47, 9.60
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1705494 tb97      30  10 7620640   5.0g 248872 S 397.2   2.0   1033:36 julia
+  1669539 tb97      30  10 6888296   4.4g 252044 S 395.4   1.8   1875:18 julia
+  1717639 tb97      30  10 5015984   3.7g 210276 R  98.2   1.5 178:22.07 julia
+     2445 root      20   0  741844  50288  21020 S  11.9   0.0   1553:59 BESClient
+  1744941 ml10160   20   0  235556   5396   3932 R   7.3   0.0   0:00.24 top
+     5142 root      20   0  923536  67592  10920 S   0.9   0.0  88:56.76 /opt/saltstack/
+NOTE: 1-minute load average is 12.40 before the sweep; others may be running jobs (see other_cpus per run)
+reach-seq      roadNet-CA_sym       threads 1   min 0.079493s  avg 0.085610s  other_cpus 9.34  check ok
+reach-vgc      roadNet-CA_sym       threads 1   min 0.112315s  avg 0.123644s  other_cpus 9.90  check ok
+reach-vgc      roadNet-CA_sym       threads 2   min 0.068814s  avg 0.072170s  other_cpus 9.80  check ok
+reach-vgc      roadNet-CA_sym       threads 4   min 0.043139s  avg 0.043622s  other_cpus 9.42  check ok
+reach-vgc      roadNet-CA_sym       threads 8   min 0.027499s  avg 0.028557s  other_cpus 9.28  check ok
+reach-vgc      roadNet-CA_sym       threads 16  min 0.018543s  avg 0.018874s  other_cpus 9.57  check ok
+reach-vgc      roadNet-CA_sym       threads 32  min 0.014485s  avg 0.014736s  other_cpus 9.86  check ok
+reach-vgc      roadNet-CA_sym       threads 48  min 0.013837s  avg 0.014004s  other_cpus 9.43  check ok
+reach-vgc      roadNet-CA_sym       threads 64  min 0.015076s  avg 0.025333s  other_cpus 7.47  check ok
+reach-vgc-store roadNet-CA_sym       threads 1   min 0.100473s  avg 0.118913s  other_cpus 9.21  check ok
+reach-vgc-store roadNet-CA_sym       threads 2   min 0.056211s  avg 0.058792s  other_cpus 9.32  check ok
+reach-vgc-store roadNet-CA_sym       threads 4   min 0.039565s  avg 0.040595s  other_cpus 9.24  check ok
+reach-vgc-store roadNet-CA_sym       threads 8   min 0.023953s  avg 0.024195s  other_cpus 9.24  check ok
+reach-vgc-store roadNet-CA_sym       threads 16  min 0.016462s  avg 0.016851s  other_cpus 9.54  check ok
+reach-vgc-store roadNet-CA_sym       threads 32  min 0.012951s  avg 0.013340s  other_cpus 9.71  check ok
+reach-vgc-store roadNet-CA_sym       threads 48  min 0.012216s  avg 0.012400s  other_cpus 9.72  check ok
+reach-vgc-store roadNet-CA_sym       threads 64  min 0.011842s  avg 0.024313s  other_cpus 8.74  check ok
+reach-seq      soc-LiveJournal1     threads 1   min 0.648205s  avg 0.764900s  other_cpus 9.18  check ok
+reach-vgc      soc-LiveJournal1     threads 1   min 0.962791s  avg 1.008744s  other_cpus 9.21  check ok
+reach-vgc      soc-LiveJournal1     threads 2   min 0.615802s  avg 0.687655s  other_cpus 9.28  check ok
+reach-vgc      soc-LiveJournal1     threads 4   min 0.400558s  avg 0.411066s  other_cpus 9.50  check ok
+reach-vgc      soc-LiveJournal1     threads 8   min 0.230549s  avg 0.236998s  other_cpus 9.34  check ok
+reach-vgc      soc-LiveJournal1     threads 16  min 0.130010s  avg 0.130569s  other_cpus 9.29  check ok
+reach-vgc      soc-LiveJournal1     threads 32  min 0.090055s  avg 0.096232s  other_cpus 9.60  check ok
+reach-vgc      soc-LiveJournal1     threads 48  min 0.095761s  avg 0.106371s  other_cpus 9.41  check ok
+reach-vgc      soc-LiveJournal1     threads 64  min 0.088590s  avg 0.093146s  other_cpus 7.09  check ok
+reach-vgc-store soc-LiveJournal1     threads 1   min 1.046869s  avg 1.213807s  other_cpus 9.31  check ok
+reach-vgc-store soc-LiveJournal1     threads 2   min 0.637082s  avg 0.655851s  other_cpus 9.17  check ok
+reach-vgc-store soc-LiveJournal1     threads 4   min 0.359108s  avg 0.365144s  other_cpus 9.27  check ok
+reach-vgc-store soc-LiveJournal1     threads 8   min 0.197417s  avg 0.199005s  other_cpus 9.31  check ok
+reach-vgc-store soc-LiveJournal1     threads 16  min 0.109538s  avg 0.110511s  other_cpus 8.33  check ok
+reach-vgc-store soc-LiveJournal1     threads 32  min 0.081716s  avg 0.082880s  other_cpus 9.49  check ok
+reach-vgc-store soc-LiveJournal1     threads 48  min 0.073169s  avg 0.073627s  other_cpus 8.74  check ok
+reach-vgc-store soc-LiveJournal1     threads 64  min 0.103860s  avg 0.112584s  other_cpus 7.69  check ok
+reach-seq      africa_sym           threads 1   min 3.402441s  avg 3.566405s  other_cpus 8.96  check ok
+reach-vgc      africa_sym           threads 1   min 6.671216s  avg 6.824898s  other_cpus 8.72  check ok
+reach-vgc      africa_sym           threads 2   min 4.635481s  avg 4.836502s  other_cpus 9.29  check ok
+reach-vgc      africa_sym           threads 4   min 2.599921s  avg 2.629078s  other_cpus 9.28  check ok
+reach-vgc      africa_sym           threads 8   min 1.329836s  avg 1.346832s  other_cpus 9.30  check ok
+reach-vgc      africa_sym           threads 16  min 0.798922s  avg 0.814582s  other_cpus 9.40  check ok
+reach-vgc      africa_sym           threads 32  min 0.623395s  avg 0.635254s  other_cpus 9.66  check ok
+reach-vgc      africa_sym           threads 48  min 0.676091s  avg 0.685706s  other_cpus 9.44  check ok
+reach-vgc      africa_sym           threads 64  min 1.008138s  avg 1.048519s  other_cpus 8.36  check ok
+reach-vgc-store africa_sym           threads 1   min 4.911109s  avg 5.008348s  other_cpus 9.31  check ok
+reach-vgc-store africa_sym           threads 2   min 3.014399s  avg 3.180238s  other_cpus 9.24  check ok
+reach-vgc-store africa_sym           threads 4   min 1.523032s  avg 1.594164s  other_cpus 9.25  check ok
+reach-vgc-store africa_sym           threads 8   min 0.936400s  avg 0.975720s  other_cpus 9.32  check ok
+reach-vgc-store africa_sym           threads 16  min 0.601857s  avg 0.748430s  other_cpus 9.37  check ok
+reach-vgc-store africa_sym           threads 32  min 0.675392s  avg 0.726696s  other_cpus 9.40  check ok
+reach-vgc-store africa_sym           threads 48  min 0.544899s  avg 0.558510s  other_cpus 9.38  check ok
+reach-vgc-store africa_sym           threads 64  min 0.869386s  avg 0.942918s  other_cpus 8.08  check ok
+reach-seq      north-america_sym    threads 1   min 9.172953s  avg 9.324697s  other_cpus 8.75  check ok
+reach-vgc      north-america_sym    threads 1   min 19.966528s  avg 20.432128s  other_cpus 9.26  check ok
+reach-vgc      north-america_sym    threads 2   min 12.570430s  avg 12.918482s  other_cpus 9.38  check ok
+reach-vgc      north-america_sym    threads 4   min 7.196290s  avg 7.351405s  other_cpus 9.20  check ok
+reach-vgc      north-america_sym    threads 8   min 3.918764s  avg 3.969093s  other_cpus 9.27  check ok
+reach-vgc      north-america_sym    threads 16  min 2.202122s  avg 2.243680s  other_cpus 9.40  check ok
+reach-vgc      north-america_sym    threads 32  min 1.580610s  avg 1.713614s  other_cpus 9.40  check ok
+reach-vgc      north-america_sym    threads 48  min 1.742762s  avg 1.820402s  other_cpus 9.32  check ok
+reach-vgc      north-america_sym    threads 64  min 2.537506s  avg 2.647619s  other_cpus 8.28  check ok
+reach-vgc-store north-america_sym    threads 1   min 12.709393s  avg 12.990670s  other_cpus 8.87  check ok
+reach-vgc-store north-america_sym    threads 2   min 7.922906s  avg 8.074740s  other_cpus 9.07  check ok
+reach-vgc-store north-america_sym    threads 4   min 4.468934s  avg 4.594205s  other_cpus 9.15  check ok
+reach-vgc-store north-america_sym    threads 8   min 2.480029s  avg 2.512417s  other_cpus 9.19  check ok
+reach-vgc-store north-america_sym    threads 16  min 1.559581s  avg 1.614112s  other_cpus 9.36  check ok
+reach-vgc-store north-america_sym    threads 32  min 1.608990s  avg 1.639822s  other_cpus 9.44  check ok
+reach-vgc-store north-america_sym    threads 48  min 1.592124s  avg 1.609357s  other_cpus 9.58  check ok
+reach-vgc-store north-america_sym    threads 64  min 2.165489s  avg 2.364660s  other_cpus 8.30  check ok
+reach-seq      grid_1000_100000     threads 1   min 4.702251s  avg 4.716562s  other_cpus 9.24  check ok
+reach-vgc      grid_1000_100000     threads 1   min 6.059213s  avg 6.064079s  other_cpus 9.24  check ok
+reach-vgc      grid_1000_100000     threads 2   min 3.569604s  avg 3.767448s  other_cpus 9.28  check ok
+reach-vgc      grid_1000_100000     threads 4   min 2.315241s  avg 2.395900s  other_cpus 9.27  check ok
+reach-vgc      grid_1000_100000     threads 8   min 1.435717s  avg 1.479632s  other_cpus 9.31  check ok
+reach-vgc      grid_1000_100000     threads 16  min 0.884943s  avg 0.921095s  other_cpus 9.50  check ok
+reach-vgc      grid_1000_100000     threads 32  min 0.739555s  avg 0.770762s  other_cpus 9.42  check ok
+reach-vgc      grid_1000_100000     threads 48  min 0.658602s  avg 0.689469s  other_cpus 9.43  check ok
+reach-vgc      grid_1000_100000     threads 64  min 1.215509s  avg 1.374372s  other_cpus 8.88  check ok
+reach-vgc-store grid_1000_100000     threads 1   min 5.216128s  avg 5.227643s  other_cpus 9.28  check ok
+reach-vgc-store grid_1000_100000     threads 2   min 2.772346s  avg 3.042950s  other_cpus 9.21  check ok
+reach-vgc-store grid_1000_100000     threads 4   min 1.954634s  avg 2.013191s  other_cpus 9.21  check ok
+reach-vgc-store grid_1000_100000     threads 8   min 1.257450s  avg 1.284385s  other_cpus 9.75  check ok
+reach-vgc-store grid_1000_100000     threads 16  min 0.814780s  avg 0.838982s  other_cpus 9.84  check ok
+reach-vgc-store grid_1000_100000     threads 32  min 0.736206s  avg 0.741760s  other_cpus 9.83  check ok
+reach-vgc-store grid_1000_100000     threads 48  min 0.670042s  avg 0.687192s  other_cpus 9.37  check ok
+reach-vgc-store grid_1000_100000     threads 64  min 1.100025s  avg 1.347419s  other_cpus 8.55  check ok
+run_sweep.sh: 85 runs, all check ok
+  /scratch/ml10160/vgc-work/reach-store/results/reach-store-p1-crunchy6.csv
+  /scratch/ml10160/vgc-work/reach-store/results/reach-store-p1-crunchy6.log
+
+==== pass 2: results/reach-store-p2-crunchy6.csv
+sweep reach-store-p2-crunchy6
+host crunchy6.cims.nyu.edu  rev a4123ef  bench /scratch/ml10160/vgc-work/reach-store/build/release/bench
+started 2026-12-13T14:11:51Z
+impls: reach-vgc-store reach-vgc reach-seq
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/north-america_sym.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/soc-LiveJournal1.bin /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+threads: 64 48 32 16 8 4 2 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 85
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  09:11:52 up 9 days, 18:36,  2 users,  load average: 20.86, 17.17, 15.38
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1669539 tb97      30  10 6742504   4.2g 252044 S 396.3   1.7   1986:45 julia
+  1705494 tb97      30  10 7227424   4.5g 248872 S 386.2   1.8   1145:35 julia
+  1717639 tb97      30  10 4996360   3.7g 210276 R  99.1   1.5 207:09.94 julia
+     2445 root      20   0  741644  50088  21020 S  10.1   0.0   1557:17 BESClient
+  1754629 ml10160   20   0  235560   5404   3948 R   8.3   0.0   0:00.25 top
+   685158 root      20   0 2096452 425564 135580 S   3.7   0.2 256:33.83 pmd
+NOTE: 1-minute load average is 20.86 before the sweep; others may be running jobs (see other_cpus per run)
+reach-vgc-store grid_1000_100000     threads 64  min 1.156934s  avg 1.337353s  other_cpus 8.39  check ok
+reach-vgc-store grid_1000_100000     threads 48  min 0.670468s  avg 0.712832s  other_cpus 9.31  check ok
+reach-vgc-store grid_1000_100000     threads 32  min 0.677440s  avg 0.695830s  other_cpus 9.27  check ok
+reach-vgc-store grid_1000_100000     threads 16  min 0.834798s  avg 0.852015s  other_cpus 9.48  check ok
+reach-vgc-store grid_1000_100000     threads 8   min 1.255962s  avg 1.281673s  other_cpus 9.25  check ok
+reach-vgc-store grid_1000_100000     threads 4   min 1.997616s  avg 2.022228s  other_cpus 8.82  check ok
+reach-vgc-store grid_1000_100000     threads 2   min 3.311965s  avg 3.455569s  other_cpus 8.61  check ok
+reach-vgc-store grid_1000_100000     threads 1   min 5.119729s  avg 5.166715s  other_cpus 8.84  check ok
+reach-vgc      grid_1000_100000     threads 64  min 1.117896s  avg 1.243678s  other_cpus 8.39  check ok
+reach-vgc      grid_1000_100000     threads 48  min 0.736836s  avg 0.781013s  other_cpus 9.17  check ok
+reach-vgc      grid_1000_100000     threads 32  min 0.728045s  avg 0.740144s  other_cpus 8.97  check ok
+reach-vgc      grid_1000_100000     threads 16  min 0.952513s  avg 0.990340s  other_cpus 8.83  check ok
+reach-vgc      grid_1000_100000     threads 8   min 1.452907s  avg 1.485569s  other_cpus 9.20  check ok
+reach-vgc      grid_1000_100000     threads 4   min 2.350723s  avg 2.416231s  other_cpus 8.74  check ok
+reach-vgc      grid_1000_100000     threads 2   min 3.434177s  avg 3.620277s  other_cpus 9.15  check ok
+reach-vgc      grid_1000_100000     threads 1   min 6.103080s  avg 6.144062s  other_cpus 9.33  check ok
+reach-seq      grid_1000_100000     threads 1   min 4.813099s  avg 4.877373s  other_cpus 9.28  check ok
+reach-vgc-store north-america_sym    threads 64  min 2.281956s  avg 2.405415s  other_cpus 8.44  check ok
+reach-vgc-store north-america_sym    threads 48  min 1.648180s  avg 1.699880s  other_cpus 9.42  check ok
+reach-vgc-store north-america_sym    threads 32  min 1.595473s  avg 1.717112s  other_cpus 9.41  check ok
+reach-vgc-store north-america_sym    threads 16  min 1.936798s  avg 1.973614s  other_cpus 9.28  check ok
+reach-vgc-store north-america_sym    threads 8   min 2.489737s  avg 2.550945s  other_cpus 9.33  check ok
+reach-vgc-store north-america_sym    threads 4   min 4.223444s  avg 4.272028s  other_cpus 9.26  check ok
+reach-vgc-store north-america_sym    threads 2   min 7.838670s  avg 7.982048s  other_cpus 9.21  check ok
+reach-vgc-store north-america_sym    threads 1   min 12.917637s  avg 13.206918s  other_cpus 9.20  check ok
+reach-vgc      north-america_sym    threads 64  min 2.270077s  avg 2.364661s  other_cpus 7.81  check ok
+reach-vgc      north-america_sym    threads 48  min 1.749971s  avg 1.781961s  other_cpus 9.61  check ok
+reach-vgc      north-america_sym    threads 32  min 1.626916s  avg 1.667810s  other_cpus 9.13  check ok
+reach-vgc      north-america_sym    threads 16  min 2.175701s  avg 2.234342s  other_cpus 9.01  check ok
+reach-vgc      north-america_sym    threads 8   min 3.728040s  avg 3.758161s  other_cpus 8.89  check ok
+reach-vgc      north-america_sym    threads 4   min 6.375557s  avg 6.601830s  other_cpus 9.25  check ok
+reach-vgc      north-america_sym    threads 2   min 12.922310s  avg 13.708203s  other_cpus 9.03  check ok
+reach-vgc      north-america_sym    threads 1   min 20.058655s  avg 20.275961s  other_cpus 9.18  check ok
+reach-seq      north-america_sym    threads 1   min 9.343123s  avg 9.368907s  other_cpus 9.24  check ok
+reach-vgc-store africa_sym           threads 64  min 0.852024s  avg 0.886278s  other_cpus 8.18  check ok
+reach-vgc-store africa_sym           threads 48  min 0.578884s  avg 0.587942s  other_cpus 9.55  check ok
+reach-vgc-store africa_sym           threads 32  min 0.692998s  avg 0.715076s  other_cpus 9.55  check ok
+reach-vgc-store africa_sym           threads 16  min 0.577751s  avg 0.612774s  other_cpus 9.34  check ok
+reach-vgc-store africa_sym           threads 8   min 0.878183s  avg 0.903849s  other_cpus 9.31  check ok
+reach-vgc-store africa_sym           threads 4   min 1.448359s  avg 1.487376s  other_cpus 9.26  check ok
+reach-vgc-store africa_sym           threads 2   min 2.889944s  avg 2.942702s  other_cpus 9.23  check ok
+reach-vgc-store africa_sym           threads 1   min 4.585069s  avg 4.803843s  other_cpus 9.19  check ok
+reach-vgc      africa_sym           threads 64  min 0.862823s  avg 0.933291s  other_cpus 8.11  check ok
+reach-vgc      africa_sym           threads 48  min 0.665802s  avg 0.695019s  other_cpus 9.43  check ok
+reach-vgc      africa_sym           threads 32  min 0.547657s  avg 0.580692s  other_cpus 9.35  check ok
+reach-vgc      africa_sym           threads 16  min 0.740204s  avg 0.760620s  other_cpus 9.34  check ok
+reach-vgc      africa_sym           threads 8   min 1.294766s  avg 1.303700s  other_cpus 9.24  check ok
+reach-vgc      africa_sym           threads 4   min 2.391102s  avg 2.450930s  other_cpus 9.21  check ok
+reach-vgc      africa_sym           threads 2   min 4.144491s  avg 4.244361s  other_cpus 9.18  check ok
+reach-vgc      africa_sym           threads 1   min 6.791865s  avg 7.264437s  other_cpus 9.00  check ok
+reach-seq      africa_sym           threads 1   min 3.202596s  avg 3.318894s  other_cpus 9.34  check ok
+reach-vgc-store soc-LiveJournal1     threads 64  min 0.112665s  avg 0.118668s  other_cpus 7.07  check ok
+reach-vgc-store soc-LiveJournal1     threads 48  min 0.063219s  avg 0.064041s  other_cpus 9.41  check ok
+reach-vgc-store soc-LiveJournal1     threads 32  min 0.078945s  avg 0.079359s  other_cpus 9.55  check ok
+reach-vgc-store soc-LiveJournal1     threads 16  min 0.107223s  avg 0.108920s  other_cpus 9.88  check ok
+reach-vgc-store soc-LiveJournal1     threads 8   min 0.187800s  avg 0.194649s  other_cpus 9.28  check ok
+reach-vgc-store soc-LiveJournal1     threads 4   min 0.353425s  avg 0.361657s  other_cpus 9.36  check ok
+reach-vgc-store soc-LiveJournal1     threads 2   min 0.656821s  avg 0.665935s  other_cpus 9.26  check ok
+reach-vgc-store soc-LiveJournal1     threads 1   min 0.886777s  avg 1.021101s  other_cpus 9.22  check ok
+reach-vgc      soc-LiveJournal1     threads 64  min 0.103076s  avg 0.108281s  other_cpus 7.87  check ok
+reach-vgc      soc-LiveJournal1     threads 48  min 0.086205s  avg 0.086930s  other_cpus 9.26  check ok
+reach-vgc      soc-LiveJournal1     threads 32  min 0.083826s  avg 0.085141s  other_cpus 9.92  check ok
+reach-vgc      soc-LiveJournal1     threads 16  min 0.135529s  avg 0.137664s  other_cpus 9.31  check ok
+reach-vgc      soc-LiveJournal1     threads 8   min 0.239612s  avg 0.249192s  other_cpus 9.28  check ok
+reach-vgc      soc-LiveJournal1     threads 4   min 0.411183s  avg 0.428372s  other_cpus 9.26  check ok
+reach-vgc      soc-LiveJournal1     threads 2   min 0.725604s  avg 0.771865s  other_cpus 9.30  check ok
+reach-vgc      soc-LiveJournal1     threads 1   min 0.986032s  avg 1.017204s  other_cpus 9.19  check ok
+reach-seq      soc-LiveJournal1     threads 1   min 0.674762s  avg 0.736700s  other_cpus 9.18  check ok
+reach-vgc-store roadNet-CA_sym       threads 64  min 0.013905s  avg 0.020143s  other_cpus 6.54  check ok
+reach-vgc-store roadNet-CA_sym       threads 48  min 0.011489s  avg 0.012593s  other_cpus 9.95  check ok
+reach-vgc-store roadNet-CA_sym       threads 32  min 0.011592s  avg 0.011837s  other_cpus 9.48  check ok
+reach-vgc-store roadNet-CA_sym       threads 16  min 0.016026s  avg 0.016323s  other_cpus 9.43  check ok
+reach-vgc-store roadNet-CA_sym       threads 8   min 0.023721s  avg 0.024286s  other_cpus 9.00  check ok
+reach-vgc-store roadNet-CA_sym       threads 4   min 0.036371s  avg 0.037340s  other_cpus 9.42  check ok
+reach-vgc-store roadNet-CA_sym       threads 2   min 0.062612s  avg 0.063446s  other_cpus 9.23  check ok
+reach-vgc-store roadNet-CA_sym       threads 1   min 0.103334s  avg 0.107442s  other_cpus 9.31  check ok
+reach-vgc      roadNet-CA_sym       threads 64  min 0.015024s  avg 0.020819s  other_cpus 8.54  check ok
+reach-vgc      roadNet-CA_sym       threads 48  min 0.014068s  avg 0.014374s  other_cpus 9.66  check ok
+reach-vgc      roadNet-CA_sym       threads 32  min 0.015825s  avg 0.016304s  other_cpus 9.51  check ok
+reach-vgc      roadNet-CA_sym       threads 16  min 0.018678s  avg 0.018959s  other_cpus 9.22  check ok
+reach-vgc      roadNet-CA_sym       threads 8   min 0.027081s  avg 0.027589s  other_cpus 9.35  check ok
+reach-vgc      roadNet-CA_sym       threads 4   min 0.044607s  avg 0.045597s  other_cpus 9.19  check ok
+reach-vgc      roadNet-CA_sym       threads 2   min 0.067980s  avg 0.069684s  other_cpus 9.38  check ok
+reach-vgc      roadNet-CA_sym       threads 1   min 0.123106s  avg 0.133410s  other_cpus 9.20  check ok
+reach-seq      roadNet-CA_sym       threads 1   min 0.079154s  avg 0.081914s  other_cpus 9.50  check ok
+run_sweep.sh: 85 runs, all check ok
+  /scratch/ml10160/vgc-work/reach-store/results/reach-store-p2-crunchy6.csv
+  /scratch/ml10160/vgc-work/reach-store/results/reach-store-p2-crunchy6.log
+
+==== load (other_cpus per bench process; NOISY above 2)
+  170 processes: other_cpus median 9.27, max 9.95, 170 above 2; load1 10.18..32.55
+
+==== reach-vgc-store duplicates (last timed run of each process)
+  pass graph threads dup_expansions dup_edges dup_edges_pct
+  1 roadNet-CA_sym 1 0 0 0.0000
+  1 roadNet-CA_sym 2 16 50 0.0009
+  1 roadNet-CA_sym 4 79 267 0.0048
+  1 roadNet-CA_sym 8 249 847 0.0153
+  1 roadNet-CA_sym 16 527 1721 0.0312
+  1 roadNet-CA_sym 32 1276 4155 0.0753
+  1 roadNet-CA_sym 48 1627 5374 0.0973
+  1 roadNet-CA_sym 64 2207 7196 0.1303
+  1 soc-LiveJournal1 1 0 0 0.0000
+  1 soc-LiveJournal1 2 3 183 0.0003
+  1 soc-LiveJournal1 4 23 2356 0.0035
+  1 soc-LiveJournal1 8 50 7591 0.0111
+  1 soc-LiveJournal1 16 109 15793 0.0232
+  1 soc-LiveJournal1 32 323 34104 0.0500
+  1 soc-LiveJournal1 48 474 72745 0.1067
+  1 soc-LiveJournal1 64 600 93208 0.1367
+  1 africa_sym 1 0 0 0.0000
+  1 africa_sym 2 8 24 0.0000
+  1 africa_sym 4 44 140 0.0002
+  1 africa_sym 8 128 400 0.0005
+  1 africa_sym 16 391 1238 0.0015
+  1 africa_sym 32 570 1802 0.0022
+  1 africa_sym 48 782 2440 0.0030
+  1 africa_sym 64 850 2660 0.0033
+  1 north-america_sym 1 0 0 0.0000
+  1 north-america_sym 2 4 13 0.0000
+  1 north-america_sym 4 41 135 0.0001
+  1 north-america_sym 8 137 440 0.0002
+  1 north-america_sym 16 335 1043 0.0005
+  1 north-america_sym 32 635 1991 0.0009
+  1 north-america_sym 48 739 2327 0.0011
+  1 north-america_sym 64 739 2315 0.0011
+  1 grid_1000_100000 1 0 0 0.0000
+  1 grid_1000_100000 2 1508 4281 0.0015
+  1 grid_1000_100000 4 6262 17990 0.0061
+  1 grid_1000_100000 8 16517 47696 0.0163
+  1 grid_1000_100000 16 32921 94717 0.0323
+  1 grid_1000_100000 32 57451 166069 0.0567
+  1 grid_1000_100000 48 84815 244278 0.0834
+  1 grid_1000_100000 64 80594 232013 0.0792
+  2 grid_1000_100000 64 77922 224601 0.0767
+  2 grid_1000_100000 48 84581 244285 0.0834
+  2 grid_1000_100000 32 62607 180262 0.0616
+  2 grid_1000_100000 16 33289 95851 0.0327
+  2 grid_1000_100000 8 15825 45514 0.0155
+  2 grid_1000_100000 4 5845 16872 0.0058
+  2 grid_1000_100000 2 1692 4881 0.0017
+  2 grid_1000_100000 1 0 0 0.0000
+  2 north-america_sym 64 943 2970 0.0014
+  2 north-america_sym 48 733 2319 0.0011
+  2 north-america_sym 32 597 1851 0.0008
+  2 north-america_sym 16 322 1006 0.0005
+  2 north-america_sym 8 122 380 0.0002
+  2 north-america_sym 4 27 86 0.0000
+  2 north-america_sym 2 5 14 0.0000
+  2 north-america_sym 1 0 0 0.0000
+  2 africa_sym 64 797 2521 0.0031
+  2 africa_sym 48 896 2803 0.0034
+  2 africa_sym 32 437 1362 0.0017
+  2 africa_sym 16 326 1027 0.0013
+  2 africa_sym 8 125 397 0.0005
+  2 africa_sym 4 40 127 0.0002
+  2 africa_sym 2 8 26 0.0000
+  2 africa_sym 1 0 0 0.0000
+  2 soc-LiveJournal1 64 623 89858 0.1318
+  2 soc-LiveJournal1 48 468 68318 0.1002
+  2 soc-LiveJournal1 32 300 51036 0.0749
+  2 soc-LiveJournal1 16 132 12973 0.0190
+  2 soc-LiveJournal1 8 40 6319 0.0093
+  2 soc-LiveJournal1 4 24 2640 0.0039
+  2 soc-LiveJournal1 2 8 1107 0.0016
+  2 soc-LiveJournal1 1 0 0 0.0000
+  2 roadNet-CA_sym 64 2215 7207 0.1305
+  2 roadNet-CA_sym 48 1971 6450 0.1168
+  2 roadNet-CA_sym 32 1153 3808 0.0690
+  2 roadNet-CA_sym 16 505 1671 0.0303
+  2 roadNet-CA_sym 8 230 763 0.0138
+  2 roadNet-CA_sym 4 97 333 0.0060
+  2 roadNet-CA_sym 2 29 90 0.0016
+  2 roadNet-CA_sym 1 0 0 0.0000
+
+Table and plots (settings without a clean process are marked NOISY):
+  uv run scripts/plot_sweep.py --host crunchy6 --out results/reach-store-crunchy6 \
+    results/reach-store-p1-crunchy6.csv results/reach-store-p2-crunchy6.csv

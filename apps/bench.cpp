@@ -173,6 +173,24 @@ static constexpr Impl IMPLS[] = {
                  {"max_search_edges", st.max_search_edges}}};
        return reach;
      }},
+    {"reach-vgc-store",
+     "reach_vgc with a relaxed load + store, no CAS (reach_vgc_store); a "
+     "vertex may be expanded twice; takes --tau",
+     false, true, false, nullptr,
+     [](const Graph& g, VertexId s, const ImplParams& params,
+        ImplStats& stats) {
+       vgc::ReachStats st;
+       parlay::sequence<Reach> reach =
+           vgc::reach_vgc_store(g, s, params.tau, &st);
+       stats = {{{"rounds", st.rounds},
+                 {"max_frontier", st.max_frontier},
+                 {"frontier_total", st.frontier_total},
+                 {"edges_examined", st.edges_examined},
+                 {"budget_stops", st.budget_stops},
+                 {"max_search_edges", st.max_search_edges},
+                 {"expansions", st.expansions}}};
+       return reach;
+     }},
     {"bfs-vgc", "BFS with VGC local searches and re-relaxation (bfs_vgc)",
      false, true, true,
      [](const Graph& g, VertexId s, const ImplParams& params,
@@ -346,7 +364,7 @@ static constexpr Impl TEST_IMPLS[] = {
 
 static void list_impls() {
   for (const Impl& impl : IMPLS)
-    printf("%-14s %s\n", impl.name, impl.description);
+    printf("%-15s %s\n", impl.name, impl.description);
 }
 
 // The entry of IMPLS or TEST_IMPLS called name; dies with the valid names if
