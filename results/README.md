@@ -5,6 +5,12 @@ process; the log has each run's full output), and PDFs made from them by
 `scripts/plot_sweep.py`. All were measured on crunchy2 (AMD Opteron 6272,
 64 cores, 8 NUMA nodes); see bd memory `crunchy2`.
 
+**Every file listed below is a C++17 build and is superseded.** On
+2026-12-12 the project moved to C++20 (PR #18), which changes ParlayLib's
+idle-worker wake path (`std::atomic_wait`), so all experiments are re-run on
+main under C++20 (nyu-pp-project-ckpt.21). These C++17 files are kept for
+reference only; the report and slides must not quote them.
+
 ## Preliminary files (2026-12-12; not report numbers)
 
 These come from earlier versions of `run_sweep.sh`, so their headers differ
@@ -37,7 +43,7 @@ the same rev:
 `plot_sweep.py` keeps it apart (os-slack, `rev=c516594`), and never divides
 f80131c runs by it.
 
-## Final sweep (ckpt.5, 2026-12-12)
+## Final sweep (ckpt.5, 2026-12-12; C++17, superseded)
 
 bench rev ca5a206 (branch `vgc-all`), 1 ns timer slack, `--warmup 2
 --repeat 5`. Implementations: seq and seq-prefetch at 1 worker; frontier (a),
@@ -56,3 +62,34 @@ Every setting has at least one clean row (`other_cpus` <= 2), so the table
 has no NOISY entry. The value is the minimum over two clean processes for 33
 settings and over one for the other 97 (the other process was noisy, mostly
 another user's jobs during pass 1).
+
+## Tau and depth study (ckpt.6, 2026-12-12; C++17, superseded)
+
+Same build and slack as the final sweep (ca5a206, 1 ns), `--warmup 2
+--repeat 3`, one process per setting, parameter values in shuffled order.
+Graphs: roadNet-CA, africa, north-america and grid_1000_100000, at 1 and 64
+workers.
+
+| Files | What |
+|---|---|
+| `study-bfsvgc-tau<T>-crunchy2` | bfs-vgc, tau = 2^4 .. 2^14, depth 32 |
+| `study-bfsvgc-depth<D>-crunchy2` | bfs-vgc, depth 1 .. 256 and uncapped (2147483647), tau 512 |
+| `study-reach-tau<T>-crunchy2` | reach-vgc, tau = 2^4 .. 2^14 |
+| `study-retry1-*-crunchy2` | the 3 roadNet settings at 64 workers whose first run had `other_cpus` > 2 |
+| `study/*.pdf`, `study/*.txt` | the commands below |
+
+    S="results/study-*.csv results/final-*.csv"
+    uv run scripts/plot_sweep.py --out results/study --tau-study bfs-vgc --param tau --workers 1,64 $S
+    uv run scripts/plot_sweep.py --out results/study --tau-study bfs-vgc --param depth --workers 1,64 $S
+    uv run scripts/plot_sweep.py --out results/study --tau-study reach-vgc --param tau --workers 1,64 $S
+
+Every setting has a clean row; the tables have no NOISY entry. The default
+settings (tau 512, depth 32) also take their final-sweep rows, so they are a
+minimum over up to 5 processes while the other values are over 1.
+
+Caveat: at 64 workers, clean processes of the same setting differ by up to
+about 1.5x on africa, north-america and the grid (for example bfs-vgc on
+africa at the defaults: 0.390, 0.434 and 0.608 s), while the repeats within a
+process agree to a few percent. Differences smaller than that between
+single-process points on those graphs are not significant. roadNet-CA and all
+1-worker runs are stable to a few percent.

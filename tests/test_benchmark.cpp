@@ -359,7 +359,7 @@ static void test_run_each() {
            std::vector<std::string>(
                {"f " + a, "each " + a, "destroy " + a, "f " + b, "each " + b}));
     EXPECT(std::count_if(log.begin(), log.end(), [](const std::string& e) {
-             return e.rfind("each", 0) == 0;
+             return e.starts_with("each");
            }) == 2);
   }
 

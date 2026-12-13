@@ -42,7 +42,8 @@ for example `histogram_by_index`, `pack_index`, `group_by_index`,
 
 ## 1. Conventions and includes
 
-ParlayLib is header-only C++17. It provides a parallel `sequence` container,
+ParlayLib is header-only C++17 (C++20 optional; this project builds it as
+C++20 with `PARLAY_USE_CXX_20`). It provides a parallel `sequence` container,
 parallel algorithms on random-access ranges, lazy ("delayed") sequences, a
 work-stealing fork-join scheduler and a pooled allocator. Everything public is
 in `namespace parlay` (lazy-view operations are in `parlay::delayed`).
@@ -50,7 +51,7 @@ in `namespace parlay` (lazy-view operations are in `parlay::delayed`).
 The project links the CMake target `parlay` (see `CMakeLists.txt`), added as
 `SYSTEM`, so its headers do not trigger our `-Wall -Wextra -Werror`. Outside
 CMake, compile with
-`clang++-20 -std=c++17 -O2 -isystem external/parlaylib/include -pthread`.
+`clang++-20 -std=c++20 -O2 -isystem external/parlaylib/include -pthread`.
 Use `-isystem`, not `-I`: with `-I`, clang 20 prints `-Wnontrivial-memcall`
 warnings from `sequence_base.h`, which break `-Werror` builds. Build flags
 matter: test scratch programs with the same flags the project uses (CMake adds
@@ -575,8 +576,8 @@ All take a `std::atomic<T>*`. There is no overload for plain `T*`.
 | `bool write_max(std::atomic<T>* a, T b, Less less)` | same, for the maximum |
 | `void write_add(std::atomic<T>* a, EV b)` | CAS-loop add (verified). For integers, `a->fetch_add(b)` is better. |
 
-There is no `fetch_and_add` or `atomic_ref` helper. C++17 has no
-`std::atomic_ref`. Options are in section 20.
+There is no `fetch_and_add` or `atomic_ref` helper; on plain elements use
+C++20's `std::atomic_ref` (section 20.4).
 
 ### 14.2 Per-worker and per-thread storage
 
@@ -732,7 +733,7 @@ Prefer the public functions.
 | `internal::concurrency::hazptr_stack`, `acquire_retire` | lock-free building blocks used by the allocator |
 | `parlay::block_delayed` namespace (`internal/block_delayed.h`) | Older block-based lazy API: `filter`, `filter_map`, `scan`, `reduce`, `map`, `zip`... `group_by.h` still uses `block_delayed::filter`. Not a namespace of `internal`, but undocumented; prefer `parlay::delayed`. |
 | `parlay::stream_delayed` namespace (`internal/stream_delayed.h`) | Older forward-iterator (serial stream) lazy API used by `block_delayed`: `map`, `zip`, `scan`, `filter_map`, `filter_op`, `apply`. Prefer `parlay::delayed`. |
-| `parlay::atomic_wait(a, old)`, `atomic_wait_explicit`, `atomic_notify_one(a)`, `atomic_notify_all(a)` (`internal/atomic_wait.h`) | C++17 shim for C++20 `std::atomic_wait` / `notify` on `std::atomic<T>*` (futex-based on Linux; forwards to `std::` under C++20). The scheduler uses it to put idle workers to sleep. Included through `scheduler.h` only when `PARLAY_ELASTIC_PARALLELISM` is true. |
+| `parlay::atomic_wait(a, old)`, `atomic_wait_explicit`, `atomic_notify_one(a)`, `atomic_notify_all(a)` (`internal/atomic_wait.h`) | C++17 shim for C++20 `std::atomic_wait` / `notify` on `std::atomic<T>*` (futex-based on Linux; forwards to `std::` under C++20, which is what this project builds). The scheduler uses it to put idle workers to sleep. Included through `scheduler.h` only when `PARLAY_ELASTIC_PARALLELISM` is true. |
 
 ---
 
@@ -755,9 +756,8 @@ using vgc::EdgeId, vgc::VertexId;
 constexpr VertexId NO_PARENT = std::numeric_limits<VertexId>::max();
 
 auto deg = parlay::delayed_map(frontier, [&](VertexId u) { return g.degree(u); });
-auto scanned = parlay::scan(deg);  // pair(offsets, total). No structured binding:
-auto& offs = scanned.first;        // capturing one in a lambda is C++20 (warns).
-auto out = parlay::sequence<VertexId>::uninitialized(scanned.second);
+auto [offs, total] = parlay::scan(deg);  // C++20 lets the lambda capture offs
+auto out = parlay::sequence<VertexId>::uninitialized(total);
 parlay::parallel_for(0, frontier.size(), [&](size_t i) {
   VertexId u = frontier[i];
   EdgeId k = offs[i];
@@ -827,9 +827,9 @@ frontier = parlay::filter(out, [](VertexId v) { return v != NO_PARENT; });
 | also need multiplicities | `histogram_by_key(frontier)` |
 
 Usually the cheapest option is to avoid duplicates altogether (CAS claim, or a
-`visited` byte array with `__atomic_exchange_n`).
+`visited` byte array with `std::atomic_ref<uint8_t>::exchange`).
 
-### 20.4 Atomics on `dist` / `visited` arrays (C++17, no `std::atomic_ref`)
+### 20.4 Atomics on `dist` / `visited` arrays
 
 1. `parlay::sequence<std::atomic<T>>(n)` works: it is value-initialized (zero)
    in parallel (verified). It cannot be copied (compile error, verified). It
@@ -840,19 +840,25 @@ Usually the cheapest option is to avoid duplicates altogether (CAS claim, or a
    all compile under `-Wall -Wextra -Werror` and work (verified). A
    `parallel_for` of `store(x, std::memory_order_relaxed)` resets it between
    runs. `write_min(&a[i], d, std::less<>())` works on it (verified).
-2. A plain `sequence<T>` plus the GCC/Clang builtins (`__atomic_load_n`,
-   `__atomic_compare_exchange_n`, `__atomic_exchange_n`, `__atomic_fetch_or`)
-   on `&s[i]` keeps the array copyable and trivially initialized (verified
-   `__atomic_exchange_n` on a `sequence<unsigned char>` element). ParlayLib's
-   own `hash_numeric::cas` instead uses `reinterpret_cast<std::atomic<T>*>`,
-   which is technically undefined behavior. Once one thread may update an
-   element with a builtin, every concurrent access to that element must go
-   through a builtin as well: use `__atomic_load_n(&dist[v],
-   __ATOMIC_RELAXED)` to read, not plain `dist[v]`. A plain read racing with
-   `__atomic_compare_exchange_n` is a data race; TSan reported it, and it
-   reported nothing once the read used `__atomic_load_n` (verified). Plain
-   accesses are fine only in phases where no other thread writes, such as
-   initialization before the parallel loop.
+2. A plain `sequence<T>` plus C++20's `std::atomic_ref<T>(s[i])` keeps the
+   array copyable and trivially initialized; this is what the project uses
+   (`bfs_frontier`, `reach_load` / `reach_claim` in `bfs_common.h`).
+   `static_assert` that `std::atomic_ref<T>::is_always_lock_free` and that
+   `alignof(T) >= std::atomic_ref<T>::required_alignment` (true for the
+   integer types). Constructing an `atomic_ref` costs nothing: with GCC its
+   loads and CAS compile to the same instructions as the GCC/Clang builtins
+   (`__atomic_load_n`, `__atomic_compare_exchange_n`) the project used under
+   C++17. ParlayLib's own `hash_numeric::cas` instead uses
+   `reinterpret_cast<std::atomic<T>*>`, which is technically undefined
+   behavior. Once one thread may update an element atomically, every
+   concurrent access to that element must be atomic as well: read with
+   `std::atomic_ref<T>(dist[v]).load(std::memory_order_relaxed)`, not plain
+   `dist[v]`. A plain read racing with an atomic CAS is a data race; TSan
+   reported it (with the builtins), and nothing once the read was atomic
+   (verified). Plain accesses are fine only in phases where no other thread
+   writes and no `atomic_ref` to the element is in use, such as
+   initialization before the parallel loop. `std::atomic_ref<const T>` is
+   C++26, so a read through a `const T*` needs a `const_cast`.
 3. Load and compare before attempting the CAS, so that losing threads do not
    take the cache line exclusively. `write_min` does this, but both its load
    and its CAS are `seq_cst` (`utilities.h:248-254`). Write your own loop with
@@ -895,7 +901,7 @@ Usually the cheapest option is to avoid duplicates altogether (CAS claim, or a
   lock-free queue or stack in the public API, and no resizable concurrent hash
   set: `hashtable` has a fixed size, is phase-concurrent, and `count()` does
   not compile.
-- `std::atomic_ref` (C++20). Use the options in 20.4.
+- An `atomic_ref`. Use C++20's `std::atomic_ref` (section 20.4).
 - A graph type, CSR builder or BFS. `examples/` has graph code, but it is
   example code, not library API, and must not be copied (coursework rule).
 - A bitset or atomic bitset type.
@@ -938,10 +944,11 @@ Each item was verified by running code unless marked "(code reading)".
    compile; wrap it in `binary_op(f, identity)`. `scan` returns a pair (an
    exclusive scan and the total); `scan_inclusive` returns only the sequence;
    `scan_inplace` returns the total and is exclusive.
-9. **Structured bindings captured by lambdas are a C++20 extension**:
+9. **Structured bindings captured by lambdas need C++20**:
    `auto [offs, total] = parlay::scan(x);` followed by `[&] { offs[i]; }` warns
-   under `-std=c++17` with clang and breaks `-Werror` builds. Bind the pair to
-   a name and take `.first` / `.second`.
+   under `-std=c++17` with clang and breaks `-Werror` builds. The project
+   builds as C++20, where it compiles without warnings (verified with GCC 11.5,
+   GCC 13.3 and clang 20 under `-Wall -Wextra -Werror`).
 10. **Uninitialized sequences of non-trivial types.** Elements of
     `sequence<T>::uninitialized(n)` are raw memory. `s[i] = x` on a
     `std::string` slot caused a double free. Use
@@ -1019,7 +1026,9 @@ the project relies on before trusting them**, at least: the element type
 
 Compiler: `clang++-20 -std=c++17 -O2 -isystem external/parlaylib/include
 -pthread` on a 24-thread machine. Results quoted in this file come from these
-runs:
+runs (made before the project moved to C++20; except for the C++20 notes in
+sections 14.1, 20.4 and pitfall 9, the claims were not re-run under
+`-std=c++20`):
 
 - Reductions and filters: `reduce(bool seq)` returned `bool` 1;
   `reduce(1000 x uchar 1)` = 232; `filter` made 100000 predicate calls for n =

@@ -1,0 +1,211 @@
+# sweep final-retry1-frontier-grid-crunchy2
+# host crunchy2.cims.nyu.edu  rev ca5a206  bench /scratch/ml10160/vgc-work/vgc-all/build/release/bench
+# started 2026-12-12T20:30:49Z
+# impls: frontier
+# graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin
+# threads: 1 4 16 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: (none)
+# runs: 5
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  15:30:49 up 8 days, 20:12,  1 user,  load average: 3.25, 7.07, 8.59
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#      2480 root      20   0  667704  53940  22716 S   9.2   0.0   1404:59 BESClient
+#   1654143 ml10160   20   0  235552   5456   3952 R   7.3   0.0   0:00.26 top
+#      1902 nscd      20   0  681456   6084   4748 S   1.8   0.0  10:14.34 nscd
+#      2160 root      20   0  183116  17336  11428 S   1.8   0.0  10:31.98 cups-browsed
+#      1893 root      20   0   82888   4692   4152 S   0.9   0.0   5:51.18 irqbalance
+#      2062 root      20   0 2210636 429868 140684 S   0.9   0.2 361:36.74 pmd
+# NOTE: 1-minute load average is 3.25 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl frontier graph grid_1000_100000 threads 1 start 2026-12-12T20:30:51Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 3.25 7.07 8.59 2/1690 1654156
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 2.049090s
+source 0
+source_degree 4
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 13.228323s
+==== END WARMUP ====
+time 12.010439s
+time 11.871142s
+time 11.858454s
+time 11.859892s
+time 11.857525s
+
+average 11.891490s
+minimum 11.857525s
+maximum 12.010439s
+std dev 0.066720s
+rounds 59049
+max_frontier 2194
+edges_examined 292850696
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 6.279333s
+==== wall 82.650s  bench cpu 82.11s  other cpus 0.29
+
+==== run: impl frontier graph grid_1000_100000 threads 4 start 2026-12-12T20:32:14Z exit 0
+==== command: PARLAY_NUM_THREADS=4 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 1.54 5.56 7.92 2/1689 1654659
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.555910s
+source 0
+source_degree 4
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 4
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 8.474464s
+==== END WARMUP ====
+time 7.683151s
+time 7.711681s
+time 7.535734s
+time 7.675418s
+time 7.502083s
+
+average 7.621614s
+minimum 7.502083s
+maximum 7.711681s
+std dev 0.095468s
+rounds 59049
+max_frontier 2194
+edges_examined 292850696
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 1.763407s
+==== wall 50.068s  bench cpu 195.74s  other cpus 0.26
+
+==== run: impl frontier graph grid_1000_100000 threads 16 start 2026-12-12T20:33:04Z exit 0
+==== command: PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 3.06 5.35 7.73 2/1692 1654741
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.305660s
+source 0
+source_degree 4
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 16
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 6.515851s
+==== END WARMUP ====
+time 6.155591s
+time 6.080188s
+time 6.204318s
+time 6.165442s
+time 6.137651s
+
+average 6.148638s
+minimum 6.080188s
+maximum 6.204318s
+std dev 0.045379s
+rounds 59049
+max_frontier 2194
+edges_examined 292850696
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 0.533839s
+==== wall 39.310s  bench cpu 604.87s  other cpus 0.41
+
+==== run: impl frontier graph grid_1000_100000 threads 48 start 2026-12-12T20:33:43Z exit 0
+==== command: PARLAY_NUM_THREADS=48 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 8.43 6.50 8.02 2/1689 1654829
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.297811s
+source 0
+source_degree 4
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 48
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 9.570868s
+==== END WARMUP ====
+time 8.832965s
+time 7.679421s
+time 7.652420s
+time 7.625898s
+time 7.651084s
+
+average 7.888358s
+minimum 7.625898s
+maximum 8.832965s
+std dev 0.528391s
+rounds 59049
+max_frontier 2194
+edges_examined 292850696
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 0.325645s
+==== wall 50.897s  bench cpu 2354.45s  other cpus 0.69
+
+==== run: impl frontier graph grid_1000_100000 threads 64 start 2026-12-12T20:34:34Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/vgc-all/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 31.28 13.02 10.16 3/1684 1654954
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.305330s
+source 0
+source_degree 4
+source_rule max-degree
+impl frontier
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 9.052753s
+==== END WARMUP ====
+time 9.271914s
+time 9.448377s
+time 8.827940s
+time 9.009002s
+time 10.073529s
+
+average 9.326152s
+minimum 8.827940s
+maximum 10.073529s
+std dev 0.480950s
+rounds 59049
+max_frontier 2194
+edges_examined 292850696
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 0.324976s
+==== wall 57.484s  bench cpu 3515.55s  other cpus 0.79
+# finished 2026-12-12T20:35:32Z  uptime:  15:35:32 up 8 days, 20:16,  1 user,  load average: 49.99, 21.36, 13.18

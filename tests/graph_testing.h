@@ -16,8 +16,10 @@
 
 #include "parlay/sequence.h"
 
+#include "bfs_common.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "testing.h"
 
 namespace vgc::testing {
 
@@ -54,6 +56,12 @@ inline EdgeList symmetric(const EdgeList& es) {
     out.push_back({v, u});
   }
   return out;
+}
+
+// a followed by b.
+inline EdgeList concat(EdgeList a, const EdgeList& b) {
+  a.insert(a.end(), b.begin(), b.end());
+  return a;
 }
 
 // m edges with endpoints drawn uniformly from [0, n).
@@ -94,6 +102,32 @@ inline bool same_graph(const Graph& got, const Graph& want,
   fflush(stdout);
   fprintf(stderr, "  %s: graphs differ: %s\n", what.c_str(), diff.c_str());
   return false;
+}
+
+// True if got and want have the same length and entries. Otherwise reports
+// the first difference as a failure, "<what>: dist[v] = x, expected y".
+inline bool same_dist(const parlay::sequence<Dist>& got,
+                      const parlay::sequence<Dist>& want,
+                      const std::string& what) {
+  if (got.size() != want.size())
+    return fail("%s: dist has length %zu, expected %zu", what.c_str(),
+                got.size(), want.size());
+  for (size_t v = 0; v < want.size(); v++)
+    if (got[v] != want[v])
+      return fail("%s: dist[%zu] = %d, expected %d", what.c_str(), v, got[v],
+                  want[v]);
+  return true;
+}
+
+// Runs this test program with args (a child mode of its main) and expects
+// exit status 1 with an "ERROR: " message containing want; the printed label,
+// the args, is padded to label_width.
+inline void expect_fail(const std::vector<std::string>& args,
+                        const std::string& want, int label_width = 26) {
+  std::string shown;
+  for (const std::string& a : args)
+    shown += (shown.empty() ? "" : " ") + a;
+  expect_died(run_child(self_path(), args), shown, label_width, want);
 }
 
 } // namespace vgc::testing

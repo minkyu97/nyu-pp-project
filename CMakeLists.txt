@@ -19,7 +19,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -32,6 +32,9 @@ if(NOT EXISTS "${PARLAY_DIR}/CMakeLists.txt")
     "ParlayLib not found at ${PARLAY_DIR}. "
     "Run: git submodule update --init --recursive")
 endif()
+# Make the parlay target require C++20 rather than C++17. A normal variable,
+# so it also overrides an OFF cached by an older configure (policy CMP0077).
+set(PARLAY_USE_CXX_20 ON)
 add_subdirectory("${PARLAY_DIR}" EXCLUDE_FROM_ALL SYSTEM)
 
 # ---- Options shared by every target ----------------------------------------
@@ -92,7 +95,9 @@ vgc_add_executable(test_bfs_seq tests/test_bfs_seq.cpp)
 vgc_add_executable(test_checker tests/test_checker.cpp)
 vgc_add_executable(test_testing tests/test_testing.cpp)
 vgc_add_executable(test_bfs_frontier tests/test_bfs_frontier.cpp)
+vgc_add_executable(test_bfs_vgc tests/test_bfs_vgc.cpp)
 vgc_add_executable(test_bench tests/test_bench.cpp)
+vgc_add_executable(test_reach_vgc tests/test_reach_vgc.cpp)
 
 # Tests that run a tool from the build directory need it built first.
 if(TARGET gen AND TARGET test_generators)
