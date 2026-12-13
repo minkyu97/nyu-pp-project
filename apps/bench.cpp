@@ -99,7 +99,7 @@ struct ImplStat {
   const char* key = nullptr; // nullptr: unused entry
   uint64_t value = 0;
 };
-using ImplStats = std::array<ImplStat, 8>;
+using ImplStats = std::array<ImplStat, 10>;
 
 // The command-line parameters of an implementation, the same for every call.
 struct ImplParams {
@@ -238,6 +238,8 @@ static constexpr Impl IMPLS[] = {
                  {"edges_examined", st.edges_examined},
                  {"expansions", st.expansions},
                  {"decreases", st.decreases},
+                 {"capped", st.capped},
+                 {"deferred", st.deferred},
                  {"stale", st.stale},
                  {"bag_slots", bst.slots_scanned},
                  {"spilled", bst.spilled}}};

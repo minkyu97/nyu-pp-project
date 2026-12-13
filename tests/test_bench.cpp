@@ -321,23 +321,19 @@ static void test_vgc(const std::vector<Case>& cs, const std::string& impl) {
       EXPECT(value(out, "edges_examined") == num(e.edges));
       EXPECT(value(out, "expansions") == num(e.reached));
       EXPECT(value(out, "decreases") == "0" && value(out, "stale") == "0");
+      EXPECT(value(out, "capped") == "0");
       if (bag)
         EXPECT(value(out, "spilled") == "0" && value(out, "bag_slots") != "");
-      else
-        EXPECT(value(out, "capped") == "0");
     }
   }
 
   // The keys, in order: tau and depth after impl, the statistics between
   // the timing and the result lines.
-  const std::vector<std::string> stats =
-      bag ? std::vector<std::string>{"rounds",         "max_frontier",
-                                     "edges_examined", "expansions",
-                                     "decreases",      "stale",
-                                     "bag_slots",      "spilled"}
-          : std::vector<std::string>{
-                "rounds",    "max_frontier", "edges_examined", "expansions",
-                "decreases", "capped",       "deferred",       "stale"};
+  std::vector<std::string> stats = {
+      "rounds",    "max_frontier", "edges_examined", "expansions",
+      "decreases", "capped",       "deferred",       "stale"};
+  if (bag)
+    stats.insert(stats.end(), {"bag_slots", "spilled"});
   std::vector<std::string> want = {
       "graph",          "n",           "m",       "load_time", "source",
       "source_degree",  "source_rule", "impl",    "tau",       "depth",
