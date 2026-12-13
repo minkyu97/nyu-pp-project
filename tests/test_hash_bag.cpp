@@ -6,12 +6,15 @@
 // first chunk many times over (growth across chunks), with the bag reused
 // between rounds; a bag of small capacity must refuse keys only once it is
 // full, and extract exactly the ones it took; capacity() inserts never fail;
-// the first chunk advances at about half full.
+// once full, a bag refuses inserts at once (not after a scan of its last
+// chunk); the first chunk advances at about half full.
 // The suite runs once in a child `test_hash_bag --threads <P>` for each P in
 // THREAD_COUNTS; the child sets PARLAY_NUM_THREADS to P before its first
 // ParlayLib call.
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -166,7 +169,7 @@ template <typename K> static void test_full(const char* type, uint64_t seed) {
     size_t slots = 0;
     for (size_t c = 0; c < bag.num_chunks(); c++)
       slots += size_t(256) << c;
-    EXPECT(cap >= capacity && cap >= 256);
+    EXPECT(cap >= capacity && cap >= 128);
     for (int rep = 0; rep < 3; rep++) {
       std::vector<K> keys = distinct_keys<K>(3 * slots + 17, seed + rep);
       std::vector<K> refused = insert_all(bag, keys);
@@ -229,6 +232,95 @@ static void test_contention() {
   }
 }
 
+// A bag of capacity 2^18 overfilled with 3 * capacity() keys: every key comes
+// back, from the bag or refused (the caller's spill buffer); the bag took at
+// least capacity() keys, refused a good share, and is full; a full bag
+// refuses fresh keys although its last chunk has free slots (the sticky full
+// flag), and refused inserts are cheap: 2^20 of them, one at a time, take
+// well under a second (a scan of the last chunk per refused insert took
+// about 100 us each at this capacity, minutes in all).
+static void test_overfill() {
+  using Clock = std::chrono::steady_clock;
+  HashBag<uint32_t> bag(1 << 18);
+  const size_t cap = bag.capacity();
+  EXPECT(cap == size_t(1) << 18);
+  std::vector<uint32_t> keys = distinct_keys<uint32_t>(3 * cap + (1 << 20), 5);
+  const auto split = keys.begin() + static_cast<std::ptrdiff_t>(3 * cap);
+  std::vector<uint32_t> first(keys.begin(), split);
+  std::vector<uint32_t> fresh(split, keys.end());
+  const auto t0 = Clock::now();
+  std::vector<uint32_t> refused = insert_all(bag, first);
+  const double fill = std::chrono::duration<double>(Clock::now() - t0).count();
+  EXPECT(bag.is_full());
+  const auto t1 = Clock::now();
+  size_t taken = 0;
+  for (uint32_t x : fresh)
+    taken += bag.insert(x) ? 1 : 0;
+  const double more = std::chrono::duration<double>(Clock::now() - t1).count();
+  if (taken != 0)
+    fail("a full bag took %zu of %zu fresh keys", taken, fresh.size());
+  parlay::sequence<uint32_t> got = bag.extract();
+  std::vector<uint32_t> all(got.begin(), got.end());
+  all.insert(all.end(), refused.begin(), refused.end());
+  if (sorted(all) != sorted(first))
+    fail("overfill: taken and refused keys are not the keys inserted");
+  if (got.size() < cap || refused.size() < cap / 2)
+    fail("overfill: took %zu and refused %zu of %zu keys, capacity %zu",
+         got.size(), refused.size(), first.size(), cap);
+  printf("overfill: took %zu, refused %zu in %.3f s; %zu refused inserts in "
+         "%.3f s\n",
+         got.size(), refused.size(), fill, fresh.size(), more);
+  if (fill > 1.0 || more > 1.0)
+    fail("overfill: inserts into a full bag are slow (%.3f s for 3 * "
+         "capacity, %.3f s for %zu refused)",
+         fill, more, fresh.size());
+  EXPECT(!bag.is_full() && bag.extract().empty());
+  // Emptied, it takes capacity() keys again.
+  EXPECT(
+      insert_all(bag, std::vector<uint32_t>(fresh.begin(), fresh.begin() + cap))
+          .empty());
+}
+
+// hash_bag.h's mixer (MurmurHash3's 64-bit finalizer), to pick keys that
+// collide. If the bag's hash changes, test_probe_cap fails (no refusals)
+// rather than passing without testing anything.
+static uint64_t bag_hash(uint64_t x) {
+  x ^= x >> 33;
+  x *= 0xff51afd7ed558ccdULL;
+  x ^= x >> 33;
+  x *= 0xc4ceb9fe1a85ec53ULL;
+  x ^= x >> 33;
+  return x;
+}
+
+// Keys whose hashes all start in the first 200 slots of the last chunk fill
+// a run of slots there; an insert that finds LAST_PROBES full slots in a row
+// is refused although the bag holds far fewer than capacity() keys (the
+// probe cap), and every refused key must be reported, not lost.
+static void test_probe_cap() {
+  // first chunk 256: chunks of 256, 512, 1024, 2048 slots, capacity 1024.
+  HashBag<uint32_t> bag(1024, 256);
+  EXPECT(bag.num_chunks() == 4 && bag.capacity() == 1024);
+  std::vector<uint32_t> keys;
+  for (uint32_t x = 1; keys.size() < 700; x++)
+    if ((bag_hash(x) >> (64 - 11)) < 200)
+      keys.push_back(x);
+  std::vector<uint32_t> refused;
+  for (uint32_t x : keys)
+    if (!bag.insert(x))
+      refused.push_back(x);
+  const bool full = bag.is_full();
+  parlay::sequence<uint32_t> got = bag.extract();
+  if (refused.empty() || full)
+    fail("probe cap: %zu of %zu clustered keys refused, full %d; expected "
+         "refusals before the bag is full",
+         refused.size(), keys.size(), int(full));
+  std::vector<uint32_t> all(got.begin(), got.end());
+  all.insert(all.end(), refused.begin(), refused.end());
+  if (sorted(all) != sorted(keys))
+    fail("probe cap: taken and refused keys are not the keys inserted");
+}
+
 // The sampling moves cur on when chunk 0 is about half full (the paper's load
 // factor 1/2), not only when probes run into 32 full slots, which happens near
 // 3/4 full. Inserts one at a time until cur moves, over 16 key sequences; the
@@ -268,9 +360,11 @@ static int run_suite(const char* threads) {
   test_keep_and_duplicates();
   test_contention();
   test_load_factor();
+  test_overfill();
+  test_probe_cap();
   // Smaller first chunks are rounded up.
   HashBag<uint32_t> small(10, 1);
-  EXPECT(small.capacity() == HashBag<uint32_t>::MIN_FIRST_CHUNK &&
+  EXPECT(small.capacity() == HashBag<uint32_t>::MIN_FIRST_CHUNK / 2 &&
          small.num_chunks() == 1);
   return finish();
 }

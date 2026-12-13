@@ -346,11 +346,14 @@ into a hashed slot of the current chunk, and moves to the next chunk when
 sampled inserts say the chunk is about half full or a probe finds 32 full
 slots in a row. After a round, `extract` packs the chunks in use into the
 frontier and clears them, at a cost proportional to the keys plus the first
-chunk. The last chunk is large enough for every key of a round (n), so the
-bag never refuses one for reachability; for BFS, whose entries per round n
-does not bound, a refused entry goes to a per-worker spill buffer
-(statistic `spilled`). The array is mapped with
-`mmap`, so a run touches only the pages its frontiers reach.
+chunk. The last chunk has 2n slots or more and takes n keys (it stays at
+most half full, and an insert probes at most 256 of its slots), so the bag
+never refuses a vertex for reachability. For BFS, whose entries per round n
+does not bound, a refused entry goes to a per-worker spill buffer (statistic
+`spilled`); once the bag holds n keys, a sticky flag makes every further
+insert return at once, so a round that overfills the bag pays O(1) per
+spilled entry. The array is mapped with `mmap`, so a run touches only the
+pages its frontiers reach.
 
 Everything else is the code of `reach-vgc` and `bfs-vgc`: their rounds and
 local searches are templates on the frontier container

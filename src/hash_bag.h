@@ -10,8 +10,8 @@
 //
 // One array of slots, cut into chunks of doubling size: chunk c has
 // first_chunk * 2^c slots (a power of two). The last chunk is the first one
-// with at least `capacity` slots, so the array has fewer than
-// 4 * max(capacity, first_chunk) slots. A slot holds 0 (empty) or ~x for a
+// with at least 2 * capacity slots, so the array has fewer than
+// 8 * max(capacity, first_chunk) slots. A slot holds 0 (empty) or ~x for a
 // key x, so a key may be anything but NONE (all ones). The array is mapped
 // with mmap: the kernel hands out zero (empty) pages on first touch, so a
 // fresh bag costs only the pages that inserts reach, not 4 * capacity
@@ -33,15 +33,28 @@
 //  - or an insert found PROBES full slots in a row (rare at that load).
 // An insert that read an old cur goes on in that chunk; it finds the chunk
 // fuller than planned at worst, and moves on when it runs out of probes.
-// The last chunk never advances: an insert there probes all its slots.
 //
-// No key is lost: an insert returns false only if it found every slot of the
-// last chunk full. Slots are never emptied while inserts run, so each of
-// those slots holds a key of another insert: at least capacity others. Hence
-// if at most `capacity` keys are inserted between two extracts, every insert
-// succeeds. Callers that cannot bound the count keep a spill buffer for the
-// keys insert refuses. The bag is a multiset: the same key inserted twice is
-// stored twice (no insert compares keys).
+// The last chunk never advances. Its counter counts every key stored in it,
+// and the insert that brings it to capacity() = (its slots) / 2 sets `full`,
+// which stays set until extract. An insert first reads `full` and returns
+// false at once if it is set; in the last chunk it probes at most
+// LAST_PROBES slots and returns false if they are all full. So every insert
+// costs O(PROBES * chunks + LAST_PROBES) at most, and a refused one O(1) once
+// the bag is full: a round that overfills the bag does not pay a scan of the
+// last chunk per refused key.
+//
+// No key is lost: insert returns true only after its key is in a slot that
+// the next extract scans (slots are never emptied while inserts run), and
+// false otherwise; callers put the keys insert refuses in a spill buffer.
+// Refusals below capacity() keys are practically impossible: `full` is set
+// only once capacity() keys are in the last chunk alone, and while it is not
+// set the last chunk holds fewer than capacity() keys plus one per insert in
+// flight, about half its slots, at which a run of LAST_PROBES full slots
+// (linear probing, load 1/2) has probability about e^-49. Hence if at most
+// capacity() keys are inserted between two extracts, every insert succeeds
+// (none has ever failed in the tests); callers that cannot bound the count
+// keep a spill buffer anyway. The bag is a multiset: the same key inserted
+// twice is stored twice (no insert compares keys).
 //
 // ---- Extract ---------------------------------------------------------------
 //
@@ -49,7 +62,7 @@
 // grows. extract() scans those slots in parallel blocks: a first pass moves
 // the block's kept keys to its front and clears the rest, a prefix sum gives
 // each block its place in the output, and a second pass copies the fronts
-// out and clears them. Then cur and the counters go back to 0. It costs
+// out and clears them. Then cur, the counters and `full` go back to 0. It costs
 // O(slots of chunks 0..cur) = O(first_chunk + keys): cur advanced past a
 // chunk only once about half of it was full, and the chunks double.
 //
@@ -79,7 +92,6 @@ namespace vgc {
 // What the hash bag did in a run of reach_vgc_hashbag or bfs_vgc_hashbag.
 struct HashBagStats {
   size_t slots_scanned = 0; // slots of the chunks in use, over all extracts
-  size_t max_chunks = 0;    // most chunks in use at one extract
   size_t spilled = 0;       // keys the bag refused (full), put in spill buffers
 };
 
@@ -103,17 +115,20 @@ public:
   // Full slots in a row after which an insert moves to the next chunk (the
   // paper's kappa, for which it gives no value).
   static constexpr size_t PROBES = 32;
+  // Most slots an insert probes in the last chunk; see the top of the file.
+  static constexpr size_t LAST_PROBES = 256;
   // Slots per block of extract.
   static constexpr size_t BLOCK = 2048;
 
-  // A bag in which `capacity` inserts between extracts always succeed.
+  // A bag in which `capacity` inserts between extracts succeed (see the top
+  // of the file).
   // first_chunk is rounded up to a power of two, at least MIN_FIRST_CHUNK.
   explicit HashBag(size_t capacity, size_t first_chunk = FIRST_CHUNK) {
     lg_first = 0;
     while ((size_t(1) << lg_first) < std::max(first_chunk, MIN_FIRST_CHUNK))
       lg_first++;
     chunks = 1;
-    while (chunk_size(chunks - 1) < capacity)
+    while (chunk_size(chunks - 1) / 2 < capacity && lg_first + chunks <= 48)
       chunks++;
     if (lg_first + chunks > 48)
       die("HashBag: capacity " + std::to_string(capacity) + " is too large");
@@ -132,9 +147,11 @@ public:
   HashBag& operator=(HashBag&&) = delete;
 
   // Adds x (not NONE); safe to call concurrently with other inserts. Returns
-  // false, without adding x, only if the bag already held at least
-  // capacity() keys (see the top of the file).
+  // false, without adding x, if the bag already held capacity() keys, and
+  // practically never otherwise (see the top of the file).
   bool insert(K x) {
+    if (full.load(std::memory_order_relaxed))
+      return false;
     const auto stored = static_cast<K>(~x);
     const uint64_t h = mix(x);
     size_t c = cur.load(std::memory_order_relaxed);
@@ -143,7 +160,7 @@ public:
       const size_t mask = (size_t(1) << lg) - 1;
       K* chunk = slots + chunk_start(c);
       const bool last = c + 1 == chunks;
-      const size_t probes = last ? mask + 1 : PROBES;
+      const size_t probes = last ? std::min(LAST_PROBES, mask + 1) : PROBES;
       size_t pos = h >> (64 - lg);
       for (size_t i = 0; i < probes; i++, pos = (pos + 1) & mask) {
         std::atomic_ref<K> slot(chunk[pos]);
@@ -151,9 +168,15 @@ public:
         if (slot.load(std::memory_order_relaxed) == 0 &&
             slot.compare_exchange_strong(empty, stored,
                                          std::memory_order_relaxed)) {
-          if (!last && (h & mask) < SAMPLE_SLOTS &&
-              samples[c].n.fetch_add(1, std::memory_order_relaxed) + 1 == SIGMA)
+          if (last) {
+            if (samples[c].n.fetch_add(1, std::memory_order_relaxed) + 1 ==
+                capacity())
+              full.store(true, std::memory_order_relaxed);
+          } else if ((h & mask) < SAMPLE_SLOTS &&
+                     samples[c].n.fetch_add(1, std::memory_order_relaxed) + 1 ==
+                         SIGMA) {
             advance(c);
+          }
           return true;
         }
       }
@@ -173,7 +196,7 @@ public:
     static_assert(std::is_trivially_copyable_v<Out>);
     const size_t used = slots_in_use();
     const size_t blocks = (used + BLOCK - 1) / BLOCK;
-    parlay::sequence<size_t> kept(blocks), full(blocks);
+    parlay::sequence<size_t> kept(blocks), filled(blocks);
     parlay::parallel_for(
         0, blocks,
         [&](size_t b) {
@@ -190,11 +213,11 @@ public:
               s[k++] = v;
           }
           kept[b] = k;
-          full[b] = f;
+          filled[b] = f;
         },
         1);
     if (dropped != nullptr)
-      *dropped = parlay::reduce(full) - parlay::reduce(kept);
+      *dropped = parlay::reduce(filled) - parlay::reduce(kept);
     const size_t total = parlay::scan_inplace(kept);
     auto out = parlay::sequence<Out>::uninitialized(total);
     parlay::parallel_for(
@@ -212,6 +235,7 @@ public:
     for (size_t c = 0, last = cur.load(); c <= last; c++)
       samples[c].n.store(0, std::memory_order_relaxed);
     cur.store(0, std::memory_order_relaxed);
+    full.store(false, std::memory_order_relaxed);
     return out;
   }
 
@@ -220,8 +244,11 @@ public:
     return extract<K>([](K) { return true; }, [](K x) { return x; });
   }
 
-  // At least the largest number of keys that inserts never refuse.
-  size_t capacity() const { return chunk_size(chunks - 1); }
+  // Keys after which the bag refuses every insert until the next extract:
+  // half the last chunk, at least the capacity asked for.
+  size_t capacity() const { return chunk_size(chunks - 1) / 2; }
+  // Whether the bag refuses every insert (it holds capacity() keys or more).
+  bool is_full() const { return full.load(); }
   size_t num_chunks() const { return chunks; }
   // Chunks that hold keys or may (0..cur), and their slots, which the next
   // extract scans. Not while inserts run.
@@ -254,13 +281,15 @@ private:
     return x;
   }
 
-  // Every insert reads all of these, and rarely writes cur: one cache line.
+  // Every insert reads all of these, and rarely writes cur or full: one cache
+  // line.
   K* slots = nullptr;
   size_t lg_first = 0;
   size_t chunks = 0;
   std::unique_ptr<Counter[]> samples;
   std::atomic<size_t> cur{0};
   size_t bytes = 0;
+  std::atomic<bool> full{false};
 };
 
 } // namespace vgc
