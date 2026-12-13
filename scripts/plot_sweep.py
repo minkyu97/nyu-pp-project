@@ -28,16 +28,21 @@ the panel title and on the bar.
 
 Baselines by output: speedups never divide a reachability impl by a BFS
 baseline or the other way round. Distance impls (frontier, bfs-vgc,
-bfs-vgc-edges) divide by seq (and seq-prefetch); reachability impls (reach-frontier, reach-vgc)
-divide by reach-seq. Without any reach-seq row in the CSVs, the reachability
-impls fall back to the old behaviour, divided by seq and seq-prefetch, and
-their labels say "vs BFS seq (no reach-seq run)". With reach-seq rows, they
-are left out of the seq-prefetch figure (there is no prefetching reach-seq),
-and the table shows each reach-seq time divided by the seq time of the same
-graph (reach-seq/seq: what distances cost sequentially). A series with no
-baseline of its rev and slack on a graph (e.g. reach-vgc rows of an older
-sweep next to new reach-seq rows) is left out of that panel or bar, and a
-"note:" line on stdout says so.
+bfs-vgc-edges) divide by seq (and seq-prefetch); reachability impls
+(reach-frontier, reach-vgc) divide by reach-seq. Without any reach-seq row in
+the CSVs, the reachability impls fall back to the old behaviour, divided by
+seq and seq-prefetch, and their labels say "vs BFS seq (no reach-seq run)".
+With reach-seq rows, they are left out of the seq-prefetch figure (there is no
+prefetching reach-seq), and the table shows each reach-seq time divided by the
+seq time of the same graph (reach-seq/seq: what distances cost sequentially).
+A series with no baseline of its rev and slack on a graph (e.g. reach-vgc rows
+of an older sweep next to new reach-seq rows) is left out of that panel or
+bar, and a "note:" line on stdout says so. The table also gives bfs-vgc-edges
+a "vs bfs-vgc" column: bfs-vgc's time over its own at the same worker count,
+graph, depth, rev and slack (tau and the heavy threshold differ by design;
+of several bfs-vgc series, the one of the default tau 512), '*' if either is
+NOISY, '-' if that series has no run there. --heavy-degree <n> is a variant part heavy=<n>,
+ignored by the baselines like tau and depth.
 
 Writes into --out (default: the first CSV's directory; created if missing):
   speedup-vs-<baseline>.pdf   for baseline seq and seq-prefetch (1 worker):
@@ -161,13 +166,20 @@ def variant_of(row):
         parts.append("os-slack")
     args = (row.get("bench_args") or "").split()
     rest, i = [], 0
+    heavy = None
     while i < len(args):
         if args[i] in ("--tau", "--depth"):
+            i += 2
+            continue
+        if args[i] == "--heavy-degree" and i + 1 < len(args):
+            heavy = args[i + 1]
             i += 2
             continue
         if args[i] != "--os-timer-slack":
             rest.append(args[i])
         i += 1
+    if heavy is not None:
+        parts.append("heavy=" + heavy)
     if rest:
         parts.append(" ".join(rest))
     return tuple(parts)
@@ -175,15 +187,38 @@ def variant_of(row):
 
 def seq_part(variant):
     """The parts of a variant that also apply to sequential code (rev, slack,
-    other options): a baseline must match these, while tau and depth only
-    concern the parallel impls."""
-    return tuple(p for p in variant if not p.startswith(("tau=", "depth=")))
+    other options): a baseline must match these, while tau, depth and the
+    heavy threshold only concern the parallel impls."""
+    return tuple(p for p in variant if not p.startswith(("tau=", "depth=", "heavy=")))
 
 
 def baseline(points, b, variant, g):
     """The baseline b (1 worker) for a run of the given variant on graph g:
     same host (all points are), same rev and slack; None if there is none."""
     return points.get((b, seq_part(variant), g, 1))
+
+
+# Impls with a "vs <peer>" table column: the peer's time over theirs at the
+# same worker count, graph, rev and slack (one host and build, as everywhere).
+PEERS = {"bfs-vgc-edges": "bfs-vgc"}
+PEER_TAU = {"bfs-vgc": "512"}  # the peer's default tau, preferred among several
+
+
+def peer(points, impl, variant, g, t):
+    """The point of PEERS[impl] that impl's run (variant, g, t) is compared
+    with, or None. The peer series is chosen once for the whole series, not
+    per point: among the peer's variants with the same parts but tau and the
+    heavy threshold (the same depth, rev, slack and other options), the only
+    one, else the one with the peer's default tau; then its run at (g, t)."""
+
+    def key(v):
+        return tuple(x for x in v if not x.startswith(("tau=", "heavy=")))
+
+    p_impl = PEERS[impl]
+    vs = {v for (i, v, _, _) in points if i == p_impl and key(v) == key(variant)}
+    if len(vs) > 1:
+        vs = {v for v in vs if "tau=" + PEER_TAU.get(p_impl, "") in v}
+    return points.get((p_impl, vs.pop(), g, t)) if len(vs) == 1 else None
 
 
 def sequential(impl):
@@ -386,14 +421,18 @@ def set_log_y(ax, lo, hi, suffix=""):
 
 def table_columns(points, impl, baselines):
     """The ratio columns of impl's table: (header, baseline, ratio) with
-    ratio "speedup" (baseline time / time) or "time" (time / baseline time)."""
+    ratio "speedup" (baseline time / time), "time" (time / baseline time) or
+    "peer" (the peer impl's time / time at the same worker count)."""
     if impl == REACH_BASELINE:
         return [("reach-seq/seq", "seq", "time")]
     if reachability(impl) and has_reach_seq(points):
         return [("vs reach-seq", REACH_BASELINE, "speedup")]
     if reachability(impl):  # no reach-seq run: BFS baselines, marked
         return [(f"vs {b} (BFS)", b, "speedup") for b in baselines]
-    return [(f"vs {b}", b, "speedup") for b in baselines]
+    cols = [(f"vs {b}", b, "speedup") for b in baselines]
+    if impl in PEERS:
+        cols.append((f"vs {PEERS[impl]}", PEERS[impl], "peer"))
+    return cols
 
 
 def print_table(host, points, graphs, stat, baselines, dropped):
@@ -406,6 +445,10 @@ def print_table(host, points, graphs, stat, baselines, dropped):
     else:
         print("no reach-seq rows: reachability impls divide by the BFS baselines")
         print("(the '(BFS)' columns), which favours them")
+    for impl, other in PEERS.items():
+        if any(k[0] == impl for k in points):
+            print(f"vs {other} ({impl}): {other} time / {impl} time at the same")
+            print("workers, graph, depth, rev and slack; '*': either is NOISY")
     if dropped:
         print(f"--drop-noisy: dropped {dropped} rows")
     for impl, variant in series_order({(i, v) for i, v, _, _ in points}):
@@ -426,12 +469,18 @@ def print_table(host, points, graphs, stat, baselines, dropped):
             sp = []
             for h, b, ratio in cols:
                 w = max(16, len(h))  # column width
-                base = baseline(points, b, variant, g)
+                if ratio == "peer":
+                    base = peer(points, impl, variant, g, t)
+                else:
+                    base = baseline(points, b, variant, g)
                 if base is None:
                     sp.append(f"{'-':>{w}}")
                 elif ratio == "time":
                     mark = "*" if base.noisy or p.noisy else " "
                     sp.append(f"{p.time / base.time:{w - 1}.3f}{mark}")
+                elif ratio == "peer":
+                    mark = "*" if base.noisy or p.noisy else " "
+                    sp.append(f"{base.time / p.time:{w - 2}.2f}x{mark}")
                 else:
                     mark = "*" if base.noisy else " "
                     sp.append(f"{base.time / p.time:{w - 2}.2f}x{mark}")

@@ -334,7 +334,8 @@ against `seq` (and `seq-prefetch`).
 `bfs-vgc-edges` is `bfs-vgc` with the local-search budget counted in edges
 scanned instead of vertices expanded, and a configurable heavy threshold (the
 header comment of `src/bfs_vgc_edges.h`); compare it with `bfs-vgc`
-and against the same baselines. `scripts/bfs_vgc_edges_sweep.sh` runs the
+(the "vs bfs-vgc" column of `scripts/plot_sweep.py`'s table: bfs-vgc's time
+over its own at the same worker count) and against the same baselines. `scripts/bfs_vgc_edges_sweep.sh` runs the
 measurement for it. `reach-frontier` against `frontier`, and
 `reach-seq` against `seq`, show what computing distances costs. Neither
 reachability baseline takes `--tau` or `--depth`. `scripts/plot_sweep.py`
