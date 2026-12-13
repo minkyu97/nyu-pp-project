@@ -224,7 +224,7 @@ crunchy5, time over the mean of cap 32's two processes (other points: one): road
 \head{Analysis}
 \emph{(a) is bounded by its rounds.} It examines the edges
 \code{bfs\_seq} does, in $D$ rounds; at 1 worker its prefix sum,
-buffer and \code{filter} make it 1.9--2.4$\times$ slower than \code{bfs\_seq}.
+buffer and \code{filter} make it 1.7--2.4$\times$ slower than \code{bfs\_seq}.
 A grid level is 86\,$\mu$s of \code{bfs\_seq}'s work; (a) averages
 101\,$\mu$s per round at its best (5.99\,s, 16 workers). Its best speedup follows $m$ per level, not $D$: 5.0K, 7.6K, 27K,
 54K, 4.9M and 33M (grid, roadNet-CA, africa, north-america, LiveJournal, com-orkut) give
