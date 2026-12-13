@@ -85,7 +85,13 @@ function(vgc_add_executable name source)
   endif()
 endfunction()
 
+# bfs_vgc_edges (src/bfs_vgc_edges.h) is compiled on its own, so that it
+# does not change how bfs_vgc is compiled in the programs that use both.
+add_library(vgc_edges STATIC src/bfs_vgc_edges.cpp)
+target_link_libraries(vgc_edges PRIVATE vgc_options)
+
 vgc_add_executable(bench apps/bench.cpp)
+target_link_libraries(bench PRIVATE vgc_edges)
 
 # bench --version prints the git revision it was built from, so that a sweep
 # can refuse a binary built from another commit. The header is regenerated on
@@ -117,6 +123,7 @@ vgc_add_executable(test_checker tests/test_checker.cpp)
 vgc_add_executable(test_testing tests/test_testing.cpp)
 vgc_add_executable(test_bfs_frontier tests/test_bfs_frontier.cpp)
 vgc_add_executable(test_bfs_vgc tests/test_bfs_vgc.cpp)
+target_link_libraries(test_bfs_vgc PRIVATE vgc_edges)
 vgc_add_executable(test_bench tests/test_bench.cpp)
 vgc_add_executable(test_reach_vgc tests/test_reach_vgc.cpp)
 vgc_add_executable(test_reach_seq tests/test_reach_seq.cpp)

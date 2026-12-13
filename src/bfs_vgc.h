@@ -110,45 +110,6 @@
 // * m. With depth = 1 every round expands one BFS level. The bound is loose:
 // races occur only where the waves of different tasks meet, so on road graphs
 // and grids the extra work is a small fraction (see the stats).
-//
-// ---- Variant: an edge budget (bfs_vgc_edges) -------------------------------
-//
-// The budget above counts vertices, so the edges one task scans depend on the
-// degrees it meets: every vertex of out-degree up to HEAVY_DEGREE stays in
-// the search, and a task with c seeds may scan up to c * tau * HEAVY_DEGREE
-// edges alone (on soc-LiveJournal1, average out-degree 14, millions), while
-// the other workers wait for the round to end. bfs_vgc_edges counts the
-// budget in edges instead, and also takes the heavy threshold H (default
-// HEAVY_DEGREE) as a parameter; bfs_vgc is the same code with a vertex budget
-// and H = HEAVY_DEGREE. In the variant:
-//   - a task with c seeds gets a budget of c * tau edges;
-//   - expanding x in the search costs max(1, deg(x)) (deg(x) <= H, since
-//     heavier vertices leave the search), a heavy hand-off costs 1, stale and
-//     capped entries cost nothing; a cost larger than what is left takes all
-//     of it (the budget never goes below 0);
-//   - the search pops while budget is left, and also, with no budget left,
-//     pops the seeds whose d is m_k, the round's smallest distance (forced
-//     pops).
-// Exactness does not depend on the budget: (I1)-(I3) and the argument above
-// hold for any rule that decides when a search stops, since a search that
-// stops passes its unpopped entries on to F_{k+1} unchanged. The forced pops
-// keep the rounds argument: a task's seeds with d = m_k come first in its pop
-// order (queue entries have d > m_k), and each is expanded, handed off, or
-// dropped as stale in round k whatever the budget, so again m_{k+1} > m_k,
-// with at most e + 1 rounds. The depth cap's bound on extra work is
-// unchanged.
-//
-// Edges per search: a pop that is not forced happens only while the costs so
-// far add up to less than c * tau, and every cost is at most max(1, H). The
-// forced pops come first, cost at most max(1, H) each, and are at most c. So
-// one search scans at most max(c * max(1, H), c * tau + max(1, H) - 1)
-// edges; with tau >= H that is c * tau + H - 1, against c * tau * H with the
-// vertex budget.
-//
-// tau = 1 in the variant is again one BFS level per round: if all of F_k has
-// the distance m_k and is exact, every seed is a forced pop or costs at least
-// 1 of the budget c, which is gone once the seeds are done, so the search
-// stops before its first queue entry (all at m_k + 1).
 #pragma once
 
 #include <algorithm>
@@ -174,11 +135,6 @@ namespace vgc {
 // Default local search budget per seed.
 inline constexpr size_t VGC_TAU = 512;
 
-// Default budget per seed of bfs_vgc_edges, in edges: about VGC_TAU vertices
-// of out-degree 4, so that on road graphs and grids (average out-degree 2-3)
-// it allows at least as much as VGC_TAU, where the depth cap binds first.
-inline constexpr size_t VGC_TAU_EDGES = 2048;
-
 // Default depth cap: a round expands vertices less than this many levels
 // beyond the frontier's smallest distance.
 inline constexpr Dist VGC_DEPTH = 32;
@@ -195,13 +151,11 @@ struct BfsVgcStats {
   EdgeId edges_examined = 0;   // out-edges scanned, by every expansion
   size_t expansions = 0;       // vertices expanded, re-expansions included
   size_t heavy_expansions = 0; // of those, by the heavy pass
-  size_t decreases = 0; // write_mins that lowered an already reached vertex
-  size_t stale = 0;     // entries dropped because their vertex was lowered
-  size_t capped = 0;    // entries passed on by the depth cap
-  size_t deferred = 0;  // entries passed on because the budget ran out
-  EdgeId max_search_edges = 0; // most out-edges one local search scanned
-  size_t max_search_seeds = 0; // most seeds of one local search
-  bool keep_sizes = false;     // set by the caller to fill the vectors
+  size_t decreases = 0;    // write_mins that lowered an already reached vertex
+  size_t stale = 0;        // entries dropped because their vertex was lowered
+  size_t capped = 0;       // entries passed on by the depth cap
+  size_t deferred = 0;     // entries passed on because the budget ran out
+  bool keep_sizes = false; // set by the caller to fill the vectors
   // Per round, filled only with keep_sizes: the frontier size; the smallest
   // distance m_k in the frontier; and the largest d - m_k of an entry (v, d)
   // expanded in the round (always in [0, depth), see the top of the file).
@@ -213,8 +167,7 @@ struct BfsVgcStats {
 namespace detail {
 
 // Vertices of larger out-degree are expanded by the heavy pass, with a
-// parallel loop over their out-edges, never inside a local search (bfs_vgc;
-// the default of bfs_vgc_edges).
+// parallel loop over their out-edges, never inside a local search.
 inline constexpr EdgeId HEAVY_DEGREE = 1024;
 
 // Out-edges per task in the heavy pass.
@@ -281,30 +234,20 @@ struct alignas(64) VgcWorker {
   size_t stale = 0;
   size_t capped = 0;
   size_t deferred = 0;
-  EdgeId max_search_edges = 0;
-  size_t max_search_seeds = 0;
 };
-
-// What a local search's budget counts: expanded vertices and heavy hand-offs
-// (bfs_vgc), or scanned edges (bfs_vgc_edges); see the top of the file.
-enum class VgcBudget { Vertices, Edges };
 
 struct VgcParams {
   size_t tau;
   Dist depth;
   size_t tasks_per_worker = TASKS_PER_WORKER;
   size_t min_seeds = MIN_SEEDS;
-  VgcBudget budget = VgcBudget::Vertices;
-  EdgeId heavy_degree = HEAVY_DEGREE;
 };
 
-// What a round's local searches read. Vertices of out-degree above heavy go
-// to the heavy pass.
+// What a round's local searches read.
 struct VgcGraph {
   const EdgeId* off;
   const VertexId* adj;
   Dist* d;
-  EdgeId heavy = HEAVY_DEGREE;
 };
 
 // Removes the stale entries of every worker's buffer `member`, and returns
@@ -355,13 +298,10 @@ collect(std::vector<VgcWorker>& ws, std::vector<VgcEntry> VgcWorker::* member,
 
 // One local search from the seeds [seeds, seeds + ns), on worker slot w; see
 // the comment at the top of the file. It may expand or hand off budget
-// entries (B = Vertices), or scan about budget edges (B = Edges; then it also
-// pops the seeds with d = low, the round's smallest distance, after the
-// budget ran out), and expands only distances below limit. It sorts the seeds
-// in place: the range is this task's own part of the frontier.
-template <VgcBudget B = VgcBudget::Vertices>
+// entries, and expands only distances below limit. It sorts the seeds in
+// place: the range is this task's own part of the frontier.
 inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
-                       size_t ns, size_t budget, Dist limit, Dist low) {
+                       size_t ns, size_t budget, Dist limit) {
   const EdgeId* off = g.off;
   const VertexId* adj = g.adj;
   Dist* d = g.d;
@@ -390,18 +330,8 @@ inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
     }
   };
 
-  // Whether to pop another entry, if there is one. With an edge budget, the
-  // next seed may be a forced pop; it is popped before any queue entry, as
-  // their distances are above low.
-  auto go_on = [&](size_t si) {
-    if constexpr (B == VgcBudget::Edges)
-      return budget > 0 || (si < ns && seeds[si].d == low);
-    else
-      return budget > 0;
-  };
-  const EdgeId edges_before = w.edges;
   size_t head = 0, si = 0;
-  while (go_on(si) && (head < q.size() || si < ns)) {
+  while (budget > 0 && (head < q.size() || si < ns)) {
     VgcEntry e;
     if (si < ns && (head == q.size() || seeds[si].d <= q[head].d)) {
       ahead(seeds, si, ns);
@@ -419,15 +349,9 @@ inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
       w.next.push_back(e);
       continue;
     }
+    budget--;
     EdgeId end = off[e.v + 1];
-    const bool heavy = end - off[e.v] > g.heavy;
-    if constexpr (B == VgcBudget::Edges) {
-      size_t cost = heavy ? 1 : std::max<size_t>(1, end - off[e.v]);
-      budget -= std::min(budget, cost);
-    } else {
-      budget--;
-    }
-    if (heavy) {
+    if (end - off[e.v] > HEAVY_DEGREE) {
       w.heavy.push_back(e);
       continue;
     }
@@ -444,8 +368,6 @@ inline void vgc_search(const VgcGraph& g, VgcWorker& w, VgcEntry* seeds,
       }
     }
   }
-  w.max_search_edges = std::max(w.max_search_edges, w.edges - edges_before);
-  w.max_search_seeds = std::max(w.max_search_seeds, ns);
   // The budget ran out: the rest goes to the next round.
   w.deferred += (q.size() - head) + (ns - si);
   w.next.insert(w.next.end(), q.data() + head, q.data() + q.size());
@@ -461,8 +383,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
     die("bfs_vgc: depth must be at least 1");
   parlay::sequence<Dist> dist(g.n, UNREACHED);
   dist[s] = 0;
-  const VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data(),
-                    prm.heavy_degree};
+  const VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data()};
 
   std::vector<VgcWorker> ws(parlay::num_workers());
   const size_t max_tasks = std::max<size_t>(
@@ -484,12 +405,8 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
           size_t lo = t * f / tasks, hi = (t + 1) * f / tasks;
           size_t c = hi - lo;
           size_t budget = c > SIZE_MAX / prm.tau ? SIZE_MAX : c * prm.tau;
-          VgcWorker& w = ws[parlay::worker_id()];
-          if (prm.budget == VgcBudget::Edges)
-            vgc_search<VgcBudget::Edges>(vg, w, frontier.data() + lo, c, budget,
-                                         limit, low);
-          else
-            vgc_search(vg, w, frontier.data() + lo, c, budget, limit, low);
+          vgc_search(vg, ws[parlay::worker_id()], frontier.data() + lo, c,
+                     budget, limit);
         },
         1);
 
@@ -551,8 +468,6 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
       st.stale += w.stale;
       st.capped += w.capped;
       st.deferred += w.deferred;
-      st.max_search_edges = std::max(st.max_search_edges, w.max_search_edges);
-      st.max_search_seeds = std::max(st.max_search_seeds, w.max_search_seeds);
     }
     *stats = std::move(st);
   }
@@ -574,21 +489,6 @@ inline parlay::sequence<Dist> bfs_vgc(const Graph& g, VertexId s, size_t tau,
                                       BfsVgcStats* stats = nullptr,
                                       Dist depth = VGC_DEPTH) {
   return detail::bfs_vgc_run(g, s, {tau, depth}, stats);
-}
-
-// bfs_vgc with the budget counted in edges (the variant at the top of this
-// file): each frontier entry gives its task a budget of tau_edges out-edges to
-// scan (tau_edges = 1: one BFS level per round), and vertices of out-degree
-// above heavy_degree (any value; 0: every vertex with an out-edge) go to the
-// heavy pass. depth and stats as in bfs_vgc.
-inline parlay::sequence<Dist>
-bfs_vgc_edges(const Graph& g, VertexId s, size_t tau_edges,
-              BfsVgcStats* stats = nullptr, Dist depth = VGC_DEPTH,
-              EdgeId heavy_degree = detail::HEAVY_DEGREE) {
-  detail::VgcParams prm{tau_edges, depth};
-  prm.budget = detail::VgcBudget::Edges;
-  prm.heavy_degree = heavy_degree;
-  return detail::bfs_vgc_run(g, s, prm, stats);
 }
 
 } // namespace vgc

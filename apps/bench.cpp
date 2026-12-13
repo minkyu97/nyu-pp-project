@@ -38,6 +38,7 @@
 #include "bfs_frontier.h"
 #include "bfs_seq.h"
 #include "bfs_vgc.h"
+#include "bfs_vgc_edges.h"
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
@@ -211,7 +212,7 @@ static constexpr Impl IMPLS[] = {
      true,
      [](const Graph& g, VertexId s, const ImplParams& params,
         ImplStats& stats) {
-       vgc::BfsVgcStats st;
+       vgc::BfsVgcEdgesStats st;
        parlay::sequence<Dist> dist = vgc::bfs_vgc_edges(
            g, s, params.tau, &st, params.depth, params.heavy_degree);
        stats = {{{"rounds", st.rounds},

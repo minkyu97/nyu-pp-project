@@ -217,7 +217,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; `bfs-vgc-edges`: those of `bfs-vgc` and `heavy_expansions`, `max_search_edges` (most edges one local search scanned), `max_search_seeds` (most seeds of one local search); cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; `bfs-vgc-edges`: those of `bfs-vgc` and `heavy_expansions`, `max_search_edges` (most edges one local search scanned), `max_search_seeds` (most seeds of one local search), see `BfsVgcEdgesStats` in `src/bfs_vgc_edges.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
@@ -308,7 +308,7 @@ Measurement rules:
 | `reach-frontier` | `reach_frontier` (`src/reach_frontier.h`) | flags | yes | as `frontier` | `reach-seq` |
 | `reach-vgc` | `reach_vgc` (`src/reach_vgc.h`), (b) | flags | yes | see the keys below | `reach-seq` |
 | `bfs-vgc` | `bfs_vgc` (`src/bfs_vgc.h`), (c) | distances | yes | see the keys below | `seq`, `seq-prefetch` |
-| `bfs-vgc-edges` | `bfs_vgc_edges` (`src/bfs_vgc.h`), (c) with an edge budget | distances | yes | see the keys below | `seq`, `seq-prefetch`, `bfs-vgc` |
+| `bfs-vgc-edges` | `bfs_vgc_edges` (`src/bfs_vgc_edges.h`), (c) with an edge budget | distances | yes | see the keys below | `seq`, `seq-prefetch`, `bfs-vgc` |
 
 A speedup divides only by a baseline with the same output. A BFS writes a
 4-byte distance per vertex (and `bfs_seq` loads `dist[u]` for every vertex it
@@ -333,7 +333,7 @@ and `reach-frontier` against `reach-seq`; `bfs-vgc` (c) and `frontier` (a)
 against `seq` (and `seq-prefetch`).
 `bfs-vgc-edges` is `bfs-vgc` with the local-search budget counted in edges
 scanned instead of vertices expanded, and a configurable heavy threshold (the
-variant section at the top of `src/bfs_vgc.h`); compare it with `bfs-vgc`
+header comment of `src/bfs_vgc_edges.h`); compare it with `bfs-vgc`
 and against the same baselines. `scripts/bfs_vgc_edges_sweep.sh` runs the
 measurement for it. `reach-frontier` against `frontier`, and
 `reach-seq` against `seq`, show what computing distances costs. Neither
