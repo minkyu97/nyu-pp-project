@@ -140,23 +140,25 @@ ASan, Debug with UBSan), and `scripts/lint.sh`.
 the answer and prints statistics about it. It is the program behind every measurement:
 
     PARLAY_NUM_THREADS=1 build/release/bench -i <graph.bin> --impl seq --warmup 2 --repeat 3
-    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
+    build/release/bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>] [--depth <n>] [--heavy-degree <n>] [--warmup <seconds>] [--repeat <n>] [--no-check] [--os-timer-slack]
     build/release/bench --list    # the names for --impl, with descriptions
     build/release/bench --version # build_rev <commit>: the git commit it was built from
 
 `--version` prints the commit of the source tree when `bench` was built, with
 `-dirty` if tracked files had uncommitted changes then, or `unknown` without
 git. Every build refreshes it (`cmake/build_rev.cmake`), so a stale binary
-shows an older commit; `scripts/reach_baselines_sweep.sh` refuses to time a
-`bench` whose `--version` is not the checkout's `HEAD`.
+shows an older commit; `scripts/reach_baselines_sweep.sh` and
+`scripts/bfs_vgc_edges_sweep.sh` refuse to time a `bench` whose `--version`
+is not the checkout's `HEAD`.
 
 | Option | Meaning |
 |---|---|
 | `-i <graph.bin>` | the graph, in `.bin` format (required) |
-| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `reach-seq`, `frontier`, `reach-frontier`, `reach-vgc`, `bfs-vgc` (see [Implementations](#implementations)); the `reach-*` ones return reachability flags, the others BFS distances |
+| `--impl <name>` | the implementation to time (required), as `--list` orders them: `seq`, `seq-prefetch`, `reach-seq`, `frontier`, `reach-frontier`, `reach-vgc`, `bfs-vgc`, `bfs-vgc-edges` (see [Implementations](#implementations)); the `reach-*` ones return reachability flags, the others BFS distances |
 | `-s <source>` | source vertex; default: the vertex of highest out-degree, the smallest id on ties |
-| `--tau <n>` | granularity parameter of the VGC implementations, at least 1 (default 512); an error for an implementation that does not take it (all but `reach-vgc` and `bfs-vgc`) |
-| `--depth <n>` | depth cap of `bfs-vgc`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` included |
+| `--tau <n>` | granularity parameter of the VGC implementations, at least 1: the local-search budget per frontier vertex, in vertices (default 512), for `bfs-vgc-edges` in edges (default 2048); an error for an implementation that does not take it (all but `reach-vgc`, `bfs-vgc` and `bfs-vgc-edges`) |
+| `--depth <n>` | depth cap of `bfs-vgc` and `bfs-vgc-edges`: a round expands no vertex `n` or more levels beyond the frontier's smallest distance; 1 to 2147483647 (default 32; 2147483647 means no cap); an error for the other implementations, `reach-vgc` included |
+| `--heavy-degree <n>` | heavy threshold of `bfs-vgc-edges`: vertices of more than `n` out-edges are expanded by a parallel loop, never inside a local search; 0 or more (default 1024, the fixed value of `bfs-vgc`); an error for the other implementations |
 | `--warmup <seconds>` | untimed runs, repeated until this much time has passed (default 0) |
 | `--repeat <n>` | timed runs (default 1) |
 | `--no-check` | do not verify the answer (for very large runs) |
@@ -207,6 +209,7 @@ rely on them.
 | `impl` | the implementation |
 | `tau` | the value of `--tau`; only for an implementation that takes it |
 | `depth` | the value of `--depth`; only for an implementation that takes it |
+| `heavy_degree` | the value of `--heavy-degree`; only for `bfs-vgc-edges` (`scripts/run_sweep.sh` keeps it in its `impl_stats` column) |
 | `timer_slack_ns` | timer slack of the main thread in nanoseconds, which ParlayLib's workers inherit: 1, or the inherited one with `--os-timer-slack` |
 | `warning` | only for a sequential implementation run with more than one worker |
 | `threads` | number of ParlayLib workers |
@@ -214,7 +217,7 @@ rely on them.
 | `warmup_run` | one per warm-up run, between the lines `====== WARMUP ======` and `==== END WARMUP ====` |
 | `time` | one per timed run |
 | `average`, `minimum`, `maximum`, `std dev` | over the `time` lines (`std dev` is two words) |
-| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
+| implementation keys | statistics an implementation reports about its last timed run (`frontier` and `reach-frontier`: `rounds`, `max_frontier`, `edges_examined`; `reach-vgc`: `rounds`, `max_frontier`, `frontier_total`, `edges_examined`, `budget_stops` (local searches that used up tau with vertices left over), `max_search_edges` (most edges one local search examined); `bfs-vgc`: those of `frontier` and `expansions`, `decreases`, `capped`, `deferred`, `stale`, see `BfsVgcStats` in `src/bfs_vgc.h`; `bfs-vgc-edges`: those of `bfs-vgc` and `heavy_expansions`, `max_search_edges` (most edges one local search scanned), `max_search_seeds` (most seeds of one local search); cleared before every call, so a key set only by an earlier run is not printed); lower_case words, never one of the other keys |
 | `reached` | vertices with a distance (or a flag of 1), the source included |
 | `levels` | BFS levels: the largest distance + 1; not printed for reachability flags |
 | `edges_traversed` | sum of the out-degrees of the reached vertices |
@@ -305,6 +308,7 @@ Measurement rules:
 | `reach-frontier` | `reach_frontier` (`src/reach_frontier.h`) | flags | yes | as `frontier` | `reach-seq` |
 | `reach-vgc` | `reach_vgc` (`src/reach_vgc.h`), (b) | flags | yes | see the keys below | `reach-seq` |
 | `bfs-vgc` | `bfs_vgc` (`src/bfs_vgc.h`), (c) | distances | yes | see the keys below | `seq`, `seq-prefetch` |
+| `bfs-vgc-edges` | `bfs_vgc_edges` (`src/bfs_vgc.h`), (c) with an edge budget | distances | yes | see the keys below | `seq`, `seq-prefetch`, `bfs-vgc` |
 
 A speedup divides only by a baseline with the same output. A BFS writes a
 4-byte distance per vertex (and `bfs_seq` loads `dist[u]` for every vertex it
@@ -326,7 +330,12 @@ with that difference. Hence the two reachability baselines:
 
 So compare reachability with reachability and BFS with BFS: `reach-vgc` (b)
 and `reach-frontier` against `reach-seq`; `bfs-vgc` (c) and `frontier` (a)
-against `seq` (and `seq-prefetch`). `reach-frontier` against `frontier`, and
+against `seq` (and `seq-prefetch`).
+`bfs-vgc-edges` is `bfs-vgc` with the local-search budget counted in edges
+scanned instead of vertices expanded, and a configurable heavy threshold (the
+variant section at the top of `src/bfs_vgc.h`); compare it with `bfs-vgc`
+and against the same baselines. `scripts/bfs_vgc_edges_sweep.sh` runs the
+measurement for it. `reach-frontier` against `frontier`, and
 `reach-seq` against `seq`, show what computing distances costs. Neither
 reachability baseline takes `--tau` or `--depth`. `scripts/plot_sweep.py`
 divides that way (see its docstring), and `scripts/reach_baselines_sweep.sh`

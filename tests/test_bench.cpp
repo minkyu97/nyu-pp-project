@@ -7,10 +7,11 @@
 // a wrong answer in any timed run fails the check, for distances and for
 // reachability flags, that wrong-length output and bad statistic keys end the
 // run, that --tau reaches the implementation (--tau and --depth reaching
-// bfs-vgc is checked with bfs-vgc itself), and that ParlayLib's workers
-// get bench's timer slack. The reachability baselines (reach-seq,
-// reach-frontier) are checked with the BFS ones, and the real VGC
-// implementations (reach-vgc, bfs-vgc) likewise, with their statistics.
+// bfs-vgc is checked with bfs-vgc itself, and --heavy-degree with
+// bfs-vgc-edges), and that ParlayLib's workers get bench's timer slack. The
+// reachability baselines (reach-seq, reach-frontier) are checked with the BFS
+// ones, and the real VGC implementations (reach-vgc, bfs-vgc, bfs-vgc-edges)
+// likewise, with their statistics.
 // Children run with PARLAY_NUM_THREADS=1 unless a case sets it.
 #include <algorithm>
 #include <cstddef>
@@ -55,14 +56,14 @@ static const std::string BENCH =
 // Every implementation, in the order of --list.
 static const char* const IMPLS[] = {"seq",      "seq-prefetch",   "reach-seq",
                                     "frontier", "reach-frontier", "reach-vgc",
-                                    "bfs-vgc"};
+                                    "bfs-vgc",  "bfs-vgc-edges"};
 // Those that take neither --tau nor --depth.
 static const char* const PLAIN_IMPLS[] = {"seq", "seq-prefetch", "reach-seq",
                                           "frontier", "reach-frontier"};
 // The names --impl lists in its error messages.
 static const std::string IMPL_NAMES =
     "seq, seq-prefetch, reach-seq, frontier, reach-frontier, reach-vgc, "
-    "bfs-vgc";
+    "bfs-vgc, bfs-vgc-edges";
 
 // True for an implementation that returns reachability flags.
 static bool is_reach(const std::string& impl) {
@@ -274,7 +275,8 @@ static void test_outputs(const std::vector<Case>& cs) {
                reach ? "-" : value(out, "levels").c_str());
         expect_output(out, path, c.g, e, given, reach);
         EXPECT(value(out, "impl") == impl);
-        EXPECT(count(out, "tau") == 0 && count(out, "depth") == 0);
+        EXPECT(count(out, "tau") == 0 && count(out, "depth") == 0 &&
+               count(out, "heavy_degree") == 0);
         // reach-frontier reports the statistics of frontier: one round per
         // BFS level.
         if (std::string(impl) == "frontier" ||
@@ -363,6 +365,96 @@ static void test_vgc(const std::vector<Case>& cs) {
   EXPECT(value(out, "tau") == "3" && value(out, "depth") == "2");
   EXPECT(value(out, "threads") == "2" && count(out, "warning") == 0);
   EXPECT(value(out, "check") == "ok");
+}
+
+// bfs-vgc-edges (bfs_vgc_edges) likewise: its own default tau (2048 edges),
+// --heavy-degree reaches it, and --tau 1 gives the statistics of frontier,
+// with every lower heavy threshold too (heavy_expansions is then the number
+// of reached vertices of out-degree above it).
+static void test_vgc_edges(const std::vector<Case>& cs) {
+  for (const Case& c : cs) {
+    std::string path = tmp_path(c.name + ".bin");
+    for (VertexId s : c.sources) {
+      Expected e = expected(c.g, s);
+      std::string src = std::to_string(s);
+      Lines out = run_ok({"-i", path, "--impl", "bfs-vgc-edges", "-s", src});
+      if (out.empty())
+        continue;
+      expect_output(out, path, c.g, e, true);
+      EXPECT(value(out, "tau") == "2048" && value(out, "depth") == "32" &&
+             value(out, "heavy_degree") == "1024");
+      EXPECT(value(out, "heavy_expansions") == "0");
+      for (const char* heavy : {"0", "1", "1024"}) {
+        out = run_ok({"-i", path, "--impl", "bfs-vgc-edges", "-s", src, "--tau",
+                      "1", "--heavy-degree", heavy, "--repeat", "2"});
+        if (out.empty())
+          continue;
+        expect_output(out, path, c.g, e, true);
+        uint64_t h = std::stoull(heavy), above = 0;
+        for (VertexId v = 0; v < c.g.n; v++)
+          above += e.dist[v] != UNREACHED && c.g.degree(v) > h;
+        EXPECT(value(out, "tau") == "1" && value(out, "heavy_degree") == heavy);
+        EXPECT(value(out, "rounds") == num(static_cast<uint64_t>(e.levels)));
+        EXPECT(value(out, "max_frontier") == num(e.max_frontier));
+        EXPECT(value(out, "edges_examined") == num(e.edges));
+        EXPECT(value(out, "expansions") == num(e.reached));
+        EXPECT(value(out, "heavy_expansions") == num(above));
+        EXPECT(value(out, "decreases") == "0" && value(out, "capped") == "0" &&
+               value(out, "stale") == "0");
+      }
+    }
+  }
+
+  // The keys, in order: heavy_degree after depth, and three statistics more
+  // than bfs-vgc.
+  const std::vector<std::string> want = {"graph",
+                                         "n",
+                                         "m",
+                                         "load_time",
+                                         "source",
+                                         "source_degree",
+                                         "source_rule",
+                                         "impl",
+                                         "tau",
+                                         "depth",
+                                         "heavy_degree",
+                                         "timer_slack_ns",
+                                         "threads",
+                                         "warmup",
+                                         "repeat",
+                                         "time",
+                                         "average",
+                                         "minimum",
+                                         "maximum",
+                                         "std",
+                                         "rounds",
+                                         "max_frontier",
+                                         "edges_examined",
+                                         "expansions",
+                                         "decreases",
+                                         "capped",
+                                         "deferred",
+                                         "stale",
+                                         "heavy_expansions",
+                                         "max_search_edges",
+                                         "max_search_seeds",
+                                         "reached",
+                                         "levels",
+                                         "edges_traversed",
+                                         "check",
+                                         "check_time"};
+  std::string grid = tmp_path("grid.bin");
+  setenv("PARLAY_NUM_THREADS", "2", 1);
+  Lines out = run_ok({"-i", grid, "--impl", "bfs-vgc-edges", "--tau", "3",
+                      "--depth", "2", "--heavy-degree", "2", "--repeat", "3"});
+  setenv("PARLAY_NUM_THREADS", "1", 1);
+  EXPECT(keys(out) == want);
+  EXPECT(value(out, "tau") == "3" && value(out, "depth") == "2" &&
+         value(out, "heavy_degree") == "2");
+  EXPECT(value(out, "threads") == "2" && count(out, "warning") == 0);
+  EXPECT(value(out, "check") == "ok");
+  // The grid's inner vertices have out-degree 4 > 2.
+  EXPECT(value(out, "heavy_expansions") != "0");
 }
 
 // The default rule on graphs whose answer is known: ties go to the smallest
@@ -543,6 +635,20 @@ static void test_errors() {
               "--impl test-reach does not take --depth" + usage);
   expect_fail({"-i", chain, "--impl", "reach-vgc", "--depth", "5"},
               "--impl reach-vgc does not take --depth" + usage);
+  // --heavy-degree only for bfs-vgc-edges, from 0 up.
+  for (const char* impl : IMPLS)
+    if (std::string(impl) != "bfs-vgc-edges")
+      expect_fail({"-i", chain, "--impl", impl, "--heavy-degree", "8"},
+                  "--impl " + std::string(impl) +
+                      " does not take --heavy-degree" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--heavy-degree", "-1"},
+              "--heavy-degree: invalid value '-1'" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--heavy-degree"},
+              "missing value for --heavy-degree" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--tau", "0"},
+              "--tau must be at least 1" + usage);
+  expect_fail({"-i", chain, "--impl", "bfs-vgc-edges", "--depth", "0"},
+              "--depth must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "0"},
               "--depth must be at least 1" + usage);
   expect_fail({"-i", chain, "--impl", "bfs-vgc", "--depth", "-1"},
@@ -927,6 +1033,7 @@ int main() {
   test_outputs(cs);
   test_default_source(cs);
   test_vgc(cs);
+  test_vgc_edges(cs);
   test_format();
   test_list();
   test_version();
