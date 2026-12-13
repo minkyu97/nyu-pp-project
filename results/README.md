@@ -2,8 +2,69 @@
 
 CSV and log files written by `scripts/run_sweep.sh` (one CSV row per bench
 process; the log has each run's full output), and PDFs made from them by
-`scripts/plot_sweep.py`. All were measured on crunchy2 (AMD Opteron 6272,
-64 cores, 8 NUMA nodes); see bd memory `crunchy2`.
+`scripts/plot_sweep.py`. All but `hashbag/` were measured on crunchy2 (AMD
+Opteron 6272, 64 cores, 8 NUMA nodes); see bd memory `crunchy2`.
+
+## Hash-bag frontier (ckpt.11, 2026-12-13; C++20, crunchy1)
+
+`hashbag/`: `scripts/hashbag_sweep.sh` as written, on **crunchy1** only
+(identical hardware to crunchy2, but a different host: never divide these
+numbers by crunchy2's).
+
+- **Setup:** rev f5a12c0 (PR #27 head), a fresh clone under
+  `/scratch/ml10160/vgc-work/hashbag`, Release `-DVGC_WERROR=ON`, GCC 11.5,
+  ctest 13/13, `bench --version` = f5a12c0 (clean). Graphs from
+  `/scratch/ml10160/vgc-data`. 2 passes (pass 2 reversed), `--warmup 2
+  --repeat 5`, timer slack 1 ns, every bench process under
+  `/scratch/ml10160/vgc-bench.lock`. Impls: `seq` and `reach-seq` at 1
+  worker; `reach-vgc`, `reach-vgc-hashbag`, `bfs-vgc`, `bfs-vgc-hashbag` (tau
+  512, depth 32) at 1 2 4 8 16 32 48 64 workers; the five checkpoint graphs.
+  340 processes, 2026-12-13 15:12 to 18:19 UTC, all `check ok`.
+- **Load: heavy, from another user.** other_cpus median 10.70, max 62.84;
+  332 of 340 processes above 2; 1-minute load average 4.21 to 125.76. **163
+  of 170 settings are NOISY** (no process with other_cpus <= 2). Per the
+  measurement rules the load was not waited out and nothing was re-measured,
+  so these numbers are noisy throughout and must be quoted as such.
+- **Spills: none.** Every one of the 160 hash-bag rows has `spilled=0`.
+- **Files:** `hashbag-p{1,2}-crunchy1.{csv,log}` (run_sweep.sh output),
+  `hashbag-sweep-crunchy1.out` (the driver's output),
+  `table.txt` and `speedup-*.pdf` (`plot_sweep.py --host crunchy1`),
+  `ratios.txt` and `ratios-all-workers.txt`
+  (`scripts/hashbag_ratios.py`: hash-bag time / existing time per graph and
+  worker count, with both sides' other_cpus; `!` marks pairs whose
+  other_cpus differ by more than 4 CPUs, which mostly measure the load),
+  `bfs-work.txt` (the driver's summary: the fastest bfs run per setting,
+  with expansions, decreases, stale, capped, deferred).
+
+Reading them:
+
+- `reach-vgc-hashbag` is slower than `reach-vgc` in 10 of the 11 comparable
+  pairs (both sides under similar load, no `!`) at any worker count: ratios
+  1.12 to 2.63, geometric mean 1.43; the exception is africa at 64 workers
+  (0.94). The gap grows with the worker count on roadNet and LiveJournal
+  (1.4 to 2.6 at 16 to 64 workers). north-america has no comparable pair:
+  at 1 to 32 workers the hash bag ran under far more load (other_cpus 13 to
+  62 vs 5 to 7) and still came out even (0.85 to 1.05), while at 48 and 64
+  workers `reach-vgc` did (44 to 49 vs 6 to 16), giving 0.15 and 0.22; so
+  north-america is inconclusive, and the small ratios there are load. The
+  grid's 0.56 at 64 workers is also a `!` pair. The frontier order does not
+  change reach's work much, so this is mostly the container's cost: CAS
+  inserts into a shared array and the scan of the chunks in use, against
+  appends to per-worker buffers.
+- `bfs-vgc-hashbag` against `bfs-vgc` mixes the container's cost with the
+  hash-ordered frontier's effect on the searches' work (main README,
+  Hash-bag frontier). On the road graphs (africa, north-america, roadNet)
+  the hash order costs work: 14 to 30% more expansions, 1.6 to 8x the
+  decreases and 1.5 to 5.6x the stale entries, and the hash bag is 5 to 39%
+  slower where the load is comparable. On soc-LiveJournal1 it does less
+  work from 16 workers on (6 to 12% fewer expansions, about 0.5 to 0.65x the
+  decreases) and is faster: 0.86, 0.79, 0.73 at 16, 48, 64 workers. On the
+  grid, work is within a few percent from 16 workers on and the hash bag is
+  12 to 25% slower. Over the 26 pairs at any worker count without `!`, the
+  geometric mean is 1.02, faster in 10.
+- With this much load, differences of 10 to 20% between single settings
+  are within the noise; the direction of the reach result and of the
+  LiveJournal and road-graph BFS results holds across worker counts.
 
 **Every file listed below is a C++17 build and is superseded.** On
 2026-12-12 the project moved to C++20 (PR #18), which changes ParlayLib's
