@@ -317,8 +317,8 @@
     worker count. Green, VGC BFS: 6.8 on africa, 8.6 on north-america, 6.8
     on the grid. Under each graph are the rounds: about 32 times fewer, and
     that is the depth cap of 32. On LiveJournal, with only 14 rounds, the
-    frontier BFS wins, 5.6 against 4.2; on com-orkut
-    the two tie at 7.0. The pink and orange bars are
+    frontier BFS wins, 5.6 against 4.2; on com-orkut they
+    tie at 48 workers, 7.0 each; its 64-worker gap is within the spread. The pink and orange bars are
     reachability, against a sequential reachability on a quieter, identical
     machine: VGC reachability gets 5 to 6. On the shared machine, runs at 64
     workers vary by up to 1.5 times.
@@ -389,7 +389,7 @@
       edge visits $\to$ 6.8--8.6$\times$ at 64 workers (4.9--7.5$\times$
       over the prefetching baseline)
     \item \textbf{No clear gain on small diameters:} frontier wins on
-      LiveJournal (5.6$\times$ vs.\ 4.2$\times$), ties on com-orkut (7.0$\times$)
+      LiveJournal (5.6$\times$ vs.\ 4.2$\times$), ties on com-orkut (7.0$\times$ at 48 workers)
     \item \textbf{For VGC BFS the knob is the depth cap, not $\tau$:} on the
       large-diameter graphs best cap 8--64, 32 within 12\%
   \end{itemize}
