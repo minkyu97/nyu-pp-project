@@ -210,7 +210,7 @@ def run(args):
         log.write(f"# sweep {name} host {host} rev {rev} lock {lock_path}\n"
                   f"# started {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n"
                   f"{machine_state()}\n\n")  # fmt: skip
-        w = csv.DictWriter(f, fieldnames=SUMMARY_COLUMNS)
+        w = csv.DictWriter(f, fieldnames=SUMMARY_COLUMNS, lineterminator="\n")
         w.writeheader()
         for graph, path in graphs:
             for impl in args.impls.split():
