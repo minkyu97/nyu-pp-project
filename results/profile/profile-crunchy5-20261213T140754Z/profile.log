@@ -1,0 +1,586 @@
+# sweep profile-crunchy5-20261213T140754Z host crunchy5 rev 47c949a774955a38fd84dec68262aad27610c6dd lock /scratch/ml10160/vgc-bench.lock
+# started 2026-12-13T14:07:56Z
+ 09:07:56 up 6 days, 11:33,  2 users,  load average: 1.47, 1.62, 0.86
+top - 09:07:56 up 6 days, 11:33,  2 users,  load average: 1.47, 1.62, 0.86
+Tasks: 767 total,   2 running, 765 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.7 us,  0.8 sy,  0.0 ni, 98.5 id,  0.0 wa,  0.1 hi,  0.1 si,  0.0 st
+MiB Mem : 257371.8 total, 210650.8 free,   9673.8 used,  40434.1 buff/cache
+MiB Swap:  32768.0 total,  32768.0 free,      0.0 used. 247698.0 avail Mem
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1539831 ml10160   20   0  235560   5436   3980 R  30.4   0.0   0:00.15 top
+   2461 root      20   0  666268  52688  23036 R  17.4   0.0   1033:09 BESClient
+   2066 root      20   0 2138464 443648 139884 S  13.0   0.2 292:17.33 pmd
+1536452 nobody    20   0   46072  18804  15320 S   8.7   0.0   0:01.78 BESClient
+   2150 root      20   0  340656  61636  57452 S   4.3   0.0   0:14.20 sssd_nss
+      1 root      20   0  179184  21896  11328 S   0.0   0.0   1:53.53 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:03.37 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_workqueue_
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_gp
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-sync_wq
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-slub_flushwq
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-netns
+      9 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/0:0H-events_highpri
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.1.grain.csv
+start 2026-12-13T14:07:56Z load1 1.47 wall 46.897s cpu 46.59s other_cpus 0.26
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl frontier
+threads 1
+time_plain 11.834409s
+time 14.628819379s
+work 12.774286866s
+span 1.565667217s
+parallelism 8.159005
+forks 5448521
+work_per_fork 0.000002345s
+other 1.854532513s
+rounds 59049
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.16.grain.csv
+start 2026-12-13T14:08:43Z load1 1.41 wall 22.099s cpu 329.67s other_cpus 0.45
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl frontier
+threads 16
+time_plain 6.372363s
+time 7.093373570s
+work 39.038839960s
+span 2.976987352s
+parallelism 13.113539
+forks 5975733
+work_per_fork 0.000006533s
+other 74.455137160s
+rounds 59049
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.frontier.64.grain.csv
+start 2026-12-13T14:09:05Z load1 5.55 wall 27.923s cpu 1671.86s other_cpus 0.80
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl frontier
+threads 64
+time_plain 8.806227s
+time 8.623647537s
+work 61.575877952s
+span 3.970956517s
+parallelism 15.506561
+forks 6883812
+work_per_fork 0.000008945s
+other 490.337564416s
+rounds 59049
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.bfs-vgc.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.bfs-vgc.1.grain.csv
+start 2026-12-13T14:09:33Z load1 23.60 wall 47.355s cpu 47.05s other_cpus 0.24
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl bfs-vgc
+tau 512
+depth 32
+threads 1
+time_plain 12.989921s
+time 12.924610732s
+work 12.898081679s
+span 7.076738283s
+parallelism 1.822603
+forks 75087
+work_per_fork 0.000171775s
+other 0.026529053s
+rounds 1846
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.bfs-vgc.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.bfs-vgc.16.grain.csv
+start 2026-12-13T14:10:20Z load1 11.79 wall 7.614s cpu 106.90s other_cpus 0.36
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl bfs-vgc
+tau 512
+depth 32
+threads 16
+time_plain 1.576393s
+time 1.455795546s
+work 18.918867920s
+span 0.962205731s
+parallelism 19.661978
+forks 185677
+work_per_fork 0.000101891s
+other 4.373860816s
+rounds 1846
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.bfs-vgc.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.bfs-vgc.64.grain.csv
+start 2026-12-13T14:10:28Z load1 11.31 wall 5.227s cpu 257.61s other_cpus 0.86
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl bfs-vgc
+tau 512
+depth 32
+threads 64
+time_plain 0.858555s
+time 0.712335770s
+work 20.173604936s
+span 0.562040249s
+parallelism 35.893524
+forks 399596
+work_per_fork 0.000050485s
+other 25.415884344s
+rounds 1846
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.reach-vgc.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.reach-vgc.1.grain.csv
+start 2026-12-13T14:10:33Z load1 10.48 wall 29.412s cpu 29.20s other_cpus 0.28
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl reach-vgc
+tau 512
+threads 1
+time_plain 6.002667s
+time 6.231393115s
+work 6.085977765s
+span 0.200745833s
+parallelism 30.316832
+forks 418236
+work_per_fork 0.000014552s
+other 0.145415350s
+rounds 2209
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.reach-vgc.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.reach-vgc.16.grain.csv
+start 2026-12-13T14:11:03Z load1 7.31 wall 12.121s cpu 89.98s other_cpus 0.30
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl reach-vgc
+tau 512
+threads 16
+time_plain 1.058635s
+time 0.988186171s
+work 11.916977157s
+span 0.300701078s
+parallelism 39.630643
+forks 1926520
+work_per_fork 0.000006186s
+other 3.894001579s
+rounds 2087
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.reach-vgc.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/grid_1000_100000.reach-vgc.64.grain.csv
+start 2026-12-13T14:11:15Z load1 7.08 wall 11.514s cpu 248.44s other_cpus 0.49
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+source 0
+impl reach-vgc
+tau 512
+threads 64
+time_plain 0.552574s
+time 0.570978954s
+work 17.179424498s
+span 0.336788264s
+parallelism 51.009570
+forks 1909147
+work_per_fork 0.000008998s
+other 19.363228558s
+rounds 1684
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.frontier.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.frontier.1.grain.csv
+start 2026-12-13T14:11:26Z load1 10.87 wall 27.947s cpu 27.71s other_cpus 0.28
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl frontier
+threads 1
+time_plain 7.223428s
+time 7.837316412s
+work 7.427465123s
+span 0.180895388s
+parallelism 41.059450
+forks 1153513
+work_per_fork 0.000006439s
+other 0.409851289s
+rounds 3312
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.frontier.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.frontier.16.grain.csv
+start 2026-12-13T14:11:54Z load1 7.12 wall 6.982s cpu 105.85s other_cpus 0.47
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl frontier
+threads 16
+time_plain 1.448366s
+time 1.694443750s
+work 18.132857876s
+span 0.241663508s
+parallelism 75.033496
+forks 5887713
+work_per_fork 0.000003080s
+other 8.978242124s
+rounds 3312
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.frontier.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.frontier.64.grain.csv
+start 2026-12-13T14:12:01Z load1 7.83 wall 5.978s cpu 350.97s other_cpus 0.94
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl frontier
+threads 64
+time_plain 1.247485s
+time 1.538398610s
+work 29.102168858s
+span 0.500730027s
+parallelism 58.119480
+forks 8037836
+work_per_fork 0.000003621s
+other 69.355342182s
+rounds 3312
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.bfs-vgc.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.bfs-vgc.1.grain.csv
+start 2026-12-13T14:12:07Z load1 12.33 wall 22.298s cpu 22.12s other_cpus 0.30
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl bfs-vgc
+tau 512
+depth 32
+threads 1
+time_plain 5.274873s
+time 5.255201985s
+work 5.246795128s
+span 2.790154034s
+parallelism 1.880468
+forks 24066
+work_per_fork 0.000218017s
+other 0.008406857s
+rounds 104
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.bfs-vgc.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.bfs-vgc.16.grain.csv
+start 2026-12-13T14:12:29Z load1 8.67 wall 4.202s cpu 61.03s other_cpus 0.43
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl bfs-vgc
+tau 512
+depth 32
+threads 16
+time_plain 0.646044s
+time 0.615989640s
+work 7.010325905s
+span 0.428380039s
+parallelism 16.364735
+forks 29978
+work_per_fork 0.000233849s
+other 2.845508335s
+rounds 104
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.bfs-vgc.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.bfs-vgc.64.grain.csv
+start 2026-12-13T14:12:34Z load1 9.26 wall 3.769s cpu 204.78s other_cpus 1.53
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl bfs-vgc
+tau 512
+depth 32
+threads 64
+time_plain 0.399427s
+time 0.440630417s
+work 13.991280730s
+span 0.374569363s
+parallelism 37.352977
+forks 48438
+work_per_fork 0.000288849s
+other 14.209065958s
+rounds 104
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.reach-vgc.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.reach-vgc.1.grain.csv
+start 2026-12-13T14:12:37Z load1 9.26 wall 24.145s cpu 23.93s other_cpus 0.79
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl reach-vgc
+tau 512
+threads 1
+time_plain 6.519854s
+time 6.544675624s
+work 6.531824241s
+span 0.126342861s
+parallelism 51.699195
+forks 32350
+work_per_fork 0.000201911s
+other 0.012851383s
+rounds 124
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.reach-vgc.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.reach-vgc.16.grain.csv
+start 2026-12-13T14:13:02Z load1 6.87 wall 8.547s cpu 65.12s other_cpus 0.79
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl reach-vgc
+tau 512
+threads 16
+time_plain 0.722157s
+time 0.720520444s
+work 10.930505043s
+span 0.069023210s
+parallelism 158.359848
+forks 333844
+work_per_fork 0.000032741s
+other 0.597822061s
+rounds 122
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/africa_sym.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.reach-vgc.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/africa_sym.reach-vgc.64.grain.csv
+start 2026-12-13T14:13:10Z load1 7.15 wall 8.237s cpu 197.66s other_cpus 1.05
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+source 17578638
+impl reach-vgc
+tau 512
+threads 64
+time_plain 0.352374s
+time 0.342318460s
+work 15.989189215s
+span 0.144649883s
+parallelism 110.537174
+forks 859990
+work_per_fork 0.000018592s
+other 5.919192225s
+rounds 117
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.frontier.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.frontier.1.grain.csv
+start 2026-12-13T14:13:18Z load1 10.85 wall 7.345s cpu 7.27s other_cpus 0.57
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl frontier
+threads 1
+time_plain 1.427577s
+time 1.508502707s
+work 1.455501316s
+span 0.018877055s
+parallelism 77.104258
+forks 160913
+work_per_fork 0.000009045s
+other 0.053001391s
+rounds 14
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.frontier.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.frontier.16.grain.csv
+start 2026-12-13T14:13:26Z load1 10.14 wall 3.077s cpu 44.64s other_cpus 0.44
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl frontier
+threads 16
+time_plain 0.215566s
+time 0.220992839s
+work 3.316831869s
+span 0.016110703s
+parallelism 205.877538
+forks 195953
+work_per_fork 0.000016927s
+other 0.219053555s
+rounds 14
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl frontier --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.frontier.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.frontier.64.grain.csv
+start 2026-12-13T14:13:29Z load1 10.61 wall 2.806s cpu 155.39s other_cpus 1.22
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl frontier
+threads 64
+time_plain 0.182432s
+time 0.175452524s
+work 8.594587324s
+span 0.063553315s
+parallelism 135.234288
+forks 264978
+work_per_fork 0.000032435s
+other 2.634374212s
+rounds 14
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.bfs-vgc.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.bfs-vgc.1.grain.csv
+start 2026-12-13T14:13:32Z load1 10.61 wall 6.418s cpu 6.35s other_cpus 0.18
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl bfs-vgc
+tau 512
+depth 32
+threads 1
+time_plain 0.993577s
+time 0.993555420s
+work 0.992357833s
+span 0.958397867s
+parallelism 1.035434
+forks 3519
+work_per_fork 0.000282000s
+other 0.001197587s
+rounds 3
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.bfs-vgc.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.bfs-vgc.16.grain.csv
+start 2026-12-13T14:13:38Z load1 9.13 wall 3.295s cpu 34.53s other_cpus 0.36
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl bfs-vgc
+tau 512
+depth 32
+threads 16
+time_plain 0.280222s
+time 0.300105459s
+work 2.591993285s
+span 0.296719089s
+parallelism 8.735512
+forks 3803
+work_per_fork 0.000681565s
+other 2.209694059s
+rounds 3
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl bfs-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.bfs-vgc.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.bfs-vgc.64.grain.csv
+start 2026-12-13T14:13:41Z load1 9.13 wall 3.096s cpu 136.40s other_cpus 0.98
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl bfs-vgc
+tau 512
+depth 32
+threads 64
+time_plain 0.214701s
+time 0.227345343s
+work 8.945940438s
+span 0.222490702s
+parallelism 40.208154
+forks 4614
+work_per_fork 0.001938869s
+other 5.604161514s
+rounds 3
+check ok
+
+$ PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.reach-vgc.1.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.reach-vgc.1.grain.csv
+start 2026-12-13T14:13:44Z load1 13.52 wall 6.003s cpu 5.94s other_cpus 0.26
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl reach-vgc
+tau 512
+threads 1
+time_plain 0.950475s
+time 0.953407428s
+work 0.951906338s
+span 0.088929467s
+parallelism 10.704060
+forks 3889
+work_per_fork 0.000244769s
+other 0.001501090s
+rounds 4
+check ok
+
+$ PARLAY_NUM_THREADS=16 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.reach-vgc.16.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.reach-vgc.16.grain.csv
+start 2026-12-13T14:13:50Z load1 12.60 wall 3.508s cpu 38.81s other_cpus 0.87
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl reach-vgc
+tau 512
+threads 16
+time_plain 0.123091s
+time 0.126866504s
+work 1.999035728s
+span 0.022146454s
+parallelism 90.264370
+forks 12930
+work_per_fork 0.000154604s
+other 0.030828336s
+rounds 4
+check ok
+
+$ PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/profiling/build/profile/vgc_profile -i /scratch/ml10160/vgc-data/soc-LiveJournal1.bin --impl reach-vgc --warmup 2.0 --rounds-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.reach-vgc.64.rounds.csv --grain-out results/profile/profile-crunchy5-20261213T140754Z/soc-LiveJournal1.reach-vgc.64.grain.csv
+start 2026-12-13T14:13:54Z load1 13.03 wall 3.391s cpu 139.45s other_cpus 0.76
+graph /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+n 4847571
+m 68993773
+source 10009
+impl reach-vgc
+tau 512
+threads 64
+time_plain 0.068269s
+time 0.071677307s
+work 4.237985846s
+span 0.039121819s
+parallelism 108.327934
+forks 40943
+work_per_fork 0.000103509s
+other 0.349361802s
+rounds 4
+check ok
+
+# finished 2026-12-13T14:13:57Z
+ 09:13:57 up 6 days, 11:39,  2 users,  load average: 13.03, 8.52, 4.28
+top - 09:13:58 up 6 days, 11:39,  2 users,  load average: 13.03, 8.52, 4.28
+Tasks: 763 total,   2 running, 761 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.4 us,  0.7 sy,  0.0 ni, 99.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem : 257371.8 total, 210181.6 free,  10136.0 used,  40441.1 buff/cache
+MiB Swap:  32768.0 total,  32768.0 free,      0.0 used. 247235.8 avail Mem
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+1543125 ml10160   20   0  235560   5436   3996 R  33.3   0.0   0:00.16 top
+   2066 root      20   0 2130268 430076 139884 S  12.5   0.2 292:29.78 pmd
+   5279 root      20   0  923848  79064  19132 S   4.2   0.0  64:41.50 /opt/saltstack/
+      1 root      20   0  179184  21896  11328 S   0.0   0.0   1:53.59 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:03.37 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_workqueue_
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_gp
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-sync_wq
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-slub_flushwq
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-netns
+      9 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/0:0H-events_highpri
+     11 root       0 -20       0      0      0 I   0.0   0.0   0:00.01 kworker/R-mm_percpu_wq
+     12 root      20   0       0      0      0 I   0.0   0.0   0:03.16 kworker/u256:1-edac-poller
