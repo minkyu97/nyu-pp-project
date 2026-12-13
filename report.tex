@@ -232,8 +232,8 @@ A grid level is 86\,$\mu$s of \code{bfs\_seq}'s work; (a) averages
 \emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
 levels per round cuts the rounds 30--32$\times$ on the large-diameter graphs,
 for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
-edge visits at 64 workers: 6.8--9.7$\times$ over \code{bfs\_seq} and 5.70--7.45$\times$ over
-\code{bfs\_seq\_prefetch} on africa, north-america and the grid, 3.4$\times$ on roadNet-CA. The controls have 14 and 7 levels, few rounds to save:
+edge visits at 64 workers. Best over worker counts it reaches 6.8--9.7$\times$ over \code{bfs\_seq} (6.8--8.6$\times$ at 64) and 5.70--7.45$\times$ over
+\code{bfs\_seq\_prefetch} on africa, north-america and the grid, and 3.4$\times$ over \code{bfs\_seq} on roadNet-CA. The controls have 14 and 7 levels, few rounds to save:
 (a) wins on LiveJournal, and on com-orkut they tie at 48 workers (7.04, 6.99$\times$); (c)'s
 7.94 vs.\ 5.40$\times$ at 64 is within the spread.
 
@@ -261,7 +261,7 @@ parallelism (grid, 64 workers: 0.41\,s at $\tau=16384$, 1.06\,s at 512).
 
 \head{Conclusion}
 On large-diameter graphs rounds, not work, limit frontier BFS. VGC BFS cuts them about 32$\times$ for 3--15\%
-more edge visits on africa, north-america and the grid (6.8--9.7$\times$) and 29\% on roadNet-CA (3.4$\times$); on the small-diameter controls it
+more edge visits on africa, north-america and the grid (best 6.8--9.7$\times$) and 29\% on roadNet-CA (3.4$\times$); on the small-diameter controls it
 gives no clear gain. Its knob is the depth cap, not $\tau$: 32 was within 12\% of
 the best on the large-diameter graphs; with few levels the cap barely matters.
 
