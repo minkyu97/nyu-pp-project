@@ -40,6 +40,7 @@
 #include "checker.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "profile_hooks.h"
 #include "reach_frontier.h"
 #include "reach_seq.h"
 #include "reach_vgc.h"
@@ -51,6 +52,13 @@ using vgc::Graph;
 using vgc::Reach;
 using vgc::UNREACHED;
 using vgc::VertexId;
+
+// bench times the algorithms as they are: never with the profiling vertex
+// of vgc_profile (profile_hooks.h also stops any build against the fork).
+#ifdef VGC_PROFILE_BUILD
+#error "bench must not be built with the profiling vertex (profile_vertex.h)"
+#endif
+static_assert(!vgc::PROFILE_BUILD, "bench is not the profiling build");
 
 static const char* usage =
     "usage: bench -i <graph.bin> --impl <name> [-s <source>] [--tau <n>]"
@@ -416,7 +424,7 @@ static void check_stat_keys(const Impl& impl, const ImplStats& stats) {
 }
 
 // The vertex of highest out-degree, the smallest id among those of equal
-// degree. g.n > 0.
+// degree. g.n > 0. vgc_profile has the same rule (src/source.h).
 static VertexId max_degree_vertex(const Graph& g) {
   using Pair = std::pair<EdgeId, VertexId>; // (degree, vertex)
   auto better = [](Pair a, Pair b) {

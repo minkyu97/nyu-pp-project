@@ -129,6 +129,7 @@
 #include "bfs_seq.h"
 #include "die.h"
 #include "graph.h"
+#include "profile_hooks.h"
 
 namespace vgc {
 
@@ -394,6 +395,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
   parlay::sequence<VgcEntry> frontier(1, VgcEntry{s, 0});
   Dist low = 0;
   while (!frontier.empty()) {
+    VGC_PROFILE_ROUND(st.rounds);
     const Dist limit =
         low > VGC_UNCAPPED - prm.depth ? VGC_UNCAPPED : low + prm.depth;
     const size_t f = frontier.size();
@@ -458,6 +460,7 @@ inline parlay::sequence<Dist> bfs_vgc_run(const Graph& g, VertexId s,
     }
     frontier = collect(ws, &VgcWorker::next, vg.d, &low);
   }
+  VGC_PROFILE_ROUND(st.rounds);
 
   if (stats != nullptr) {
     for (const VgcWorker& w : ws) {
