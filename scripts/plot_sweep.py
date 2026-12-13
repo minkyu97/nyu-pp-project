@@ -34,7 +34,10 @@ impls fall back to the old behaviour, divided by seq and seq-prefetch, and
 their labels say "vs BFS seq (no reach-seq run)". With reach-seq rows, they
 are left out of the seq-prefetch figure (there is no prefetching reach-seq),
 and the table shows each reach-seq time divided by the seq time of the same
-graph (reach-seq/seq: what distances cost sequentially).
+graph (reach-seq/seq: what distances cost sequentially). A series with no
+baseline of its rev and slack on a graph (e.g. reach-vgc rows of an older
+sweep next to new reach-seq rows) is left out of that panel or bar, and a
+"note:" line on stdout says so.
 
 Writes into --out (default: the first CSV's directory; created if missing):
   speedup-vs-<baseline>.pdf   for baseline seq and seq-prefetch (1 worker):
@@ -215,6 +218,16 @@ def names(baselines, fn=False):
     if fn:
         out = [{"seq": "bfs_seq", REACH_BASELINE: "reach_seq"}.get(b, b) for b in out]
     return " / ".join(out)
+
+
+def note_left_out(figure, missing):
+    """Prints which series a figure leaves out for want of a baseline of the
+    same rev and slack: missing maps (impl, variant, baseline) to graphs."""
+    for (impl, variant, d), gs in missing.items():
+        print(
+            f"note: {figure}: {series_label(impl, variant)} has no {d} baseline"
+            f" of the same rev and slack on {', '.join(gs)}: left out there"
+        )
 
 
 class Point:
@@ -446,6 +459,7 @@ def speedup_panels(points, graphs, b, out):
     any_noisy = False
     used = set()  # baselines that some series divides by
     noisy_bases = set()  # those of them that are NOISY in some panel
+    missing = defaultdict(list)  # series left out of a panel: no baseline
     for ax, g in zip(axes.flat, graphs):
         ax.axhline(1, color=TEXT, lw=1, zorder=2)
         ys = [1.0]
@@ -484,6 +498,8 @@ def speedup_panels(points, graphs, b, out):
             pts = sorted(
                 (k[3], p) for k, p in points.items() if k[:3] == (impl, variant, g)
             )
+            if pts and base is None:
+                missing[(impl, variant, divisor(points, impl, b))].append(g)
             if base is None or not pts:
                 continue
             xs = [t for t, _ in pts]
@@ -545,6 +561,7 @@ def speedup_panels(points, graphs, b, out):
     top = legend_on_top(fig, list(handles.values()), list(handles.keys()), 7)
     fig.tight_layout(rect=(0, 0, 1, top))
     path = os.path.join(out, f"speedup-vs-{b}.pdf")
+    note_left_out(f"speedup-vs-{b}.pdf", missing)
     fig.savefig(path)
     plt.close(fig)
     print(f"wrote {path}")
@@ -560,6 +577,12 @@ def speedup_bars(host, points, graphs, stat, out, workers):
     def has(impl, variant, g, t):
         return (impl, variant, g, t) in points and base_of(impl, variant, g)
 
+    missing = defaultdict(list)  # bars left out: no baseline
+    for impl, variant in parallel:
+        for g in graphs:
+            if (impl, variant, g, tmax) in points and not base_of(impl, variant, g):
+                missing[(impl, variant, divisor(points, impl, "seq"))].append(g)
+    note_left_out(f"bar chart at {tmax} workers", missing)
     graphs = [g for g in graphs if any(has(*s, g, tmax) for s in parallel)]
     bars = [s for s in parallel if any(has(*s, g, tmax) for g in graphs)]
     for part in dict.fromkeys(seq_part(v) for _, v in bars):
