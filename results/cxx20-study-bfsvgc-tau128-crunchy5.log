@@ -1,0 +1,440 @@
+# sweep cxx20-study-bfsvgc-tau128-crunchy5
+# host crunchy5.cims.nyu.edu  rev d65f463  bench /scratch/ml10160/vgc-work/main/build/release/bench
+# started 2026-12-13T01:06:02Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/north-america_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 128 --depth 32
+# runs: 8
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  20:06:02 up 5 days, 22:31,  2 users,  load average: 15.78, 12.48, 11.65
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1355779 tb97      30  10 6595816   3.9g 251108 R 362.4   1.6  85:41.81 julia
+#   1283016 tb97      30  10 8511080   6.2g 250792 R 341.3   2.4 600:57.94 julia
+#      2066 root      20   0 2081092 415124 138776 S  24.8   0.2 267:44.63 pmd
+#   1367529 ml10160   20   0  235552   5480   3996 R   9.2   0.0   0:00.28 top
+#      2461 root      20   0  664760  51636  23036 S   6.4   0.0 947:01.30 BESClient
+#      2153 root      20   0  306000  24048  20616 R   3.7   0.0   1:47.13 sssd_autofs
+# NOTE: 1-minute load average is 15.24 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 1 start 2026-12-13T01:06:03Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 15.24 12.42 11.64 12/1538 1367652
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.042789s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.182992s
+warmup_run 0.191042s
+warmup_run 0.190355s
+warmup_run 0.175273s
+warmup_run 0.170393s
+warmup_run 0.173060s
+warmup_run 0.171056s
+warmup_run 0.181385s
+warmup_run 0.206153s
+warmup_run 0.218218s
+warmup_run 0.191552s
+==== END WARMUP ====
+time 0.184704s
+time 0.187492s
+time 0.182139s
+time 0.169148s
+time 0.180099s
+
+average 0.180716s
+minimum 0.169148s
+maximum 0.187492s
+std dev 0.007036s
+rounds 24
+max_frontier 5959
+edges_examined 5887359
+expansions 2084755
+decreases 136036
+capped 70144
+deferred 385
+stale 8308
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.140837s
+==== wall 3.220s  bench cpu 3.17s  other cpus 6.47
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 64 start 2026-12-13T01:06:07Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 15.24 12.42 11.64 8/1468 1367756
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.048421s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.090070s
+warmup_run 0.045761s
+warmup_run 0.041174s
+warmup_run 0.039833s
+warmup_run 0.034022s
+warmup_run 0.028696s
+warmup_run 0.034082s
+warmup_run 0.029478s
+warmup_run 0.033613s
+warmup_run 0.058782s
+warmup_run 0.044913s
+warmup_run 0.047192s
+warmup_run 0.055788s
+warmup_run 0.062143s
+warmup_run 0.034290s
+warmup_run 0.030237s
+warmup_run 0.057711s
+warmup_run 0.028526s
+warmup_run 0.036032s
+warmup_run 0.028653s
+warmup_run 0.032325s
+warmup_run 0.031028s
+warmup_run 0.039426s
+warmup_run 0.076911s
+warmup_run 0.044619s
+warmup_run 0.049442s
+warmup_run 0.039818s
+warmup_run 0.033002s
+warmup_run 0.062201s
+warmup_run 0.056371s
+warmup_run 0.067931s
+warmup_run 0.064717s
+warmup_run 0.065144s
+warmup_run 0.054208s
+warmup_run 0.043417s
+warmup_run 0.049613s
+warmup_run 0.054883s
+warmup_run 0.045268s
+warmup_run 0.059786s
+warmup_run 0.032678s
+warmup_run 0.042246s
+warmup_run 0.030172s
+warmup_run 0.045453s
+warmup_run 0.037683s
+==== END WARMUP ====
+time 0.056747s
+time 0.028899s
+time 0.047818s
+time 0.027939s
+time 0.050521s
+
+average 0.042385s
+minimum 0.027939s
+maximum 0.056747s
+std dev 0.013158s
+rounds 28
+max_frontier 5837
+edges_examined 7095995
+expansions 2504695
+decreases 609151
+capped 95006
+deferred 19488
+stale 61483
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.031486s
+==== wall 2.397s  bench cpu 129.36s  other cpus 6.29
+
+==== run: impl bfs-vgc graph africa_sym threads 1 start 2026-12-13T01:06:09Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/africa_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 19.86 13.43 11.97 10/1468 1367843
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+load_time 0.748495s
+source 17578638
+source_degree 14
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 6.552434s
+==== END WARMUP ====
+time 5.665203s
+time 5.651957s
+time 5.533919s
+time 5.494051s
+time 5.377909s
+
+average 5.544608s
+minimum 5.377909s
+maximum 5.665203s
+std dev 0.118876s
+rounds 105
+max_frontier 27608
+edges_examined 83706911
+expansions 31212393
+decreases 794571
+capped 1005125
+deferred 451
+stale 53546
+reached 30471368
+levels 3312
+edges_traversed 81676768
+check ok
+check_time 5.350257s
+==== wall 40.901s  bench cpu 40.47s  other cpus 5.20
+
+==== run: impl bfs-vgc graph africa_sym threads 64 start 2026-12-13T01:06:50Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/africa_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 13.07 12.50 11.72 4/1465 1367920
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+load_time 0.134190s
+source 17578638
+source_degree 14
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.522012s
+warmup_run 0.635754s
+warmup_run 0.655841s
+warmup_run 0.723340s
+==== END WARMUP ====
+time 0.601561s
+time 0.790939s
+time 0.649582s
+time 0.606281s
+time 0.589129s
+
+average 0.647498s
+minimum 0.589129s
+maximum 0.790939s
+std dev 0.083360s
+rounds 112
+max_frontier 26264
+edges_examined 94581722
+expansions 35157109
+decreases 5103019
+capped 1230218
+deferred 48074
+stale 417278
+reached 30471368
+levels 3312
+edges_traversed 81676768
+check ok
+check_time 0.879147s
+==== wall 7.424s  bench cpu 399.45s  other cpus 3.70
+
+==== run: impl bfs-vgc graph north-america_sym threads 1 start 2026-12-13T01:06:58Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/north-america_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 17.31 13.39 12.01 4/1465 1368008
+graph /scratch/ml10160/vgc-data/north-america_sym.bin
+n 86951513
+m 220285922
+load_time 1.847376s
+source 27183631
+source_degree 26
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 18.041403s
+==== END WARMUP ====
+time 15.635586s
+time 15.524420s
+time 15.740905s
+time 15.854832s
+time 15.407187s
+
+average 15.632586s
+minimum 15.407187s
+maximum 15.854832s
+std dev 0.175812s
+rounds 128
+max_frontier 49919
+edges_examined 224611846
+expansions 88233780
+decreases 2457073
+capped 2858841
+deferred 360
+stale 175324
+reached 85952031
+levels 4054
+edges_traversed 218575490
+check ok
+check_time 13.920768s
+==== wall 113.163s  bench cpu 112.06s  other cpus 4.64
+
+==== run: impl bfs-vgc graph north-america_sym threads 64 start 2026-12-13T01:08:51Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/north-america_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 7.39 10.94 11.28 3/1431 1368354
+graph /scratch/ml10160/vgc-data/north-america_sym.bin
+n 86951513
+m 220285922
+load_time 0.204079s
+source 27183631
+source_degree 26
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.073812s
+warmup_run 1.070774s
+==== END WARMUP ====
+time 1.088206s
+time 1.318011s
+time 1.139835s
+time 1.110093s
+time 1.220654s
+
+average 1.175360s
+minimum 1.088206s
+maximum 1.318011s
+std dev 0.094232s
+rounds 133
+max_frontier 50575
+edges_examined 249124492
+expansions 97445292
+decreases 12483005
+capped 3377692
+deferred 62316
+stale 989744
+reached 85952031
+levels 4054
+edges_traversed 218575490
+check ok
+check_time 0.938167s
+==== wall 10.161s  bench cpu 539.47s  other cpus 3.60
+
+==== run: impl bfs-vgc graph grid_1000_100000 threads 1 start 2026-12-13T01:09:02Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 16.47 12.77 11.87 8/1431 1368444
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 2.274590s
+source 0
+source_degree 4
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 14.458594s
+==== END WARMUP ====
+time 13.170548s
+time 13.819594s
+time 13.327736s
+time 13.254655s
+time 13.320482s
+
+average 13.378603s
+minimum 13.170548s
+maximum 13.819594s
+std dev 0.254504s
+rounds 1846
+max_frontier 2161
+edges_examined 326180233
+expansions 110114568
+decreases 12024508
+capped 3834186
+deferred 31
+stale 747462
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 6.346336s
+==== wall 91.613s  bench cpu 90.90s  other cpus 2.95
+
+==== run: impl bfs-vgc graph grid_1000_100000 threads 64 start 2026-12-13T01:10:33Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 128 --depth 32
+==== loadavg when the lock was taken: 7.23 10.58 11.17 6/1435 1369017
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.334606s
+source 0
+source_degree 4
+source_rule max-degree
+impl bfs-vgc
+tau 128
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.987848s
+warmup_run 0.775500s
+warmup_run 0.838307s
+==== END WARMUP ====
+time 0.905547s
+time 0.946886s
+time 1.018832s
+time 1.023173s
+time 0.737555s
+
+average 0.926398s
+minimum 0.737555s
+maximum 1.023173s
+std dev 0.116647s
+rounds 1846
+max_frontier 2161
+edges_examined 302589218
+expansions 102143787
+decreases 4571131
+capped 3426705
+deferred 31
+stale 1264866
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 0.340056s
+==== wall 9.258s  bench cpu 474.12s  other cpus 2.83
+# finished 2026-12-13T01:10:43Z  uptime:  20:10:43 up 5 days, 22:36,  2 users,  load average: 11.85, 11.49, 11.46

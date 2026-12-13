@@ -49,8 +49,9 @@ inline BfsArrays bfs_init(const Graph& g, VertexId s, const char* who) {
 } // namespace detail
 
 // Single-threaded queue-based BFS from s; the baseline for every parallel
-// variant. Returns dist of length g.n: dist[v] is the number of hops on a
-// shortest path from s to v, or UNREACHED.
+// variant. reach_seq (reach_seq.h) is this loop with a byte flag in place of
+// the distance; keep the two in step. Returns dist of length g.n: dist[v] is
+// the number of hops on a shortest path from s to v, or UNREACHED.
 inline parlay::sequence<Dist> bfs_seq(const Graph& g, VertexId s) {
   detail::BfsArrays a = detail::bfs_init(g, s, "bfs_seq");
   const EdgeId* off = g.offsets.data();

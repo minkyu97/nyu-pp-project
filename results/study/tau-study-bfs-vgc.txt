@@ -1,90 +1,90 @@
 bfs-vgc by tau at [1, 64] workers: time, rounds, edges_examined / m
-  roadNet-CA_sym        1 workers  depth=32, tau=16                0.1621s  best of 1  rounds      48  edges/m   1.026
-  roadNet-CA_sym        1 workers  depth=32, tau=32                0.1688s  best of 1  rounds      28  edges/m   1.058
-  roadNet-CA_sym        1 workers  depth=32, tau=64                0.1705s  best of 1  rounds      25  edges/m   1.061
-  roadNet-CA_sym        1 workers  depth=32, tau=128               0.1679s  best of 1  rounds      24  edges/m   1.064
-  roadNet-CA_sym        1 workers  depth=32, tau=256               0.1653s  best of 1  rounds      24  edges/m   1.061
-  roadNet-CA_sym        1 workers  depth=32, tau=512               0.1663s  best of 4  rounds      24  edges/m   1.068
-  roadNet-CA_sym        1 workers  depth=32, tau=1024              0.1712s  best of 1  rounds      24  edges/m   1.069
-  roadNet-CA_sym        1 workers  depth=32, tau=2048              0.1718s  best of 1  rounds      23  edges/m   1.074
-  roadNet-CA_sym        1 workers  depth=32, tau=4096              0.1676s  best of 1  rounds      23  edges/m   1.066
-  roadNet-CA_sym        1 workers  depth=32, tau=8192              0.1703s  best of 1  rounds      23  edges/m   1.066
-  roadNet-CA_sym        1 workers  depth=32, tau=16384             0.1706s  best of 1  rounds      23  edges/m   1.066
-  roadNet-CA_sym       64 workers  depth=32, tau=16                0.0289s  best of 1  rounds      72  edges/m   1.354
-  roadNet-CA_sym       64 workers  depth=32, tau=32                0.0286s  best of 1  rounds      49  edges/m   1.289
-  roadNet-CA_sym       64 workers  depth=32, tau=64                0.0235s  best of 1  rounds      36  edges/m   1.259
-  roadNet-CA_sym       64 workers  depth=32, tau=128               0.0222s  best of 1  rounds      28  edges/m   1.252
-  roadNet-CA_sym       64 workers  depth=32, tau=256               0.0246s  best of 1  rounds      25  edges/m   1.254
-  roadNet-CA_sym       64 workers  depth=32, tau=512               0.0253s  best of 3 (1 noisy skipped)  rounds      24  edges/m   1.263
-  roadNet-CA_sym       64 workers  depth=32, tau=1024              0.0279s  best of 1  rounds      24  edges/m   1.296
-  roadNet-CA_sym       64 workers  depth=32, tau=2048              0.0323s  best of 1  rounds      23  edges/m   1.361
-  roadNet-CA_sym       64 workers  depth=32, tau=4096              0.0263s  best of 1  rounds      23  edges/m   1.265
-  roadNet-CA_sym       64 workers  depth=32, tau=8192              0.0265s  best of 1  rounds      23  edges/m   1.275
-  roadNet-CA_sym       64 workers  depth=32, tau=16384             0.0285s  best of 1 (1 noisy skipped)  rounds      23  edges/m   1.286
-  africa_sym            1 workers  depth=32, tau=16                5.2356s  best of 1  rounds     208  edges/m   0.926
-  africa_sym            1 workers  depth=32, tau=32                5.2859s  best of 1  rounds     116  edges/m   0.943
-  africa_sym            1 workers  depth=32, tau=64                5.2677s  best of 1  rounds     106  edges/m   0.940
-  africa_sym            1 workers  depth=32, tau=128               5.3202s  best of 1  rounds     105  edges/m   0.941
-  africa_sym            1 workers  depth=32, tau=256               5.1298s  best of 1  rounds     105  edges/m   0.940
-  africa_sym            1 workers  depth=32, tau=512               5.1351s  best of 3 (1 noisy skipped)  rounds     104  edges/m   0.940
-  africa_sym            1 workers  depth=32, tau=1024              5.2510s  best of 1  rounds     104  edges/m   0.940
-  africa_sym            1 workers  depth=32, tau=2048              5.2648s  best of 1  rounds     104  edges/m   0.941
-  africa_sym            1 workers  depth=32, tau=4096              5.2085s  best of 1  rounds     104  edges/m   0.940
-  africa_sym            1 workers  depth=32, tau=8192              5.1870s  best of 1  rounds     104  edges/m   0.940
-  africa_sym            1 workers  depth=32, tau=16384             5.2988s  best of 1  rounds     104  edges/m   0.940
-  africa_sym           64 workers  depth=32, tau=16                0.2983s  best of 1  rounds     274  edges/m   1.033
-  africa_sym           64 workers  depth=32, tau=32                0.7158s  best of 1  rounds     190  edges/m   1.043
-  africa_sym           64 workers  depth=32, tau=64                0.5370s  best of 1  rounds     139  edges/m   1.050
-  africa_sym           64 workers  depth=32, tau=128               0.5891s  best of 1  rounds     113  edges/m   1.071
-  africa_sym           64 workers  depth=32, tau=256               0.3878s  best of 1  rounds     105  edges/m   1.043
-  africa_sym           64 workers  depth=32, tau=512               0.3897s  best of 3 (1 noisy skipped)  rounds     104  edges/m   1.051
-  africa_sym           64 workers  depth=32, tau=1024              0.6363s  best of 1  rounds     104  edges/m   1.066
-  africa_sym           64 workers  depth=32, tau=2048              0.6072s  best of 1  rounds     104  edges/m   1.070
-  africa_sym           64 workers  depth=32, tau=4096              0.6044s  best of 1  rounds     104  edges/m   1.065
-  africa_sym           64 workers  depth=32, tau=8192              0.6061s  best of 1  rounds     104  edges/m   1.071
-  africa_sym           64 workers  depth=32, tau=16384             0.6316s  best of 1  rounds     104  edges/m   1.075
-  north-america_sym     1 workers  depth=32, tau=16               14.9695s  best of 1  rounds     253  edges/m   1.001
-  north-america_sym     1 workers  depth=32, tau=32               15.0387s  best of 1  rounds     142  edges/m   1.017
-  north-america_sym     1 workers  depth=32, tau=64               15.0955s  best of 1  rounds     129  edges/m   1.017
-  north-america_sym     1 workers  depth=32, tau=128              15.0919s  best of 1  rounds     128  edges/m   1.020
-  north-america_sym     1 workers  depth=32, tau=256              15.0666s  best of 1  rounds     128  edges/m   1.018
-  north-america_sym     1 workers  depth=32, tau=512              14.8656s  best of 4  rounds     128  edges/m   1.018
-  north-america_sym     1 workers  depth=32, tau=1024             15.0447s  best of 1  rounds     127  edges/m   1.020
-  north-america_sym     1 workers  depth=32, tau=2048             15.0366s  best of 1  rounds     127  edges/m   1.017
-  north-america_sym     1 workers  depth=32, tau=4096             15.0624s  best of 1  rounds     127  edges/m   1.017
-  north-america_sym     1 workers  depth=32, tau=8192             15.1425s  best of 1  rounds     127  edges/m   1.017
-  north-america_sym     1 workers  depth=32, tau=16384            15.1208s  best of 1  rounds     127  edges/m   1.017
-  north-america_sym    64 workers  depth=32, tau=16                0.8525s  best of 1  rounds     311  edges/m   1.106
-  north-america_sym    64 workers  depth=32, tau=32                0.9040s  best of 1  rounds     215  edges/m   1.105
-  north-america_sym    64 workers  depth=32, tau=64                1.2303s  best of 1  rounds     161  edges/m   1.124
-  north-america_sym    64 workers  depth=32, tau=128               0.9646s  best of 1  rounds     133  edges/m   1.128
-  north-america_sym    64 workers  depth=32, tau=256               0.9440s  best of 1  rounds     128  edges/m   1.126
-  north-america_sym    64 workers  depth=32, tau=512               0.9922s  best of 3 (2 noisy skipped)  rounds     128  edges/m   1.131
-  north-america_sym    64 workers  depth=32, tau=1024              1.5991s  best of 1  rounds     127  edges/m   1.149
-  north-america_sym    64 workers  depth=32, tau=2048              1.1266s  best of 1  rounds     127  edges/m   1.129
-  north-america_sym    64 workers  depth=32, tau=4096              1.0432s  best of 1  rounds     127  edges/m   1.126
-  north-america_sym    64 workers  depth=32, tau=8192              1.4203s  best of 1  rounds     127  edges/m   1.133
-  north-america_sym    64 workers  depth=32, tau=16384             1.4403s  best of 1  rounds     127  edges/m   1.138
-  grid_1000_100000      1 workers  depth=32, tau=16               12.6312s  best of 1  rounds    3602  edges/m   1.034
-  grid_1000_100000      1 workers  depth=32, tau=32               12.5373s  best of 1  rounds    2116  edges/m   1.061
-  grid_1000_100000      1 workers  depth=32, tau=64               12.9222s  best of 1  rounds    1847  edges/m   1.101
-  grid_1000_100000      1 workers  depth=32, tau=128              12.9107s  best of 1  rounds    1846  edges/m   1.097
-  grid_1000_100000      1 workers  depth=32, tau=256              12.8516s  best of 1  rounds    1846  edges/m   1.096
-  grid_1000_100000      1 workers  depth=32, tau=512              12.7361s  best of 3 (2 noisy skipped)  rounds    1846  edges/m   1.098
-  grid_1000_100000      1 workers  depth=32, tau=1024             12.8979s  best of 1  rounds    1846  edges/m   1.101
-  grid_1000_100000      1 workers  depth=32, tau=2048             12.9267s  best of 1  rounds    1846  edges/m   1.100
-  grid_1000_100000      1 workers  depth=32, tau=4096             12.9126s  best of 1  rounds    1846  edges/m   1.100
-  grid_1000_100000      1 workers  depth=32, tau=8192             12.9016s  best of 1  rounds    1846  edges/m   1.100
-  grid_1000_100000      1 workers  depth=32, tau=16384            12.9210s  best of 1  rounds    1846  edges/m   1.100
-  grid_1000_100000     64 workers  depth=32, tau=16                1.0035s  best of 1  rounds    3569  edges/m   1.150
-  grid_1000_100000     64 workers  depth=32, tau=32                0.7105s  best of 1  rounds    2160  edges/m   1.025
-  grid_1000_100000     64 workers  depth=32, tau=64                0.6640s  best of 1  rounds    1847  edges/m   1.018
-  grid_1000_100000     64 workers  depth=32, tau=128               0.7256s  best of 1  rounds    1846  edges/m   1.017
-  grid_1000_100000     64 workers  depth=32, tau=256               0.6743s  best of 1  rounds    1846  edges/m   1.018
-  grid_1000_100000     64 workers  depth=32, tau=512               0.6580s  best of 3 (1 noisy skipped)  rounds    1846  edges/m   1.018
-  grid_1000_100000     64 workers  depth=32, tau=1024              0.6756s  best of 1  rounds    1846  edges/m   1.017
-  grid_1000_100000     64 workers  depth=32, tau=2048              0.6794s  best of 1  rounds    1846  edges/m   1.017
-  grid_1000_100000     64 workers  depth=32, tau=4096              0.6746s  best of 1  rounds    1846  edges/m   1.017
-  grid_1000_100000     64 workers  depth=32, tau=8192              0.6792s  best of 1  rounds    1846  edges/m   1.017
-  grid_1000_100000     64 workers  depth=32, tau=16384             0.7153s  best of 1  rounds    1846  edges/m   1.018
+  roadNet-CA_sym        1 workers  depth=32, tau=16                0.1782s  best of 1  rounds      48  edges/m   1.026  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=32                0.1748s  best of 1  rounds      28  edges/m   1.058  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=64                0.1719s  best of 1  rounds      25  edges/m   1.061  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=128               0.1691s  best of 1  rounds      24  edges/m   1.064  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=256               0.1744s  best of 1  rounds      24  edges/m   1.061  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=512               0.1685s  best of 1 (1 noisy skipped)  rounds      24  edges/m   1.068
+  roadNet-CA_sym        1 workers  depth=32, tau=1024              0.1722s  best of 1  rounds      24  edges/m   1.069  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=2048              0.1765s  best of 1  rounds      23  edges/m   1.074  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=4096              0.1778s  best of 1  rounds      23  edges/m   1.066  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=8192              0.1760s  best of 1  rounds      23  edges/m   1.066  NOISY
+  roadNet-CA_sym        1 workers  depth=32, tau=16384             0.1808s  best of 1  rounds      23  edges/m   1.066  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=16                0.0357s  best of 1  rounds      72  edges/m   1.328  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=32                0.0336s  best of 1  rounds      50  edges/m   1.272  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=64                0.0326s  best of 1  rounds      36  edges/m   1.284  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=128               0.0279s  best of 1  rounds      28  edges/m   1.282  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=256               0.0274s  best of 1  rounds      25  edges/m   1.279  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=512               0.0254s  best of 2  rounds      24  edges/m   1.281  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=1024              0.0329s  best of 1  rounds      24  edges/m   1.333  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=2048              0.0278s  best of 1  rounds      23  edges/m   1.324  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=4096              0.0265s  best of 1  rounds      23  edges/m   1.275  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=8192              0.0319s  best of 1  rounds      23  edges/m   1.319  NOISY
+  roadNet-CA_sym       64 workers  depth=32, tau=16384             0.0312s  best of 1  rounds      23  edges/m   1.299  NOISY
+  africa_sym            1 workers  depth=32, tau=16                5.4530s  best of 1  rounds     208  edges/m   0.926  NOISY
+  africa_sym            1 workers  depth=32, tau=32                5.4291s  best of 1  rounds     116  edges/m   0.943  NOISY
+  africa_sym            1 workers  depth=32, tau=64                5.4957s  best of 1  rounds     106  edges/m   0.940  NOISY
+  africa_sym            1 workers  depth=32, tau=128               5.3779s  best of 1  rounds     105  edges/m   0.941  NOISY
+  africa_sym            1 workers  depth=32, tau=256               5.2959s  best of 1  rounds     105  edges/m   0.940  NOISY
+  africa_sym            1 workers  depth=32, tau=512               5.2888s  best of 1 (1 noisy skipped)  rounds     104  edges/m   0.940
+  africa_sym            1 workers  depth=32, tau=1024              5.3731s  best of 1  rounds     104  edges/m   0.940  NOISY
+  africa_sym            1 workers  depth=32, tau=2048              5.4593s  best of 1  rounds     104  edges/m   0.941  NOISY
+  africa_sym            1 workers  depth=32, tau=4096              5.2276s  best of 1  rounds     104  edges/m   0.940  NOISY
+  africa_sym            1 workers  depth=32, tau=8192              5.2507s  best of 1  rounds     104  edges/m   0.940  NOISY
+  africa_sym            1 workers  depth=32, tau=16384             5.5796s  best of 1  rounds     104  edges/m   0.940  NOISY
+  africa_sym           64 workers  depth=32, tau=16                0.6191s  best of 1  rounds     277  edges/m   1.034  NOISY
+  africa_sym           64 workers  depth=32, tau=32                0.4744s  best of 1  rounds     191  edges/m   1.039  NOISY
+  africa_sym           64 workers  depth=32, tau=64                0.6036s  best of 1  rounds     140  edges/m   1.049  NOISY
+  africa_sym           64 workers  depth=32, tau=128               0.5891s  best of 1  rounds     112  edges/m   1.064  NOISY
+  africa_sym           64 workers  depth=32, tau=256               0.6020s  best of 1  rounds     105  edges/m   1.062  NOISY
+  africa_sym           64 workers  depth=32, tau=512               0.4050s  best of 2  rounds     104  edges/m   1.050  NOISY
+  africa_sym           64 workers  depth=32, tau=1024              0.5316s  best of 1  rounds     104  edges/m   1.062  NOISY
+  africa_sym           64 workers  depth=32, tau=2048              0.6962s  best of 1  rounds     104  edges/m   1.071  NOISY
+  africa_sym           64 workers  depth=32, tau=4096              0.6477s  best of 1  rounds     104  edges/m   1.067  NOISY
+  africa_sym           64 workers  depth=32, tau=8192              0.6837s  best of 1  rounds     104  edges/m   1.077  NOISY
+  africa_sym           64 workers  depth=32, tau=16384             0.4820s  best of 1  rounds     104  edges/m   1.062  NOISY
+  north-america_sym     1 workers  depth=32, tau=16               15.5609s  best of 1  rounds     253  edges/m   1.001  NOISY
+  north-america_sym     1 workers  depth=32, tau=32               15.5200s  best of 1  rounds     142  edges/m   1.017  NOISY
+  north-america_sym     1 workers  depth=32, tau=64               15.4628s  best of 1  rounds     129  edges/m   1.017  NOISY
+  north-america_sym     1 workers  depth=32, tau=128              15.4072s  best of 1  rounds     128  edges/m   1.020  NOISY
+  north-america_sym     1 workers  depth=32, tau=256              15.5700s  best of 1  rounds     128  edges/m   1.018  NOISY
+  north-america_sym     1 workers  depth=32, tau=512              15.0066s  best of 2  rounds     128  edges/m   1.018  NOISY
+  north-america_sym     1 workers  depth=32, tau=1024             15.6396s  best of 1  rounds     127  edges/m   1.020  NOISY
+  north-america_sym     1 workers  depth=32, tau=2048             15.4224s  best of 1  rounds     127  edges/m   1.017  NOISY
+  north-america_sym     1 workers  depth=32, tau=4096             15.3404s  best of 1  rounds     127  edges/m   1.017  NOISY
+  north-america_sym     1 workers  depth=32, tau=8192             15.1687s  best of 1  rounds     127  edges/m   1.017  NOISY
+  north-america_sym     1 workers  depth=32, tau=16384            15.3753s  best of 1  rounds     127  edges/m   1.017  NOISY
+  north-america_sym    64 workers  depth=32, tau=16                1.4654s  best of 1  rounds     316  edges/m   1.108  NOISY
+  north-america_sym    64 workers  depth=32, tau=32                1.6348s  best of 1  rounds     215  edges/m   1.111  NOISY
+  north-america_sym    64 workers  depth=32, tau=64                1.1590s  best of 1  rounds     161  edges/m   1.122  NOISY
+  north-america_sym    64 workers  depth=32, tau=128               1.0882s  best of 1  rounds     133  edges/m   1.131  NOISY
+  north-america_sym    64 workers  depth=32, tau=256               1.1292s  best of 1  rounds     128  edges/m   1.134  NOISY
+  north-america_sym    64 workers  depth=32, tau=512               1.2163s  best of 2  rounds     128  edges/m   1.132  NOISY
+  north-america_sym    64 workers  depth=32, tau=1024              1.3246s  best of 1  rounds     127  edges/m   1.134  NOISY
+  north-america_sym    64 workers  depth=32, tau=2048              1.9296s  best of 1  rounds     127  edges/m   1.151  NOISY
+  north-america_sym    64 workers  depth=32, tau=4096              1.0585s  best of 1  rounds     127  edges/m   1.134  NOISY
+  north-america_sym    64 workers  depth=32, tau=8192              1.2021s  best of 1  rounds     127  edges/m   1.136  NOISY
+  north-america_sym    64 workers  depth=32, tau=16384             1.1442s  best of 1  rounds     127  edges/m   1.131  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=16               12.7791s  best of 1  rounds    3602  edges/m   1.034  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=32               12.8318s  best of 1  rounds    2116  edges/m   1.061  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=64               13.1786s  best of 1  rounds    1847  edges/m   1.101  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=128              13.1705s  best of 1  rounds    1846  edges/m   1.097  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=256              13.0795s  best of 1  rounds    1846  edges/m   1.096  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=512              12.9322s  best of 1 (1 noisy skipped)  rounds    1846  edges/m   1.098
+  grid_1000_100000      1 workers  depth=32, tau=1024             13.3373s  best of 1  rounds    1846  edges/m   1.101  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=2048             13.4610s  best of 1  rounds    1846  edges/m   1.100  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=4096             13.2800s  best of 1  rounds    1846  edges/m   1.100  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=8192             12.8105s  best of 1  rounds    1846  edges/m   1.100  NOISY
+  grid_1000_100000      1 workers  depth=32, tau=16384            12.9834s  best of 1  rounds    1846  edges/m   1.100  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=16                1.4504s  best of 1  rounds    3604  edges/m   1.162  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=32                0.8907s  best of 1  rounds    2172  edges/m   1.031  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=64                0.7291s  best of 1  rounds    1847  edges/m   1.019  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=128               0.7376s  best of 1  rounds    1846  edges/m   1.017  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=256               0.7384s  best of 1  rounds    1846  edges/m   1.020  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=512               0.7112s  best of 1 (1 noisy skipped)  rounds    1846  edges/m   1.018
+  grid_1000_100000     64 workers  depth=32, tau=1024              0.7921s  best of 1  rounds    1846  edges/m   1.021  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=2048              0.9560s  best of 1  rounds    1846  edges/m   1.023  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=4096              0.7676s  best of 1  rounds    1846  edges/m   1.019  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=8192              0.7386s  best of 1  rounds    1846  edges/m   1.018  NOISY
+  grid_1000_100000     64 workers  depth=32, tau=16384             0.9300s  best of 1  rounds    1846  edges/m   1.024  NOISY
 wrote results/study/tau-study-bfs-vgc.pdf

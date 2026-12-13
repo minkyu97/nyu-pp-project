@@ -50,6 +50,54 @@ another of the same setting (spread check above), so a value that rests on one
 or two processes is uncertain by that much there; below 32 workers processes
 agree within a few percent.
 
+### Tau and depth study (crunchy5)
+
+bfs-vgc with tau = 2^4 .. 2^14 (depth 32) and with depth 1, 2, 4, ..., 256
+and uncapped (2147483647) at tau 512; reach-vgc with tau = 2^4 .. 2^14; on
+roadNet-CA_sym, africa_sym, north-america_sym and grid_1000_100000 at 1 and
+64 workers: one `run_sweep.sh` pass per parameter value, values in shuffled
+order, `--repeat 5`. Its own seq and seq-prefetch baselines (1 worker) were
+measured before and after (2 processes each). 272 processes, all `check ok`.
+bfs-vgc at tau 512, depth 32 is both a tau and a depth point, so it is the
+best of 2 processes; every other setting is one process.
+
+| Files | What |
+|---|---|
+| `cxx20-study-bfsvgc-tau<T>-crunchy5` | bfs-vgc by tau |
+| `cxx20-study-bfsvgc-depth<D>-crunchy5` | bfs-vgc by depth |
+| `cxx20-study-reach-tau<T>-crunchy5` | reach-vgc by tau |
+| `cxx20-study-seq{1,2}-crunchy5` | the baselines |
+| `study/*.pdf`, `study/*.txt` | the commands below |
+
+    S="results/cxx20-study-*-crunchy5.csv"
+    uv run scripts/plot_sweep.py --host crunchy5 --out results/study --tau-study bfs-vgc --param tau --workers 1,64 $S
+    uv run scripts/plot_sweep.py --host crunchy5 --out results/study --tau-study bfs-vgc --param depth --workers 1,64 $S
+    uv run scripts/plot_sweep.py --host crunchy5 --out results/study --tau-study reach-vgc --param tau --workers 1,64 $S
+
+(each with its table on stdout, saved as the `.txt` of the same name).
+
+Load: another user's Julia jobs ran throughout: `other_cpus` median 3.00,
+max 7.64; 213 of 272 processes above 2; the 1-minute load was 4.8 before
+the first run. NOISY settings: 84 of 88 in the bfs-vgc tau study, 34 of 80
+in the depth study, 81 of 88 in the reach-vgc tau study. Single-process
+points at 64 workers can be off by up to about 1.5x (spread check), so only
+trends larger than that, or consistent over several parameter values, are
+meaningful there; 1-worker points agree within a few percent.
+
+Findings (the same as with C++17):
+- bfs-vgc by tau: at 1 worker the time is flat within 7% (edges examined /
+  m 0.93-1.10); rounds fall about 2x from tau 16 to about 256 and then stay
+  flat. At 64 workers tau 512 is the best or within the noise.
+- bfs-vgc by depth: depth matters. Depth 1 is the slowest everywhere (1.4-1.6x
+  at 1 worker, 3.8-10x at 64 workers, up to 59,049 rounds on the grid);
+  uncapped depth cuts rounds to 4-169 but examines up to 6.3x the edges at 64
+  workers. The best depth is 8-64; depth 32 is within 11% of the best in
+  every case.
+- reach-vgc by tau: edges examined / m stays at 0.92-1.0; larger tau is
+  faster on the road maps and, at 64 workers, on the grid, where tau 16384
+  takes 0.41 s against 1.06 s at tau 512 (a steady fall over the whole range,
+  so beyond the noise).
+
 ### Spread check (crunchy6)
 
 5 rounds of frontier, reach-vgc and bfs-vgc at 48 and 64 workers on
@@ -180,7 +228,7 @@ workers.
 | `study-bfsvgc-depth<D>-crunchy2` | bfs-vgc, depth 1 .. 256 and uncapped (2147483647), tau 512 |
 | `study-reach-tau<T>-crunchy2` | reach-vgc, tau = 2^4 .. 2^14 |
 | `study-retry1-*-crunchy2` | the 3 roadNet settings at 64 workers whose first run had `other_cpus` > 2 |
-| `study/*.pdf`, `study/*.txt` | the commands below |
+| (`study/`) | now holds the C++20 outputs; the C++17 tables and PDFs (made by the commands below) are in git history (commit d65f463) |
 
     S="results/study-*.csv results/final-*.csv"
     uv run scripts/plot_sweep.py --out results/study --tau-study bfs-vgc --param tau --workers 1,64 $S
