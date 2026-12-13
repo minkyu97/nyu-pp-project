@@ -384,8 +384,8 @@
     \item \textbf{Rounds are the bottleneck:} frontier BFS at most
       0.85$\times$ on the grid (59{,}049 rounds)
     \item \textbf{VGC BFS:} ${\sim}32\times$ fewer rounds for 3--15\% more
-      edge visits $\to$ 6.8--8.6$\times$ at 64 workers (4.9--7.5$\times$
-      over the prefetching baseline)
+      edge visits $\to$ 6.8--8.6$\times$ at 64 workers on africa, N.~America
+      and grid (4.9--7.5$\times$ over prefetch); roadNet: 29\%, 3.3$\times$
     \item \textbf{No clear gain on small diameters:} frontier wins on
       LiveJournal (5.6$\times$ vs.\ 4.2$\times$), ties on com-orkut (7.0$\times$ at 48 workers)
     \item \textbf{For VGC BFS the knob is the depth cap, not $\tau$:} on the
@@ -394,8 +394,9 @@
   \note{
     \textbf{(30 s)} To sum up. On large-diameter graphs, rounds, not work,
     decide the time: the frontier BFS never beats sequential on the grid.
-    VGC BFS cuts the rounds about 32 times for a few percent more work, 6.8
-    to 8.6 times over sequential at 64 workers. On small-diameter graphs it
+    VGC BFS cuts the rounds about 32 times for 3 to 15 percent more edge
+    visits, 6.8 to 8.6 times over sequential at 64 workers on africa,
+    north-america and the grid; on roadNet it pays 29 percent for 3.3 times. On small-diameter graphs it
     gives no clear gain over the frontier BFS. And its knob is the depth cap,
     not tau.
   }
