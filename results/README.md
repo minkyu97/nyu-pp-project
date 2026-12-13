@@ -11,6 +11,13 @@ idle-worker wake path (`std::atomic_wait`), so all experiments are re-run on
 main under C++20 (nyu-pp-project-ckpt.21). These C++17 files are kept for
 reference only; the report and slides must not quote them.
 
+Every speedup of reach-vgc (b) in these files divides by seq, a BFS that
+writes 4-byte distances, while reach-vgc writes 1-byte flags; that comparison
+favours (b). The fair baselines are reach-seq and reach-frontier (README,
+section Implementations), measured with `scripts/reach_baselines_sweep.sh`
+(nyu-pp-project-ckpt.23). Given reach-seq rows, `plot_sweep.py` divides the
+reachability impls by reach-seq only.
+
 ## Preliminary files (2026-12-12; not report numbers)
 
 These come from earlier versions of `run_sweep.sh`, so their headers differ
