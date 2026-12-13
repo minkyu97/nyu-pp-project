@@ -68,9 +68,21 @@ if [[ -n $config_errors ]]; then
 fi
 
 # Debug keeps assert() visible to the analyzer; no -march=native, so results
-# do not depend on the CPU of the machine running the lint.
+# do not depend on the CPU of the machine running the lint. With the
+# scheduler-augmentation fork checked out, the profiling build too, so that
+# apps/profile.cpp and tests/test_profile_vertex.cpp get compile commands
+# against the fork; without it they cannot be linted.
+profile=OFF
+if [[ -f $root/external/schedaug/include/parlay/vertex.h ]]; then
+  profile=ON
+else
+  mapfile -d '' files < <(printf '%s\0' "${files[@]}" |
+    grep -zv -e '/apps/profile\.cpp$' -e '/tests/test_profile_vertex\.cpp$')
+  echo "lint.sh: external/schedaug is not checked out; skipping" \
+    "apps/profile.cpp and tests/test_profile_vertex.cpp" >&2
+fi
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Debug -DVGC_NATIVE=OFF \
-  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
+  -DVGC_PROFILE=$profile -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 
 # Use the standard library of the compiler CMake builds with, not whichever
 # GCC installation clang-tidy would pick (usually the newest one).
