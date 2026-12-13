@@ -34,6 +34,20 @@ Implementations), measured with `scripts/reach_baselines_sweep.sh`
 (nyu-pp-project-ckpt.23, below). Given reach-seq rows, `plot_sweep.py`
 divides the reachability impls by reach-seq only.
 
+Graphs covered by each experiment (R = roadNet-CA_sym, L = soc-LiveJournal1,
+O = com-orkut_sym, A = africa_sym, N = north-america_sym, G =
+grid_1000_100000; L and O are the small-diameter controls, the others have
+large diameters):
+
+| Experiment | Host | Rev | Graphs |
+|---|---|---|---|
+| Final thread sweep | crunchy2 | d65f463 | R L A N G |
+| com-orkut thread sweep | crunchy2 | 0a62711 | O |
+| Tau and depth study | crunchy5 | d65f463 | R A N G |
+| Spread check | crunchy6 | d65f463 | A N G |
+| Timer slack | crunchy1 | d65f463 | A G |
+| Reachability baselines | crunchy5 | 61b9efa | R L A N G |
+
 ### Final thread sweep (crunchy2)
 
 seq and seq-prefetch at 1 worker; frontier (a), reach-vgc (b, reachability
@@ -57,6 +71,38 @@ At 48 and 64 workers a single process can be up to about 1.5x slower than
 another of the same setting (spread check below), so a value that rests on one
 or two processes is uncertain by that much there; below 32 workers processes
 agree within a few percent.
+
+### com-orkut thread sweep (crunchy2, ckpt.25, 2026-12-13)
+
+com-orkut_sym (n 3,072,627, m 234,370,166, symmetric; 7 BFS levels from the
+default source) as a second small-diameter control. Bench rev 0a62711 (main
+after #20 and #21; the impls' hot loops are unchanged since d65f463),
+Release with `-DVGC_WERROR=ON`, GCC 11.5, `-std=c++20`, ctest 12/12,
+`bench --version` 0a62711 without `-dirty`. Every bench impl: seq,
+seq-prefetch and reach-seq at 1 worker; frontier (a), reach-frontier,
+reach-vgc (b) and bfs-vgc (c) at 1, 2, 4, 8, 16, 32, 48 and 64 workers;
+`--warmup 2 --repeat 5`, tau 512, depth 32. Two passes, the second with
+impls and workers reversed: 35 settings, 70 processes, all `check ok`.
+Every ratio divides by this sweep's own baselines: BFS impls by seq and
+seq-prefetch, reachability impls by reach-seq.
+
+| Files | What |
+|---|---|
+| `cxx20-orkut-p{1,2}-crunchy2` | the two passes |
+| `orkut/table.txt`, `orkut/*.pdf` | `uv run scripts/plot_sweep.py --host crunchy2 --out results/orkut results/cxx20-orkut-p*-crunchy2.csv` |
+| `final/table-with-orkut.txt` | the same command with `results/cxx20-final-*-crunchy2.csv` added (each rev its own setting with its own baselines; its PDFs are not kept, their legend would double) |
+
+Load: heavy. Another user's `lean` builds took 1-2 CPUs and more
+throughout: `other_cpus` median 3.05, max 18.19; 69 of 70 processes above 2;
+the 1-minute load was 18.9 before pass 1. 34 of the 35 settings are NOISY,
+including all three baselines (seq 4.81, seq-prefetch 17.82, reach-seq 5.64
+in their best processes); only reach-frontier at 1 worker has a clean
+process. So every ratio is marked `*`; noise inflates times, mostly at 64
+workers.
+
+Rounds: frontier and reach-frontier 7, reach-vgc and bfs-vgc 4; bfs-vgc
+examines 1.19x the edges at 64 workers (279.8M of 234.4M). reach-seq takes
+0.68 of seq's time.
 
 ### Tau and depth study (crunchy5)
 
