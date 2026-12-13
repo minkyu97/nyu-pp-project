@@ -46,8 +46,8 @@ jobs:
             cmake-flags: -DCMAKE_BUILD_TYPE=Debug -DVGC_SANITIZE=thread
     env:
       # Make UBSan and TSan findings fail the test instead of only printing
-      # them. A test child that TSan stops exits with status 66, which its
-      # parent reports as a failure.
+      # them. A test or test child that TSan stops exits with status 66,
+      # which ctest or the child's parent reports as a failure.
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
       TSAN_OPTIONS: halt_on_error=1
     steps:

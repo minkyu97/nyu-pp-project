@@ -38,9 +38,9 @@ ThreadSanitizer build, run as CI runs it:
 Leave `-DVGC_WERROR` off here: GCC warns (`-Wtsan`) that TSan does not model
 the `atomic_thread_fence` in ParlayLib's work-stealing deque. Every test is
 TSan-clean without suppressions. The parallel tests run their suites with 1, 2,
-3 and 8 workers, and a data race in a child makes it exit with status 66, which
-fails the test. TSan only sees races that happen, so a race in code that only
-runs with one worker goes unnoticed.
+3 and 8 workers. A data race in a test or test child makes it exit with status
+66, which fails the test. TSan only sees races that happen, so a race in code
+that only runs with one worker goes unnoticed.
 
 ### Writing tests
 
