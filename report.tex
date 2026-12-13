@@ -226,13 +226,13 @@ crunchy5, time over the mean of cap 32's two processes (other points: one): road
 \code{bfs\_seq} does, in $D$ rounds; at 1 worker its prefix sum,
 buffer and \code{filter} make it 1.7--2.4$\times$ slower than \code{bfs\_seq}.
 A grid level is 86\,$\mu$s of \code{bfs\_seq}'s work; (a) averages
-101\,$\mu$s per round at its best (5.99\,s, 16 workers). Its best speedup follows $m$ per level, not $D$: 5.0K, 7.6K, 27K,
+101\,$\mu$s per round at its best (16 workers). Its best speedup follows $m$ per level, not $D$: 5.0K, 7.6K, 27K,
 54K, 4.9M and 33M (grid, roadNet-CA, africa, north-america, LiveJournal, com-orkut) give
 0.85, 1.04, 3.05, 4.35, 5.60 and 7.04$\times$.
 \emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
-levels per round cuts the rounds 30--32$\times$ on the large-diameter graphs,
+levels cuts the rounds 30--32$\times$ on the large-diameter graphs,
 for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
-edge visits at 64 workers. Best over worker counts it reaches 6.8--9.7$\times$ over \code{bfs\_seq} (6.8--8.6$\times$ at 64) and 5.70--7.45$\times$ over
+edge visits at 64 workers. Its best over worker counts is 6.8--9.7$\times$ over \code{bfs\_seq} (6.8--8.6$\times$ at 64) and 5.70--7.45$\times$ over
 \code{bfs\_seq\_prefetch} on africa, north-america and the grid, and 3.4$\times$ over \code{bfs\_seq} on roadNet-CA. The controls have 14 and 7 levels, few rounds to save:
 (a) wins on LiveJournal, and on com-orkut they tie at 48 workers (7.04, 6.99$\times$); (c)'s
 7.94 vs.\ 5.40$\times$ at 64 is within the spread.
@@ -241,22 +241,21 @@ edge visits at 64 workers. Best over worker counts it reaches 6.8--9.7$\times$ o
 A search in (c) stops at whichever binds first: the budget $\tau$ or the cap.
 We varied $\tau=2^4..2^{14}$ (cap 32) and the cap, $1..256$ and $\infty$
 ($\tau=512$), on the four large-diameter graphs, 1 and 64 workers (crunchy5,
-loaded: at 64 workers, one process per point, only trends beyond the
-1.5$\times$ spread count). With out-degree 2.5--3 the cap binds first: at
+loaded, one process per point: at 64 only trends beyond the 1.5$\times$ spread count). With out-degree 2.5--3 the cap binds first: at
 $\tau=512$ it stops 71k--3.8M entries (1 worker), the budget
 48--95, and the rounds are $\lceil D/32\rceil$ or one more. From
 $\tau\approx128$ (1 worker) or 256 (64) on the rounds stop falling, and at 1 worker the time stays
 within 7\% and edges$/m$ within 0.93--1.10 over the whole range. At 64 workers
 roadNet-CA, north-america and the grid scatter within the spread, but africa
 takes 1.15--1.69$\times$ the default's time at every other $\tau$ (above
-1.5$\times$ at 16 and 2048--8192); its default (0.41, 0.42\,s), however, beat all
+1.5$\times$ at 16 and 2048--8192); yet its default (0.41, 0.42\,s) beat all
 five crunchy6 runs (0.44--0.65\,s). The cap, not $\tau$, matters (Figure~1, right): a search far ahead writes long tentative
 distances that must later be lowered and re-expanded. Uncapped, (c) takes
 10--169 rounds but examines up to 6.3$\times$ the edges and is 1.9--3.0$\times$
 slower at 64 workers; cap 1 is frontier BFS, 3.5--9.7$\times$ slower. The best
 cap is 8--64; 32 is within 12\% of it on all four. On the loaded controls (64 workers: 0.59--1.26, no trend), with 7--14 levels, caps
 from 8--16 on act like no cap; cap 1 is slowest at 1 worker (1.30--1.33$\times$), the default 2--10\% off the best. (b) needs no cap: it expands
-each vertex once (edges$/m\le1$), so $\tau$ only trades rounds for
+each vertex once (edges$/m\le1$); $\tau$ only trades rounds for
 parallelism (grid, 64 workers: 0.41\,s at $\tau=16384$, 1.06\,s at 512).
 
 \head{Conclusion}
