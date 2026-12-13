@@ -2,7 +2,78 @@
 
 CSV and log files written by `scripts/run_sweep.sh` (one CSV row per bench
 process; the log has each run's full output), and PDFs made from them by
-`scripts/plot_sweep.py`. All were measured on crunchy2 (AMD Opteron 6272,
+`scripts/plot_sweep.py`.
+
+## Store claim vs CAS (crunchy6, ckpt.14, 2026-12-13; C++20)
+
+Bench rev a4123ef (PR #26: `reach-vgc-store`, `reach_vgc` claiming with a
+relaxed load + store instead of a CAS), Release, `-std=c++20`,
+`-DVGC_WERROR=ON`, GCC 11.5, built in its own clone
+(`/scratch/ml10160/vgc-work/reach-store`), ctest 12/12 on crunchy6,
+`bench --version` a4123ef without `-dirty`. `scripts/reach_store_sweep.sh` as
+written, with `VGC_DATA_DIR=/scratch/ml10160/vgc-data`: reach-seq at 1
+worker, reach-vgc and reach-vgc-store (tau 512) at 1, 2, 4, 8, 16, 32, 48 and
+64 workers, the five checkpoint graphs, `--warmup 2 --repeat 5`, 1 ns slack;
+two passes (pass 2 reverses graphs, impls and workers), every bench process
+under `/scratch/ml10160/vgc-bench.lock`. 85 settings, 170 processes, all
+`check ok`; no other timing ran on crunchy6 meanwhile.
+
+| Files | What |
+|---|---|
+| `reach-store-p1-crunchy6` | pass 1 |
+| `reach-store-p2-crunchy6` | pass 2 (reversed) |
+| `reach-store-crunchy6.out` | the driver's output: plan, load and duplicate summaries |
+| `reach-store/table.txt`, `reach-store/speedup-*.pdf` | `uv run scripts/plot_sweep.py --host crunchy6 --out results/reach-store results/reach-store-p1-crunchy6.csv results/reach-store-p2-crunchy6.csv` |
+| `reach-store/compare.txt`, `store-vs-cas.pdf`, `duplicates.pdf` | `uv run scripts/reach_store_compare.py --out results/reach-store --ref results/reach-baselines-p1-crunchy5.csv results/reach-baselines-p2-crunchy5.csv -- results/reach-store-p1-crunchy6.csv results/reach-store-p2-crunchy6.csv` |
+| `reach-baselines-p{1,2}-crunchy5` | the crunchy5 reachability-baselines sweep (rev 61b9efa; copied unchanged from branch `cxx20-results`), the reference of the agreement check |
+
+Load: **every setting is NOISY.** Another user's three `julia` jobs (nice
+10, about 9 CPUs) ran throughout: `other_cpus` median 9.27, max 9.95, 170 of
+170 processes above 2 (by workers: median 9.2-9.4 up to 48 workers, 8.2 at
+64); 1-minute load 12.4 before pass 1 and 20.9 before pass 2, 10.2-32.6 at
+run starts. As decided, the load was not waited out and nothing was
+re-measured: each value is the faster of 2 noisy processes. The two
+processes of a setting differ by a median of 2-9% (by worker count) and at
+most 24%. Up to 48 workers the other jobs left at least 7 cores idle;
+at 64 workers our workers share cores with them, so 64-worker numbers are
+the least reliable.
+
+Store over CAS (`compare.txt`, reach-vgc time / reach-vgc-store time):
+
+| Graph | 1 | 16 | 48 | 64 workers |
+|---|--:|--:|--:|--:|
+| roadNet-CA | 1.12x | 1.16x | 1.20x | 1.27x |
+| LiveJournal | 1.09x | 1.21x | 1.36x | 0.85x |
+| africa | 1.46x | 1.28x | 1.22x | 1.01x |
+| north-america | 1.57x | 1.40x | 1.10x | 1.05x |
+| grid | 1.18x | 1.09x | 0.98x | 1.02x |
+
+On the large road graphs the store claim is 1.43-1.65x faster at 1-8
+workers and 1.28-1.40x at 16, well outside the process spread; at 32-64 workers the
+ratio scatters around 1 (0.81-1.22x), within the noise of this load. At 1
+worker the store claim lifts reach-vgc from 0.46-0.48x to 0.70-0.72x of
+reach-seq on africa and north-america: the CAS is 60-67% of reach-vgc's time
+above reach-seq's there (africa 6.67 s CAS, 4.59 s store, 3.20 s
+reach-seq; north-america 19.97, 12.71, 9.17 s). The duplicate work stays small: duplicate edge visits
+at most 0.137% of `edges_traversed` (LiveJournal, 64 workers; roadNet-CA
+0.13%, grid 0.079%, africa 0.003%, north-america 0.001%) and duplicate
+expansions at most 0.113% of the reached vertices (roadNet-CA, 64 workers);
+both are 0 at 1 worker in every process, and grow with the worker count.
+
+Agreement with crunchy5 (`compare.txt`, crunchy6 / crunchy5 times, a check
+across hosts and builds, not a speedup): at 1 worker reach-seq, whose code is
+the same in both builds, gives 1.005-1.045 and reach-vgc 1.012-1.050; per
+graph the two differ by at most 2.3 points (roadNet-CA 1.046 vs 1.023). So
+the GCC 11 encoding change in reach-vgc's claim loop (the constant 1 of
+`cmpxchg` in `%cl` instead of `%r15b`, see PR #26) does not show beyond the
+host difference, which is inside the 1-7% agreement seen between crunchy5
+and crunchy2. At 2-16 workers reach-vgc gives 0.91-1.09 (crunchy5 /
+crunchy2 earlier: 0.93-1.06), at 32-64 workers 0.80-1.50, which is this
+sweep's load (crunchy5 was quiet).
+
+## C++17 files (crunchy2; superseded)
+
+The files in the sections below were measured on crunchy2 (AMD Opteron 6272,
 64 cores, 8 NUMA nodes); see bd memory `crunchy2`.
 
 **Every file listed below is a C++17 build and is superseded.** On
@@ -18,7 +89,7 @@ section Implementations), measured with `scripts/reach_baselines_sweep.sh`
 (nyu-pp-project-ckpt.23). Given reach-seq rows, `plot_sweep.py` divides the
 reachability impls by reach-seq only.
 
-## Preliminary files (2026-12-12; not report numbers)
+### Preliminary files (2026-12-12; not report numbers)
 
 These come from earlier versions of `run_sweep.sh`, so their headers differ
 from the one it writes now: none has the `depth` column, and
@@ -50,7 +121,7 @@ the same rev:
 `plot_sweep.py` keeps it apart (os-slack, `rev=c516594`), and never divides
 f80131c runs by it.
 
-## Final sweep (ckpt.5, 2026-12-12; C++17, superseded)
+### Final sweep (ckpt.5, 2026-12-12; C++17, superseded)
 
 bench rev ca5a206 (branch `vgc-all`), 1 ns timer slack, `--warmup 2
 --repeat 5`. Implementations: seq and seq-prefetch at 1 worker; frontier (a),
@@ -70,7 +141,7 @@ has no NOISY entry. The value is the minimum over two clean processes for 33
 settings and over one for the other 97 (the other process was noisy, mostly
 another user's jobs during pass 1).
 
-## Tau and depth study (ckpt.6, 2026-12-12; C++17, superseded)
+### Tau and depth study (ckpt.6, 2026-12-12; C++17, superseded)
 
 Same build and slack as the final sweep (ca5a206, 1 ns), `--warmup 2
 --repeat 3`, one process per setting, parameter values in shuffled order.

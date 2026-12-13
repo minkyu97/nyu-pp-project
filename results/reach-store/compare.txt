@@ -1,0 +1,106 @@
+host crunchy6; time = minimum of the timed runs (s) of the fastest
+process of a setting (clean ones preferred); '*': NOISY (other_cpus > 2)
+store/cas = reach-vgc time / reach-vgc-store time (> 1: store faster);
+vs seq = reach-seq time (1 worker, this host) / impl time;
+dup exp = (expansions - reached) / reached, dup edges = (edges_examined
+- edges_traversed) / edges_traversed, in the last timed run of the chosen
+store process; max = the largest over all store processes of the setting
+
+roadNet-CA_sym
+  graph              workers  reach-vgc      store store/cas cas vs seq store vs seq  dup exp %      max dup edges %      max
+  roadNet-CA_sym           1    0.1123*    0.1005*    1.118x      0.70x        0.79x     0.0000   0.0000      0.0000   0.0000
+  roadNet-CA_sym           2    0.0680*    0.0562*    1.209x      1.16x        1.41x     0.0008   0.0015      0.0009   0.0016
+  roadNet-CA_sym           4    0.0431*    0.0364*    1.186x      1.83x        2.18x     0.0050   0.0050      0.0060   0.0060
+  roadNet-CA_sym           8    0.0271*    0.0237*    1.142x      2.92x        3.34x     0.0118   0.0127      0.0138   0.0153
+  roadNet-CA_sym          16    0.0185*    0.0160*    1.157x      4.27x        4.94x     0.0258   0.0269      0.0303   0.0312
+  roadNet-CA_sym          32    0.0145*    0.0116*    1.250x      5.46x        6.83x     0.0589   0.0652      0.0690   0.0753
+  roadNet-CA_sym          48    0.0138*    0.0115*    1.204x      5.72x        6.89x     0.1007   0.1007      0.1168   0.1168
+  roadNet-CA_sym          64    0.0150*    0.0118*    1.269x      5.27x        6.68x     0.1128   0.1132      0.1303   0.1305
+
+soc-LiveJournal1
+  graph              workers  reach-vgc      store store/cas cas vs seq store vs seq  dup exp %      max dup edges %      max
+  soc-LiveJournal1         1    0.9628*    0.8868*    1.086x      0.67x        0.73x     0.0000   0.0000      0.0000   0.0000
+  soc-LiveJournal1         2    0.6158*    0.6371*    0.967x      1.05x        1.02x     0.0001   0.0002      0.0003   0.0016
+  soc-LiveJournal1         4    0.4006*    0.3534*    1.133x      1.62x        1.83x     0.0005   0.0005      0.0039   0.0039
+  soc-LiveJournal1         8    0.2305*    0.1878*    1.228x      2.81x        3.45x     0.0009   0.0011      0.0093   0.0111
+  soc-LiveJournal1        16    0.1300*    0.1072*    1.213x      4.99x        6.05x     0.0030   0.0030      0.0190   0.0232
+  soc-LiveJournal1        32    0.0838*    0.0789*    1.062x      7.73x        8.21x     0.0068   0.0073      0.0749   0.0749
+  soc-LiveJournal1        48    0.0862*    0.0632*    1.364x      7.52x       10.25x     0.0106   0.0108      0.1002   0.1067
+  soc-LiveJournal1        64    0.0886*    0.1039*    0.853x      7.32x        6.24x     0.0136   0.0142      0.1367   0.1367
+
+africa_sym
+  graph              workers  reach-vgc      store store/cas cas vs seq store vs seq  dup exp %      max dup edges %      max
+  africa_sym               1    6.6712*    4.5851*    1.455x      0.48x        0.70x     0.0000   0.0000      0.0000   0.0000
+  africa_sym               2    4.1445*    2.8899*    1.434x      0.77x        1.11x     0.0000   0.0000      0.0000   0.0000
+  africa_sym               4    2.3911*    1.4484*    1.651x      1.34x        2.21x     0.0001   0.0001      0.0002   0.0002
+  africa_sym               8    1.2948*    0.8782*    1.474x      2.47x        3.65x     0.0004   0.0004      0.0005   0.0005
+  africa_sym              16    0.7402*    0.5778*    1.281x      4.33x        5.54x     0.0011   0.0013      0.0013   0.0015
+  africa_sym              32    0.5477*    0.6754*    0.811x      5.85x        4.74x     0.0019   0.0019      0.0022   0.0022
+  africa_sym              48    0.6658*    0.5449*    1.222x      4.81x        5.88x     0.0026   0.0029      0.0030   0.0034
+  africa_sym              64    0.8628*    0.8520*    1.013x      3.71x        3.76x     0.0026   0.0028      0.0031   0.0033
+
+north-america_sym
+  graph              workers  reach-vgc      store store/cas cas vs seq store vs seq  dup exp %      max dup edges %      max
+  north-america_sym        1   19.9665*   12.7094*    1.571x      0.46x        0.72x     0.0000   0.0000      0.0000   0.0000
+  north-america_sym        2   12.5704*    7.8387*    1.604x      0.73x        1.17x     0.0000   0.0000      0.0000   0.0000
+  north-america_sym        4    6.3756*    4.2234*    1.510x      1.44x        2.17x     0.0000   0.0000      0.0000   0.0001
+  north-america_sym        8    3.7280*    2.4800*    1.503x      2.46x        3.70x     0.0002   0.0002      0.0002   0.0002
+  north-america_sym       16    2.1757*    1.5596*    1.395x      4.22x        5.88x     0.0004   0.0004      0.0005   0.0005
+  north-america_sym       32    1.5806*    1.5955*    0.991x      5.80x        5.75x     0.0007   0.0007      0.0008   0.0009
+  north-america_sym       48    1.7428*    1.5921*    1.095x      5.26x        5.76x     0.0009   0.0009      0.0011   0.0011
+  north-america_sym       64    2.2701*    2.1655*    1.048x      4.04x        4.24x     0.0009   0.0011      0.0011   0.0014
+
+grid_1000_100000
+  graph              workers  reach-vgc      store store/cas cas vs seq store vs seq  dup exp %      max dup edges %      max
+  grid_1000_100000         1    6.0592*    5.1197*    1.184x      0.78x        0.92x     0.0000   0.0000      0.0000   0.0000
+  grid_1000_100000         2    3.4342*    2.7723*    1.239x      1.37x        1.70x     0.0015   0.0017      0.0015   0.0017
+  grid_1000_100000         4    2.3152*    1.9546*    1.184x      2.03x        2.41x     0.0063   0.0063      0.0061   0.0061
+  grid_1000_100000         8    1.4357*    1.2560*    1.143x      3.28x        3.74x     0.0160   0.0167      0.0155   0.0163
+  grid_1000_100000        16    0.8849*    0.8148*    1.086x      5.31x        5.77x     0.0333   0.0337      0.0323   0.0327
+  grid_1000_100000        32    0.7280*    0.6774*    1.075x      6.46x        6.94x     0.0633   0.0633      0.0616   0.0616
+  grid_1000_100000        48    0.6586*    0.6700*    0.983x      7.14x        7.02x     0.0858   0.0858      0.0834   0.0834
+  grid_1000_100000        64    1.1179*    1.1000*    1.016x      4.21x        4.27x     0.0815   0.0815      0.0792   0.0792
+
+Agreement with crunchy5 (--ref): time on crunchy6 / time on crunchy5
+(different hosts and builds: a check, not a speedup)
+  graph              workers  reach-seq  reach-vgc
+  roadNet-CA_sym           1     1.023*     1.046*
+  roadNet-CA_sym           2                1.094*
+  roadNet-CA_sym           4                1.079*
+  roadNet-CA_sym           8                1.005*
+  roadNet-CA_sym          16                1.036*
+  roadNet-CA_sym          32                1.091*
+  roadNet-CA_sym          48                1.076*
+  roadNet-CA_sym          64                1.173*
+  soc-LiveJournal1         1     1.005*     1.012*
+  soc-LiveJournal1         2                0.912*
+  soc-LiveJournal1         4                1.044*
+  soc-LiveJournal1         8                1.016*
+  soc-LiveJournal1        16                0.998*
+  soc-LiveJournal1        32                1.073*
+  soc-LiveJournal1        48                1.162*
+  soc-LiveJournal1        64                0.795*
+  africa_sym               1     1.045*     1.050*
+  africa_sym               2                1.003*
+  africa_sym               4                1.084*
+  africa_sym               8                1.015*
+  africa_sym              16                1.027*
+  africa_sym              32                0.969*
+  africa_sym              48                1.253*
+  africa_sym              64                1.500*
+  north-america_sym        1     1.026*     1.022*
+  north-america_sym        2                0.963*
+  north-america_sym        4                0.937*
+  north-america_sym        8                1.002*
+  north-america_sym       16                1.029*
+  north-america_sym       32                1.093*
+  north-america_sym       48                1.052*
+  north-america_sym       64                1.292*
+  grid_1000_100000         1     1.018*     1.027*
+  grid_1000_100000         2                0.977*
+  grid_1000_100000         4                1.076*
+  grid_1000_100000         8                1.053*
+  grid_1000_100000        16                1.006*
+  grid_1000_100000        32                1.126*
+  grid_1000_100000        48                1.081*
+  grid_1000_100000        64                1.478*
