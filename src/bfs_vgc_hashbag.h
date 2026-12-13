@@ -79,11 +79,13 @@ struct VgcBagWorker : VgcWorker {
 // The frontier policy of bfs_vgc_with (see VgcBuffers) with a hash bag of
 // capacity n by default. Unlike in reach_vgc_hashbag, n does not bound the
 // entries of a round: a vertex lowered several times in a round may leave
-// several entries (the older ones stale). The bag refuses entries only once
-// it holds n, rarely if ever; those go to the worker's spill buffer
-// (VgcWorker::next), so take() returns every live entry added, each once,
-// whatever the capacity. Tests set a small capacity, and first_chunk, to
-// make the bag refuse and grow.
+// several entries (the older ones stale). The bag refuses every entry once
+// its last chunk holds capacity() >= n of them, and practically never before
+// (hash_bag.h: only a run of LAST_PROBES full slots in the last chunk, at
+// load about 1/2, makes it refuse). Refused entries go to the worker's spill
+// buffer (VgcWorker::next), so take() returns every live entry added, each
+// once, whatever the capacity: a refusal costs time, never exactness. Tests
+// set a small capacity, and first_chunk, to make the bag refuse and grow.
 struct VgcHashBag {
   using Worker = VgcBagWorker;
   static constexpr const char* NAME = "bfs_vgc_hashbag";

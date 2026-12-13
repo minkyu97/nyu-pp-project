@@ -64,11 +64,14 @@ struct ReachBagWorker : ReachWorker {
 // The frontier policy of reach_vgc_run (see ReachBuffers) with a hash bag.
 // The bag's capacity is n by default: every vertex but s is claimed once in
 // the whole run (reach_claim) and put into the next frontier at most once,
-// so at most n - 1 vertices go into the bag in a round, and the bag never
-// refuses one. Tests set a smaller capacity, and first_chunk, to make it
-// refuse and grow; the vertices it refuses go to the worker's spill buffer
+// so at most n - 1 vertices go into the bag in a round, and the bag
+// practically never refuses one (hash_bag.h: below capacity() keys, only a
+// run of LAST_PROBES full slots in the last chunk, at load about 1/2, makes
+// it refuse). Tests set a smaller capacity, and first_chunk, to make it
+// refuse and grow. The vertices it refuses go to the worker's spill buffer
 // (ReachWorker::next), so take() returns every vertex added, each once,
-// whatever the capacity: the bag's and the spill buffers' contents.
+// whatever the capacity: the bag's and the spill buffers' contents. A
+// refusal costs time, never exactness.
 struct ReachHashBag {
   using Worker = ReachBagWorker;
   static constexpr const char* SOURCE_ERROR = "reach_vgc_hashbag: source ";
