@@ -6,7 +6,9 @@
 // the rounds are bfs_seq's levels (frontier, reach-frontier) or at most
 // them (the VGC ones), span <= work <= workers * time, the stretches of
 // --rounds-out add up to the run's work, span and forks, and --grain-out
-// counts one sub-dag per fork. Also that it rejects bad arguments.
+// counts one sub-dag per fork. Also that it rejects bad arguments, and that
+// it picks the same default source as bench, whose max_degree_vertex is a
+// separate copy of the rule in src/source.h.
 // test_profile_vertex checks the measured work and span themselves.
 #include <algorithm>
 #include <cmath>
@@ -15,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -28,10 +31,12 @@
 #include "generators.h"
 #include "graph.h"
 #include "graph_io.h"
+#include "graph_testing.h"
 #include "source.h"
 #include "testing.h"
 
 using vgc::Graph;
+using vgc::VertexId;
 using vgc::testing::expect_died;
 using vgc::testing::fail;
 using vgc::testing::finish;
@@ -44,6 +49,8 @@ namespace {
 
 const std::string PROFILE =
     self_path().substr(0, self_path().rfind('/') + 1) + "vgc_profile";
+const std::string BENCH =
+    self_path().substr(0, self_path().rfind('/') + 1) + "bench";
 const char* const IMPLS[] = {"frontier", "reach-frontier", "reach-vgc",
                              "bfs-vgc"};
 
@@ -191,6 +198,46 @@ void bad_arguments(const std::string& path) {
               "missing --impl", Stdout::Allowed);
 }
 
+// bench and vgc_profile choose the same default source on g (both keep a
+// copy of the max-degree rule, see source.h).
+void same_source_as_bench(const std::string& name, const Graph& g) {
+  setenv("PARLAY_NUM_THREADS", "1", 1);
+  const std::string path = tmp_path(name + ".bin");
+  vgc::write_bin(g, path);
+  auto b = run_child(BENCH, {"-i", path, "--impl", "frontier", "--no-check"});
+  auto p = run_child(PROFILE, {"-i", path, "--impl", "frontier", "--warmup",
+                               "0", "--no-check"});
+  if (b.status != 0 || p.status != 0) {
+    fail("%s: bench exit %d (%s), vgc_profile exit %d (%s)", name.c_str(),
+         b.status, b.err.c_str(), p.status, p.err.c_str());
+    return;
+  }
+  std::string bs = value(parse(b.out), "source"),
+              ps = value(parse(p.out), "source");
+  if (bs.empty() || bs != ps)
+    fail("%s: bench source '%s', vgc_profile source '%s'", name.c_str(),
+         bs.c_str(), ps.c_str());
+  EXPECT(ps == std::to_string(vgc::max_degree_vertex(g)));
+}
+
+void same_sources() {
+  using vgc::testing::EdgeList;
+  // Out-degrees 0, 1, 1, 3, 0, 0, 0, 3: a tie at the top between 3 and 7.
+  same_source_as_bench(
+      "tie",
+      vgc::testing::from_edges(
+          8, {{1, 2}, {2, 3}, {3, 4}, {3, 5}, {3, 6}, {7, 0}, {7, 1}, {7, 2}}));
+  // The highest degree at the last vertex.
+  EdgeList es;
+  for (VertexId v = 0; v < 49; v++)
+    es.push_back({49, v});
+  same_source_as_bench("last", vgc::testing::from_edges(50, es));
+  std::mt19937_64 rng(7);
+  same_source_as_bench("random",
+                       vgc::testing::from_edges(
+                           1000, vgc::testing::random_edges(rng, 1000, 5000)));
+}
+
 } // namespace
 
 int main() {
@@ -206,5 +253,6 @@ int main() {
         check_run(name + "_" + impl + "_" + threads, path, g, impl, threads);
   }
   bad_arguments(tmp_path("chain.bin"));
+  same_sources();
   return finish();
 }
