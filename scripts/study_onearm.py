@@ -103,6 +103,8 @@ def main():
     prefix = "cxx20-tauonly-" if a.arm == "tau-only" else "cxx20-caponly-"
     new = [r for r in rows if r["sweep"].startswith(prefix)]
     old = [r for r in rows if r["sweep"].startswith("cxx20-study-bfsvgc-")]
+    seq = [r for r in rows if r["sweep"].startswith("cxx20-onearm-seq-")]
+    speedups = {}
     if not new:
         sys.exit(f"no {prefix}* rows")
     param = "tau" if a.arm == "tau-only" else "depth"
@@ -167,6 +169,15 @@ def main():
             f" capped {av['capped']}, deferred {av['deferred']};"
             f" 64w: mean {am:.4f}s, best {ab:.4f}s{'*' if an else ''} (n={len(a64)})"
         )
+        sq = [
+            r for r in seq if r["graph"] == g and r["host"] == h and r["impl"] == "seq"
+        ]
+        if sq:
+            sb, sn = best(sq)
+            speedups[g] = {
+                "seq": (sb, sn, len(sq), max(float(r["other_cpus"]) for r in sq))
+            }
+            speedups[g]["anchor"] = sb / ab
         s1, s64 = group(new, g, 1, arm_keep), group(new, g, 64, arm_keep)
         o1, o64 = group(old, g, 1, old_keep), group(old, g, 64, old_keep)
         od = group(old, g, 64, anchor_keep).get(0)
@@ -196,7 +207,11 @@ def main():
             if v in s64:
                 b, bn = best(s64[v])
                 tm, tb = mean(s64[v]) / am, b / ab
-                coords.setdefault(g, []).append((v, tm))
+                coords.setdefault(g, []).append((v, tm, tb))
+                if g in speedups:
+                    speedups[g].setdefault("pts", []).append(
+                        (v, speedups[g]["seq"][0] / b)
+                    )
                 if a.arm == "tau-only" and v == 1:
                     for r in s64[v]:
                         one_level.append((g, int(r["rounds"]), int(r["levels"])))
@@ -234,9 +249,24 @@ def main():
             print(
                 f"  {label(v):>6s} | {cells[0]} | {cells[1]} | {'yes' if ok else 'no':>5s} || {' '.join(ref)}"
             )
-    print("\npgfplots coordinates, 64w mean / anchor mean:")
-    for g, cs in coords.items():
-        print(f"  {g:18s} " + " ".join(f"({label(v)},{t:.3f})" for v, t in cs))
+    for i, name in ((1, "mean / anchor mean"), (2, "best / anchor best")):
+        print(f"\npgfplots coordinates, 64w {name}:")
+        for g, cs in coords.items():
+            print(f"  {g:18s} " + " ".join(f"({label(c[0])},{c[i]:.3f})" for c in cs))
+    if speedups:
+        print(
+            "\npgfplots coordinates, 64w speedup over bfs_seq (seq) of the same host:"
+            " best seq process / best process of the setting"
+        )
+        for g, sp in speedups.items():
+            sb, sn, n, oc = sp["seq"]
+            print(
+                f"  {g:18s} seq best {sb:.4f}s{'*' if sn else ''} (n={n}, other_cpus max {oc:.2f});"
+                f" anchor {sp['anchor']:.3f}"
+            )
+            print(
+                "    " + " ".join(f"({label(v)},{x:.3f})" for v, x in sp.get("pts", []))
+            )
     if one_level:
         print(
             "tau 1, 64 workers: rounds vs BFS levels of the source (one level per round)"
