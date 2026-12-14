@@ -48,7 +48,7 @@ large diameters):
 | Spread check | crunchy6 | d65f463 | A N G |
 | Timer slack | crunchy1 | d65f463 | A G |
 | Reachability baselines | crunchy5 | 61b9efa | R L A N G |
-| One-arm study: tau only | crunchy1, crunchy5, crunchy6 | 0a62711 | R A N G |
+| One-arm study: tau only, cap only | crunchy1, crunchy5, crunchy6 | 0a62711 | R A N G |
 
 ### Final thread sweep (crunchy2)
 
@@ -355,6 +355,57 @@ anchor's, and at 64 workers best / best <= 1.5.
 - No tau matches on all four graphs, so the claim that one cap value fits
   every graph stands; tau alone can stand in for the cap only on the road
   maps, and only at about tau 32.
+
+### One-arm study, cap only, and bfs_seq (crunchy1, crunchy5, crunchy6; ckpt.28, 2026-12-13)
+
+The mirror arm: the depth cap alone with tau off, bfs-vgc `--tau
+2147483647` at caps 1, 2, 4, ..., 256 (the per-task budget seeds * tau
+saturates at SIZE_MAX, src/bfs_vgc.h, so a huge tau cannot overflow; cap
+infinity with tau off is one unbounded search, not a VGC point, and is left
+out), plus its own anchor (tau 512, depth 32). Same hosts, graphs, build and
+process counts as the tau-only arm, run after it under the same lock.
+crunchy6 ran it in two passes in opposite orders; crunchy1 and crunchy5 ran
+each cap's processes back to back from cap 1 up, and were stopped once
+(after cap 1 on north-america and cap 2 on the grid, the bench then running
+killed and its partial files removed) so bfs_seq could be measured first,
+then resumed. 120 processes, all `check ok`.
+
+bfs_seq (impl `seq`) at 1 worker: 2 processes per graph on each host, same
+build, lock, warmup and repeat, so the speedups divide by seq of the same
+host. Best of 2 `minimum_s`: north-america 9.8876 s (crunchy1), grid 5.1225
+s (crunchy5), africa 3.5967 s and roadNet 0.0901 s (crunchy6), within 1-9%
+of the old study's seq on crunchy5 (`cxx20-study-seq{1,2}-crunchy5`).
+
+| Files | What |
+|---|---|
+| `cxx20-caponly-<graph>-depth<D>-p{1,2}-<host>` | bfs-vgc, cap D, tau off |
+| `cxx20-caponly-<graph>-anchor-p{1,2}-<host>` | the anchor of this arm |
+| `cxx20-onearm-seq-p{1,2}-<host>` | bfs_seq, 1 worker |
+| `study-onearm/cap-only.txt` | `scripts/study_onearm.py cap-only results/cxx20-caponly-*.csv results/cxx20-onearm-seq-*.csv results/cxx20-study-bfsvgc-*-crunchy5.csv` |
+| `study-onearm/tau-only.txt` | the same with `tau-only` and `cxx20-tauonly-*.csv` |
+
+Both tables also give pgfplots coordinates: 64 workers mean / anchor mean,
+best / anchor best, and speedup over the same host's seq (best seq process
+over the best process of the setting).
+
+Load: `other_cpus` median / max, cap-only: crunchy1 7.10 / 17.61 (97% of
+processes above 2), crunchy5 3.05 / 3.71 (87%), crunchy6 16.93 / 23.22
+(100%); seq: crunchy1 2.47 / 2.92, crunchy5 2.08 / 2.13, crunchy6 21.59 /
+22.05 (all above 2). 1-minute load at run starts 5.4-53.6, 3.5-48.0 and
+24.8-61.9. Every setting is NOISY.
+
+Findings:
+- `deferred` is 0 in every cap-only process, at 1 and 64 workers: with tau
+  off only the cap ends a search. Cap 1 takes one round per BFS level (the
+  same rounds as tau 1).
+- At 1 worker, rounds halve with each doubling of the cap and edges/m
+  rises from 0.90-0.98 of the anchor at cap 1 to 1.10-1.19 at cap 256. Cap
+  32 with tau off matches the anchor (rounds 0.96-1.00, edges/m 1.00) on all
+  four graphs: at tau 512 the cap, not tau, ends almost every search.
+- At 64 workers the cap-only curve follows the old cap curve at tau 512.
+  Speedup over seq peaks at cap 32 on africa (6.05) and north-america
+  (6.78), cap 64 on the grid (7.19), cap 8 on roadNet (2.57); the anchor
+  gets 5.90, 7.86, 6.84 and 2.78.
 
 ## C++17 results (superseded)
 
