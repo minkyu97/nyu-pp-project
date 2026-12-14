@@ -1,0 +1,111 @@
+# sweep cxx20-tauonly-na-tau64-p1-crunchy1
+# host crunchy1.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/onearm/build/release/bench
+# started 2026-12-14T03:37:45Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/north-america_sym.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 64 --depth 2147483647
+# runs: 2
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  22:37:45 up 10 days,  3:19,  3 users,  load average: 25.82, 10.75, 6.11
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1133714 mmt9125   20   0 3591056   2.9g   2468 R  99.1   1.1   0:06.00 baseline
+#   1133786 ml10160   20   0  235712   5872   4216 R  10.0   0.0   0:00.29 top
+#   3160762 root      20   0  665632  46640  19892 S   9.1   0.0 990:59.06 BESClient
+#      6219 ganglia   20   0  362904  39256   6244 S   4.5   0.0 158:50.05 gmond
+#      2212 root      20   0  183000  15276  10664 S   3.6   0.0  12:22.87 cups-browsed
+#      1929 nscd      20   0 1019396   5192   4560 S   2.7   0.0  24:57.56 nscd
+# NOTE: 1-minute load average is 25.82 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph north-america_sym threads 1 start 2026-12-14T03:37:47Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/north-america_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 64 --depth 2147483647
+==== loadavg when the lock was taken: 25.82 10.75 6.11 3/2081 1133799
+graph /scratch/ml10160/vgc-data/north-america_sym.bin
+n 86951513
+m 220285922
+load_time 1.623598s
+source 27183631
+source_degree 26
+source_rule max-degree
+impl bfs-vgc
+tau 64
+depth 2147483647
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 15.571394s
+==== END WARMUP ====
+time 15.065343s
+time 15.059735s
+time 15.024263s
+time 15.042326s
+time 15.054895s
+
+average 15.049313s
+minimum 15.024263s
+maximum 15.065343s
+std dev 0.016379s
+rounds 63
+max_frontier 53073
+edges_examined 227429262
+expansions 89328297
+decreases 3525376
+capped 0
+deferred 1491709
+stale 149110
+reached 85952031
+levels 4054
+edges_traversed 218575490
+check ok
+check_time 13.448222s
+==== wall 107.038s  bench cpu 105.94s  other cpus 1.89
+
+==== run: impl bfs-vgc graph north-america_sym threads 64 start 2026-12-14T03:39:34Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/north-america_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 64 --depth 2147483647
+==== loadavg when the lock was taken: 7.06 8.52 5.82 4/2080 1135246
+graph /scratch/ml10160/vgc-data/north-america_sym.bin
+n 86951513
+m 220285922
+load_time 0.259275s
+source 27183631
+source_degree 26
+source_rule max-degree
+impl bfs-vgc
+tau 64
+depth 2147483647
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 2.122646s
+==== END WARMUP ====
+time 2.127442s
+time 2.536148s
+time 2.148603s
+time 2.358688s
+time 2.217143s
+
+average 2.277605s
+minimum 2.127442s
+maximum 2.536148s
+std dev 0.170488s
+rounds 79
+max_frontier 124250
+edges_examined 659933141
+expansions 258446286
+decreases 174750691
+capped 0
+deferred 5624540
+stale 2256436
+reached 85952031
+levels 4054
+edges_traversed 218575490
+check ok
+check_time 0.880828s
+==== wall 15.676s  bench cpu 842.31s  other cpus 3.95
+# finished 2026-12-14T03:39:50Z  uptime:  22:39:50 up 10 days,  3:21,  3 users,  load average: 19.60, 11.23, 6.74

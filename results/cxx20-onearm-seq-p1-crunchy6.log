@@ -1,0 +1,108 @@
+# sweep cxx20-onearm-seq-p1-crunchy6
+# host crunchy6.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/onearm/build/release/bench
+# started 2026-12-14T04:17:31Z
+# impls: seq
+# graphs: /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+# threads: 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: (none)
+# runs: 2
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  23:17:32 up 10 days,  8:42,  4 users,  load average: 19.52, 27.07, 32.77
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1847272 tb97      30  10   12.2g  10.4g 253848 S 394.5   4.1   1451:47 julia
+#   1813734 tb97      30  10 5722540   3.8g 252796 S 388.2   1.5   2018:13 julia
+#   1811281 tb97      30  10   12.2g  10.4g 252768 R 373.6   4.2   1800:06 julia
+#   1815917 tb97      30  10 9291848   7.1g 252768 R 365.5   2.8   1710:03 julia
+#   1927017 tb97      30  10   12.3g  10.3g 252868 S 310.0   4.1 669:51.40 julia
+#   2071841 pa2896    20   0   17.8g 266020  33528 R 110.0   0.1   0:04.70 deno
+# NOTE: 1-minute load average is 19.52 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl seq graph africa_sym threads 1 start 2026-12-14T04:17:33Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/africa_sym.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 19.52 27.07 32.77 19/1297 2072332
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+load_time 0.845392s
+source 17578638
+source_degree 14
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 5.454966s
+==== END WARMUP ====
+time 3.725765s
+time 3.680195s
+time 3.649518s
+time 3.709281s
+time 3.781802s
+
+average 3.709312s
+minimum 3.649518s
+maximum 3.781802s
+std dev 0.049871s
+reached 30471368
+levels 3312
+edges_traversed 81676768
+check ok
+check_time 5.457005s
+==== wall 31.016s  bench cpu 30.56s  other cpus 21.66
+
+==== run: impl seq graph roadNet-CA_sym threads 1 start 2026-12-14T04:18:04Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 21.93 26.87 32.51 24/1304 2073147
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.052857s
+source 560701
+source_degree 12
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.106840s
+warmup_run 0.104004s
+warmup_run 0.106239s
+warmup_run 0.114195s
+warmup_run 0.125415s
+warmup_run 0.117142s
+warmup_run 0.117281s
+warmup_run 0.112802s
+warmup_run 0.133920s
+warmup_run 0.102138s
+warmup_run 0.120340s
+warmup_run 0.114967s
+warmup_run 0.111015s
+warmup_run 0.118755s
+warmup_run 0.108092s
+warmup_run 0.119006s
+warmup_run 0.117664s
+warmup_run 0.156499s
+==== END WARMUP ====
+time 0.101549s
+time 0.105833s
+time 0.092894s
+time 0.090085s
+time 0.090443s
+
+average 0.096161s
+minimum 0.090085s
+maximum 0.105833s
+std dev 0.007121s
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.139274s
+==== wall 2.851s  bench cpu 2.80s  other cpus 20.47
+# finished 2026-12-14T04:18:07Z  uptime:  23:18:07 up 10 days,  8:43,  4 users,  load average: 21.77, 26.76, 32.45

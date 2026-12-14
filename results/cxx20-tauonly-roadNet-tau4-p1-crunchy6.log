@@ -1,0 +1,134 @@
+# sweep cxx20-tauonly-roadNet-tau4-p1-crunchy6
+# host crunchy6.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/onearm/build/release/bench
+# started 2026-12-14T03:56:19Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 4 --depth 2147483647
+# runs: 2
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  22:56:19 up 10 days,  8:21,  4 users,  load average: 53.46, 46.24, 37.28
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1813734 tb97      30  10 5779092   3.9g 252796 S 411.9   1.5   1940:56 julia
+#   1847272 tb97      30  10   12.3g  10.4g 253848 S 402.8   4.1   1384:02 julia
+#   1815917 tb97      30  10 9099256   7.0g 252768 S 400.9   2.8   1643:48 julia
+#   2021249 tb97      30  10 5299440   3.1g 253340 S 398.2   1.2  22:54.71 julia
+#   1927017 tb97      30  10   12.4g  10.7g 252868 S 288.1   4.2 605:32.84 julia
+#   1811281 tb97      30  10   12.1g  10.4g 252768 S 169.7   4.1   1731:57 julia
+# NOTE: 1-minute load average is 51.10 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 1 start 2026-12-14T03:56:21Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 4 --depth 2147483647
+==== loadavg when the lock was taken: 51.10 45.87 37.20 24/1321 2045192
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.046036s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 4
+depth 2147483647
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.201328s
+warmup_run 0.226572s
+warmup_run 0.209664s
+warmup_run 0.213013s
+warmup_run 0.225494s
+warmup_run 0.209515s
+warmup_run 0.245242s
+warmup_run 0.267908s
+warmup_run 0.227385s
+==== END WARMUP ====
+time 0.186470s
+time 0.219096s
+time 0.204231s
+time 0.193325s
+time 0.183953s
+
+average 0.197415s
+minimum 0.183953s
+maximum 0.219096s
+std dev 0.014442s
+rounds 180
+max_frontier 6193
+edges_examined 5546585
+expansions 1965241
+decreases 17458
+capped 0
+deferred 498831
+stale 9244
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.139725s
+==== wall 3.327s  bench cpu 3.22s  other cpus 26.32
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 64 start 2026-12-14T03:56:24Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 4 --depth 2147483647
+==== loadavg when the lock was taken: 51.10 45.87 37.20 27/1314 2045267
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.066288s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 4
+depth 2147483647
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.200491s
+warmup_run 0.165949s
+warmup_run 0.141761s
+warmup_run 0.095771s
+warmup_run 0.127960s
+warmup_run 0.151357s
+warmup_run 0.086181s
+warmup_run 0.114844s
+warmup_run 0.179775s
+warmup_run 0.109687s
+warmup_run 0.136997s
+warmup_run 0.084974s
+warmup_run 0.130275s
+warmup_run 0.110056s
+warmup_run 0.151662s
+warmup_run 0.091432s
+==== END WARMUP ====
+time 0.059496s
+time 0.163873s
+time 0.102566s
+time 0.100305s
+time 0.061805s
+
+average 0.097609s
+minimum 0.059496s
+maximum 0.163873s
+std dev 0.042300s
+rounds 188
+max_frontier 6459
+edges_examined 6268965
+expansions 2208951
+decreases 348510
+capped 0
+deferred 609397
+stale 96586
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.014117s
+==== wall 2.735s  bench cpu 123.35s  other cpus 16.49
+# finished 2026-12-14T03:56:27Z  uptime:  22:56:27 up 10 days,  8:21,  4 users,  load average: 53.33, 46.42, 37.43
