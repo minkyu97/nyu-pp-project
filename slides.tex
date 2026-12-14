@@ -14,6 +14,10 @@
 \usepackage[normalem]{ulem}
 \usepackage{tikz}
 \usetikzlibrary{decorations.pathreplacing,positioning}
+% Overlays inside tikz: [visible on=<2->] keeps the layout, hides until then.
+\tikzset{invisible/.style={opacity=0, text opacity=0},
+  visible on/.style={alt={#1{}{invisible}}},
+  alt/.code args={<#1>#2#3}{\alt<#1>{\pgfkeysalso{#2}}{\pgfkeysalso{#3}}}}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.17}
 
@@ -115,18 +119,63 @@
 \begin{frame}{Goal: beat sequential BFS on large-diameter graphs}
   \begin{columns}[c]
     \begin{column}{0.47\textwidth}
-      \begin{itemize}
-        \setlength{\itemsep}{0.5em}
-        \item \textbf{Input:} directed graph (CSR), source $s$.
-          \textbf{Output:} $\dist[v]$, hops from $s$ (BFS), or $\mathit{reach}[v]$
-        \item \textbf{Frontier BFS:} one round per hop; $O(n+m)$ work,
-          $O(D\log n)$ span for $D$ rounds
-        \item $D=$ 7 to 59{,}049, but the diameter alone does not decide it:
-          the work per level does, only ${\sim}5$K edges on the grid
-      \end{itemize}
-      \vspace{0.5em}
-      {\small\color{muted} Parallel BFS can lose to sequential BFS on such
-      graphs [PASGAL, SPAA'24]}
+      \centering
+      \begin{tikzpicture}[
+          gv/.style={circle, draw=muted, fill=white, inner sep=0pt, minimum size=11pt, font=\scriptsize},
+          cell/.style={draw=muted, minimum width=0.36cm, minimum height=0.36cm, inner sep=0pt, font=\scriptsize},
+          hd/.style={font=\small\bfseries, color=nyuviolet, anchor=west},
+          lb/.style={font=\scriptsize, anchor=east},
+          idx/.style={font=\tiny, color=muted},
+          >=stealth]
+        % ---- Input: the graph as CSR arrays
+        \node[hd] at (-0.2,0) {Input};
+        \node[lb] at (0.75,-0.55) {offsets};
+        \foreach \v [count=\i from 0] in {0,2,3,4,5,5,5} {
+          \node[cell] (o\i) at (1.0+\i*0.36,-0.55) {\v};
+        }
+        \node[lb] at (0.75,-1.25) {edges};
+        \foreach \v [count=\i from 0] in {1,2,3,3,4} {
+          \node[cell, fill=nyulight!25] (e\i) at (1.0+\i*0.36,-1.25) {\v};
+        }
+        \draw[->, nyuviolet, thin] (o0.south) -- (e0.north);
+        \draw[->, nyuviolet, thin] (o1.south) -- (e2.north);
+        % ---- Output: dist and reach
+        \node[hd] at (-0.2,-2.05) {Output};
+        \foreach \i in {0,...,5} { \node[idx] at (1.0+\i*0.36,-2.45) {\i}; }
+        \node[lb] at (0.75,-2.75) {$\dist$};
+        \foreach \v [count=\i from 0] in {0,1,1,2,3,$-1$} {
+          \node[cell] at (1.0+\i*0.36,-2.75) {\v};
+        }
+        \node[lb] at (0.75,-3.2) {$\mathit{reach}$};
+        \foreach \v [count=\i from 0] in {1,1,1,1,1,0} {
+          \node[cell] at (1.0+\i*0.36,-3.2) {\v};
+        }
+        % ---- Frontier BFS: one frontier per round, a barrier between rounds
+        \node[hd] at (-0.2,-3.7) {Frontier BFS};
+        \begin{scope}[yshift=-4.75cm]
+          \foreach \c/\sh in {0/80, 1/55, 2/35, 3/18} {
+            \fill[nyulight!\sh, rounded corners=3pt] (0.3+\c*1.05-0.36,-0.64) rectangle (0.3+\c*1.05+0.36,0.64);
+            \pgfmathtruncatemacro{\r}{\c+1}
+            \node[font=\tiny, color=nyuviolet] at (0.3+\c*1.05,-0.82) {round \r};
+          }
+          \node[gv, draw=nyuviolet] (f0) at (0.3,0) {0};
+          \node[gv, draw=nyuviolet] (f1) at (1.35,0.4) {1};
+          \node[gv, draw=nyuviolet] (f2) at (1.35,-0.4) {2};
+          \node[gv, draw=nyuviolet] (f3) at (2.4,0) {3};
+          \node[gv, draw=nyuviolet] (f4) at (3.45,0) {4};
+          \draw[->, muted] (f0) -- (f1);
+          \draw[->, muted] (f0) -- (f2);
+          \draw[->, muted] (f1) -- (f3);
+          \draw[->, muted] (f2) -- (f3);
+          \draw[->, muted] (f3) -- (f4);
+          \node[font=\tiny, color=nyuviolet, anchor=south] at (f0.north) {$s$};
+          \node[gv, draw=muted!60, text=muted] (f5) at (4.25,-0.4) {5};
+          \foreach \x in {0.825, 1.875, 2.925} {
+            \draw[accent, densely dashed, thick] (\x,-0.64) -- (\x,0.64);
+          }
+          \node[font=\tiny, color=accent, anchor=west] at (3.95,0.55) {- - barrier};
+        \end{scope}
+      \end{tikzpicture}
     \end{column}
     \begin{column}{0.51\textwidth}
       \centering\scriptsize
@@ -143,17 +192,26 @@
         grid & grid & 100M / 297M & 59{,}049 & 5.0K & \textcolor{accent}{\textbf{0.85$\times$}} (16) \\
         \bottomrule
       \end{tabular}\\[0.4em]
-      \parbox{\linewidth}{\raggedright\scriptsize\color{muted}
-      Sorted by $D$, BFS levels from the source (highest out-degree).
-      $n$\,/\,$m$: vertices / edges; $m/D$: edges per level; $S$: speedup of
-      frontier BFS over \code{bfs\_seq}; $\max(S)$ over worker counts (workers).}
+      {\scriptsize\color{muted}\begin{tabular}{@{}l@{}}
+      Sorted by $D$.\\
+      $D$: BFS levels from the source (highest out-degree)\\
+      $n$\,/\,$m$: vertices / edges\\
+      $m/D$: edges per level\\
+      $S$: speedup of frontier BFS over \code{bfs\_seq}\\
+      $\max(S)$: best over worker counts (workers)
+      \end{tabular}\par}
     \end{column}
   \end{columns}
   \note{
-    \textbf{(50 s)} The problem: given a directed graph and a source, compute
-    every vertex's hop distance, that is BFS, or just whether it is
-    reachable. The parallel BFS from lecture goes one level per round, and
-    each round ends in a barrier. The table is sorted by the diameter D, but
+    \textbf{(50 s)} The input is a directed graph in CSR form, an offsets
+    array into one edges array, and a source s. The output is dist, the hop
+    distance of every vertex, minus one if it is unreachable, or for
+    reachability just a 0/1 flag per vertex. The parallel BFS from lecture,
+    drawn on that same graph, takes one frontier per round, and every round
+    ends in a barrier; vertex 5 is never reached. That is O(n plus m) work
+    but O(D log n) span over D rounds, and on such graphs parallel BFS can
+    lose to sequential BFS, as PASGAL, SPAA 2024, reports. D here runs from
+    7 to 59 thousand. The table is sorted by the diameter D, but
     the last column, the frontier BFS's best speedup, does not follow it:
     roadNet has a smaller D than africa, yet frontier BFS only breaks even
     there. What it follows is the edges per level. The grid and roadNet have
@@ -167,43 +225,75 @@
 \begin{frame}{VGC: let each task walk several hops before the next round}
   \centering
   \begin{tikzpicture}[
-      v/.style={circle, draw=muted, fill=white, inner sep=0pt, minimum size=9pt},
-      x=0.6cm, y=1cm]
-    \node[anchor=east, font=\small] at (-0.6, 1.4) {Frontier BFS};
-    \node[anchor=east, font=\small] at (-0.6, 0) {VGC, $\tau = 4$};
-    \foreach \i in {0,...,15} {
-      \node[v] (a\i) at (\i, 1.4) {};
-      \node[v] (b\i) at (\i, 0) {};
+      v/.style={circle, draw=muted, fill=white, inner sep=0pt, minimum size=6pt},
+      fr/.style={v, fill=nyulight!60, draw=nyuviolet},
+      x=0.5cm, y=0.36cm]
+    % lanes: Frontier BFS at y = 6, 5, 4; VGC at y = 1, 0, -1.
+    % Frontier BFS band (first page)
+    \foreach \c in {0,...,15} {
+      \draw[accent!60, densely dashed, thin] (\c+0.5,3.5) -- (\c+0.5,6.5);
     }
-    \foreach \i [evaluate=\i as \j using int(\i+1)] in {0,...,14} {
-      \draw[muted] (a\i) -- (a\j);
-      \draw[muted] (b\i) -- (b\j);
+    \foreach \l in {-1,0,1} {
+      \pgfmathtruncatemacro{\y}{5+\l}
+      \foreach \c in {0,...,14} {
+        \pgfmathtruncatemacro{\d}{\c+1}
+        \draw[muted] (\c,\y) -- (\d,\y);
+      }
     }
-    \node[anchor=west, font=\small, color=accent] at (15.6, 1.4) {16 rounds};
-    \foreach \s/\r in {0/1, 4/2, 8/3, 12/4} {
-      \fill[accent, opacity=0.15, rounded corners=3pt]
-        (\s-0.35, -0.3) rectangle (\s+3.35, 0.3);
-      \node[font=\scriptsize, color=accent] at (\s+1.5, -0.55) {round \r};
+    \foreach \c in {0,...,15} { \draw[muted!35] (\c,5-1) -- (\c,5+1); }
+    \foreach \l in {-1,0,1} {
+      \pgfmathtruncatemacro{\y}{5+\l}
+      \node[fr] at (0,\y) {};
+      \foreach \c in {1,...,15} { \node[v] at (\c,\y) {}; }
     }
-    \node[anchor=west, font=\small, color=accent] at (15.6, 0) {4 rounds};
+    \node[font=\scriptsize, color=nyuviolet, anchor=south] at (0,6.55) {current frontier};
+    \node[anchor=east, font=\small] at (-0.8,5) {Frontier BFS};
+    \node[anchor=west, font=\small, color=accent, align=left] at (16.2,5)
+      {16 rounds\\{\scriptsize 16 barriers $\times$ 3 vertices}};
+    % VGC band (next page): each lane's 1x4 segment shaded separately
+    \begin{scope}[visible on=<2->]
+      \foreach \s/\r in {0/1, 4/2, 8/3, 12/4} {
+        \foreach \l in {-1,0,1} {
+          \only<2->{\fill[accent, opacity=0.15, rounded corners=2pt]
+            (\s-0.35, \l-0.38) rectangle (\s+3.35, \l+0.38);}
+        }
+        \node[font=\scriptsize, color=accent] at (\s+1.5, -1.9) {round \r};
+      }
+      \foreach \c in {3,7,11,15} {
+        \draw[accent, densely dashed, thick] (\c+0.5,-1.5) -- (\c+0.5,1.5);
+      }
+    \foreach \l in {-1,0,1} {
+      \pgfmathtruncatemacro{\y}{0+\l}
+      \foreach \c in {0,...,14} {
+        \pgfmathtruncatemacro{\d}{\c+1}
+        \draw[muted] (\c,\y) -- (\d,\y);
+      }
+    }
+    \foreach \c in {0,...,15} { \draw[muted!35] (\c,0-1) -- (\c,0+1); }
+    \foreach \l in {-1,0,1} {
+      \pgfmathtruncatemacro{\y}{0+\l}
+      \node[fr] at (0,\y) {};
+      \foreach \c in {1,...,15} { \node[v] at (\c,\y) {}; }
+    }
+      \node[anchor=east, font=\small] at (-0.8,0) {VGC, $\tau=4$};
+      \node[anchor=west, font=\small, color=accent, align=left] at (16.2,0)
+        {4 rounds\\{\scriptsize 4 barriers $\times$ 12 vertices}};
+    \end{scope}
   \end{tikzpicture}
-  \vspace{1.2em}
-  \begin{itemize}
-    \setlength{\itemsep}{0.4em}
-    \item Each frontier vertex: a \alert{sequential local search}, up to
-      $\tau$ vertices over several hops
-    \item Leftover queue $\to$ next frontier $\Rightarrow$ far fewer rounds
-    \item $\tau$: like a base-case size, set by hand [Wang et al.\
-      SIGMOD'23, PASGAL SPAA'24]
-  \end{itemize}
   \note{
-    \textbf{(40 s)} Vertical granularity control changes what one task does
-    in a round. Instead of expanding one vertex, a frontier vertex runs a
-    small sequential search that keeps going for up to tau vertices, across
-    several hops. Whatever is left in its queue when the budget runs out
-    becomes the next frontier. On a long path like this, a round covers four
-    hops instead of one, so rounds and barriers drop by about that factor.
-    Tau is like a base-case size, and it is set by hand.
+    \textbf{(40 s)} This is a slice from the middle of a search on a long,
+    wide graph: the left column is the current frontier, three vertices.
+    The frontier BFS advances one column per round, so it pays sixteen
+    barriers for three vertices each. With vertical granularity control,
+    each frontier vertex runs a small sequential search for up to tau
+    vertices, here four, and hands what is left to the next frontier. The
+    three searches run in parallel in the same round, so the frontier is
+    just as wide, but each round does four times the work and there are
+    four times fewer barriers. That is the m over D column from before: VGC
+    raises the work per round. Tau is like a base-case size, set by hand, as in Wang et al.,
+    SIGMOD 2023, and PASGAL, SPAA 2024.
+    If someone asks about a single path: there both methods are sequential;
+    VGC only saves barriers.
   }
 \end{frame}
 
@@ -214,22 +304,18 @@
       \small
       \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.32\linewidth}>{\raggedright\arraybackslash}p{0.60\linewidth}@{}}
         \toprule
-        \textbf{(a) Frontier} & one hop per round \\ \addlinespace
-        \textbf{(b) VGC reach.} & each vertex claimed and expanded once
-          ($\tau=512$) \\ \addlinespace
-        \textbf{(c) VGC BFS} & \alert{tentative} distances, write-min,
-          re-expand; depth cap 32; exact \\
-        \midrule
-        \textbf{Baselines} & {\footnotesize\code{bfs\_seq}, \code{bfs\_seq\_prefetch},
+        \textbf{Parallel} & \leavevmode frontier BFS, VGC reachability,
+          VGC BFS \\ \addlinespace
+        \textbf{Baselines} & \leavevmode{\footnotesize\code{bfs\_seq}, \code{bfs\_seq\_prefetch},
           \code{reach\_seq}} \\ \addlinespace
-        \textbf{Checker} & $O(n+m)$ certificate, every timed run \\
+        \textbf{Checker} & \leavevmode no BFS rerun, $O(n+m)$ \\
         \bottomrule
       \end{tabular}\\[0.3em]
       {\scriptsize\color{muted} C++20, ParlayLib}
     \end{column}
     \begin{column}{0.53\textwidth}
       \centering
-      \begin{tikzpicture}[
+      \begin{tikzpicture}[visible on=<2->,
           v/.style={circle, draw=muted, fill=white, inner sep=0pt, minimum size=11pt, font=\scriptsize},
           lab/.style={font=\scriptsize}, x=0.82cm, y=1cm]
         \node[v, fill=nyulight!40] (p) at (0,1.3) {$p$};
@@ -252,23 +338,118 @@
           {search A (task 1) arrives first: $x=14$};
         \node[lab, anchor=north, color=nyuultra, align=center] at (2.3,-0.2)
           {search B (task 2): write-min\\$14\to11$, re-expand $x$};
-        \draw[nyuviolet, dashed] (5.9,-0.5) -- (5.9,1.9);
-        \node[lab, anchor=north, color=nyuviolet, align=center] at (5.9,-0.5)
-          {depth cap: $\le 32$ levels\\ahead per round};
-      \end{tikzpicture}\\[0.4em]
-      {\footnotesize too-long tentative distance $\to$ write-min $\to$
-      re-expand $=$ extra work; the depth cap bounds it}
+      \end{tikzpicture}\\[0.6em]
+      % the two knobs
+      \begin{tikzpicture}[
+          v/.style={circle, draw=muted, fill=white, inner sep=0pt, minimum size=10pt, font=\tiny},
+          e/.style={v, fill=nyulight!60, draw=nyuviolet},
+          q/.style={v, densely dashed},
+          lab/.style={font=\scriptsize}, x=0.55cm, y=0.55cm]
+        \begin{scope}[visible on=<3->]
+        % tau: how much (tau = 4)
+        \node[e] (t1) at (0,0) {1};
+        \node[e] (t2) at (1,0.6) {2};
+        \node[e] (t3) at (1,-0.6) {3};
+        \node[e] (t4) at (2,0.6) {4};
+        \node[q] (t5) at (3,-0.6) {};
+        \node[q] (t6) at (3,0.6) {};
+        \draw[muted] (t1) -- (t2) (t1) -- (t3) (t2) -- (t4) (t3) -- (t5) (t4) -- (t6);
+        \draw[nyuultra, rounded corners=2pt, densely dotted] (2.6,-1.0) rectangle (3.4,1.0);
+        \draw[->, nyuultra] (3.5,0) -- (4.0,0) node[right, lab, align=left] {next\\frontier};
+        \node[lab, anchor=north, align=center] at (2,-1.25)
+          {\textbf{$\tau$: how much}};
+        \end{scope}
+        % cap: how far (cap = 2 here)
+        \begin{scope}[xshift=3.9cm, visible on=<4->]
+          \foreach \c/\l in {0/$m_k$, 1/$+1$, 2/$+2$, 3/$+3$} {
+            \node[lab, color=muted] at (\c,-0.9) {\l};
+          }
+          \node[e] (c1) at (0,0) {1};
+          \node[e] (c2) at (1,0) {2};
+          \node[e] (c3) at (2,0) {3};
+          \node[q] (c4) at (3,0) {};
+          \draw[muted] (c1) -- (c2) -- (c3) -- (c4);
+          \draw[nyuviolet, dashed, thick] (2.5,-0.6) -- (2.5,0.9);
+          \node[lab, color=nyuviolet, anchor=south, align=center, inner sep=1pt] at (2.75,0.9) {deferred from\\$m_k+\mathrm{cap}$};
+          \node[lab, anchor=north, align=center] at (1.5,-1.25)
+            {\textbf{depth cap: how far}};
+        \end{scope}
+      \end{tikzpicture}
     \end{column}
   \end{columns}
   \note{
-    \textbf{(40 s)} Three parallel versions, two sequential baselines, and a
-    checker that verifies every timed run. (b), VGC reachability, claims
+    \textbf{(40 s)} Three parallel versions, three sequential baselines, and a
+    checker, on the next slide. (b), VGC reachability, claims
     each vertex once, so it does no extra work. (c), VGC BFS, is harder,
     because it needs the shortest distance: a search can reach a vertex by a
     path that is too long. Here x first gets 14; another search lowers it to
     11 with a write-min, and x is expanded again. That is VGC's extra work.
-    To bound it, a search may run at most 32 levels ahead of the round's
-    minimum: the depth cap.
+    Below are the two knobs. On the left, tau, how much: one search expands
+    at most tau vertices, here four, numbered one to four; what is still in
+    its queue goes to the next frontier. Both (b) and (c) use it; we run
+    tau 512. On the
+    right, the depth cap, how far: a search expands only levels below m k
+    plus cap, where m k is the round's smallest level. Here the cap is three:
+    this search still has budget left, but the vertex at m k plus three is
+    deferred to the next round. With cap one, that is one level per round,
+    the frontier BFS. Only (c) uses the cap, because only (c) writes tentative
+    distances that can be too long, like the 14 above; we run it with
+    cap 32, and the distances are still exact.
+  }
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Checker: verify the output, don't re-run BFS}
+  \centering
+  \begin{tikzpicture}[
+      v/.style={circle, draw=nyuviolet, fill=white, inner sep=0pt, minimum size=15pt, font=\small},
+      d/.style={font=\small\bfseries, color=nyuultra},
+      f/.style={font=\normalsize, align=center, anchor=north},
+      t/.style={font=\small, color=muted, align=center, anchor=north},
+      num/.style={circle, fill=nyuviolet, text=white, inner sep=0pt, minimum size=14pt, font=\small\bfseries},
+      >=stealth]
+    \begin{scope}[visible on=<1->]
+    % (1) source
+    \node[num] at (0,2.0) {1};
+    \node[v, fill=nyulight!60] (s) at (0,1.0) {$s$};
+    \node[d, above=2pt of s] {0};
+    \node[f] (f1) at (0,0.3) {$\dist[s]=0$};
+    \end{scope}
+    % (2) every edge: upper bound
+    \begin{scope}[xshift=4.7cm, visible on=<2->]
+      \node[num] at (0,2.0) {2};
+      \node[v] (u) at (-0.8,1.0) {$u$};
+      \node[v] (w) at (0.8,1.0) {$v$};
+      \draw[->, thick, muted] (u) -- (w);
+      \node[d, above=2pt of u] {$d$};
+      \node[d, above=2pt of w] {$\le d{+}1$};
+      \node[f] (f2) at (0,0.3) {every edge $(u,v)$:\\$\dist[v]\le\dist[u]+1$};
+    \end{scope}
+    % (3) some in-edge: lower bound
+    \begin{scope}[xshift=9.4cm, visible on=<3->]
+      \node[num] at (0,2.0) {3};
+      \node[v, draw=muted] (x1) at (-0.8,1.45) {};
+      \node[v] (p) at (-0.8,0.65) {$u$};
+      \node[v] (q) at (0.8,1.0) {$v$};
+      \draw[->, muted] (x1) -- (q);
+      \draw[->, very thick, nyuultra] (p) -- (q);
+      \node[d, left=2pt of p] {$d{-}1$};
+      \node[d, above=2pt of q] {$d$};
+      \node[f] (f3) at (0,0.3) {every reached $v\ne s$ has some $(u,v)$:\\$\dist[u]=\dist[v]-1$};
+    \end{scope}
+  \end{tikzpicture}
+  \note{
+    The checker does not run a second BFS. It checks three invariants. One:
+    the source is at 0. Two: for every edge out of a reached vertex, the
+    target is reached and at most one level further; so no distance is too
+    large and nothing reachable is left out. Three: every other reached
+    vertex has an in-edge from a vertex exactly one level closer; so every
+    distance is the length of a real path and none is too small. Together
+    they prove the distances are exactly the BFS distances. Two and three
+    are checked in one parallel pass over the edges, O(n plus m). In the
+    benchmark the first run of each setting is checked this way and every
+    later run is compared with it; reachability flags are compared with the
+    sequential BFS.
   }
 \end{frame}
 
@@ -281,9 +462,9 @@
         scale only axis, ymode=log, ymin=0.4, ymax=14, log origin=0,
         ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
         ylabel={speedup at 64 workers}, label style={font=\small},
-        symbolic x coords={roadNet,LiveJournal,africa,N.~America,grid},
-        xtick=data, xticklabel style={font=\scriptsize},
-        xticklabels={\tlA,\tlB,\tlC,\tlD,\tlE},
+        symbolic x coords={LiveJournal,roadNet,africa,N.~America,grid},
+        xtick={LiveJournal,roadNet,africa,N.~America,grid}, xticklabel style={font=\scriptsize},
+        xticklabels={\tlB,\tlA,\tlC,\tlD,\tlE},
         yticklabel style={font=\scriptsize},
         enlarge x limits=0.12, ymajorgrids, grid style={black!10},
         axis line style={muted}, tick style={muted},
@@ -303,11 +484,15 @@
       \draw[black!70] ({rel axis cs:0,0}|-{axis cs:roadNet,1}) -- ({rel axis cs:1,0}|-{axis cs:roadNet,1});
     \end{axis}
   \end{tikzpicture}\\[0.2em]
-  {\scriptsize\color{muted} Rounds under each graph: frontier BFS (a) $\to$
-  VGC BFS (c). BFS: over \code{bfs\_seq} (shared host; fastest clean
-  process). Reachability: over \code{reach\_seq} (identical host,
-  quiet). Minimum of 5 checked runs; at 64 workers processes differ by up to
-  1.5$\times$.\par}
+  {\centering\scriptsize\color{muted}%
+  \begin{tabular}[t]{@{}l@{}}
+  Sorted by $D$.\\
+  $a \to b$ under each graph: rounds, frontier BFS $\to$ VGC BFS
+  \end{tabular}\hspace{2em}%
+  \begin{tabular}[t]{@{}l@{}}
+  BFS bars: speedup over \code{bfs\_seq}; reach.\ bars: over \code{reach\_seq}\\
+  VGC: $\tau=512$; VGC BFS also depth cap 32
+  \end{tabular}\par}
   \note{
     \textbf{(60 s)} Speedup at 64 workers; the line at one is sequential,
     and bars below it are slower. Blue, the frontier BFS: on the grid, with
@@ -318,38 +503,178 @@
     frontier BFS wins, 5.6 against 4.2; on com-orkut they
     tie at 48 workers, 7.0 each; its 64-worker gap is within the spread. The pink and orange bars are
     reachability, against a sequential reachability on a quieter, identical
-    machine: VGC reachability gets 5 to 6. On the shared machine, runs at 64
+    machine: VGC reachability gets 5 to 6. Each bar is the best of five checked
+    runs, from the fastest clean process. On the shared machine, runs at 64
     workers vary by up to 1.5 times.
   }
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{For VGC BFS, the knob is the depth cap, not $\tau$}
+% Slide 6 switch: false = measured cap-32 tau study (fallback);
+% true = tau alone, cap off (ckpt.28). Build the true variant with
+% -usepretex='\def\settauonly{}'.
+\newif\iftauonly
+\tauonlytrue
+\ifdefined\settauonly\tauonlytrue\fi
+% Second switch, used only when \iftauonly is true: true = right panel from
+% the cap-only arm (\caponly); false = the cap-32 study's depth curve over
+% 1..256. Build with -usepretex='\def\settauonly{}\def\setcaponly{}'.
+\newif\ifcaponly
+\caponlyfalse
+\ifdefined\setcaponly\caponlytrue\fi
+% Measured: bfs-vgc, cap 32, time at 64 workers over the default (tau 512, cap 32).
+\pgfplotstableread{
+tau    road   afr    na     grid
+16     1.39   1.51   1.11   1.94
+32     1.31   1.15   1.24   1.19
+64     1.27   1.47   0.88   0.97
+128    1.09   1.43   0.82   0.98
+256    1.07   1.47   0.85   0.99
+512    1.00   1.00   1.00   1.00
+1024   1.28   1.29   1.00   1.06
+2048   1.08   1.69   1.46   1.28
+4096   1.03   1.58   0.80   1.03
+8192   1.24   1.66   0.91   0.99
+16384  1.22   1.17   0.87   1.24
+}\taucapdata
+% Tau alone (cap off), bfs-vgc at 64 workers: speedup over the same host's
+% bfs_seq (0a62711, crunchy1/5/6; cxx20-results 62f75f2), best seq process
+% over the best process of the setting. Used only when \iftauonly is true.
+\pgfplotstableread{
+tau    road   afr    na     grid
+1      0.476  1.479  2.209  0.748
+2      0.978  2.619  5.637  1.393
+4      1.514  3.300  5.669  2.422
+8      1.417  3.610  7.004  3.674
+16     1.270  4.023  7.280  3.211
+32     1.553  3.918  5.467  3.256
+64     1.709  3.651  4.648  3.982
+128    1.136  3.677  4.194  3.379
+256    1.078  3.478  3.238  4.208
+}\tauonly
+% Same-host default (tau 512, cap 32), speedup over bfs_seq, drawn as a tick
+% at the left panel's right edge.
+\newcommand{\defroad}{2.341}
+\newcommand{\defafr}{6.085}
+\newcommand{\defna}{7.433}
+\newcommand{\defgrid}{5.860}
+% Depth cap (tau 512), bfs-vgc at 64 workers: speedup over the study's own
+% bfs_seq (crunchy5, d65f463). Fastest 64-worker process per point
+% (results/cxx20-study-bfsvgc-depth<D>-crunchy5.csv) over the fastest seq
+% process per graph (results/cxx20-study-seq{1,2}-crunchy5.csv).
+\pgfplotstableread{
+cap    road   afr    na     grid
+1      0.58   1.64   2.17   0.71
+2      1.18   3.46   3.80   1.31
+4      1.90   2.74   4.10   2.28
+8      2.72   8.74   8.29   3.93
+16     3.62   5.19   7.31   5.45
+32     3.26   8.00   7.00   7.23
+64     2.63   5.79   7.10   7.67
+128    2.38   6.67   7.63   7.23
+256    1.81   5.88   6.61   6.83
+}\capspeedup
+% Cap alone (no tau budget), same normalization, cap = 1..256. Stand-in rows
+% (all 1.00) until the cap-only arm arrives; used only when \ifcaponly is true.
+\pgfplotstableread{
+cap    road   afr    na     grid
+1      1.00   1.00   1.00   1.00
+2      1.00   1.00   1.00   1.00
+4      1.00   1.00   1.00   1.00
+8      1.00   1.00   1.00   1.00
+16     1.00   1.00   1.00   1.00
+32     1.00   1.00   1.00   1.00
+64     1.00   1.00   1.00   1.00
+128    1.00   1.00   1.00   1.00
+256    1.00   1.00   1.00   1.00
+}\caponly
+% One note sentence on what is not plotted in the tau-only variant (tau
+% 512..16384 with the cap off); fill from ckpt.28.
+\newcommand{\slidesixlargetau}{Larger tau with the cap off is worse
+    still: at tau 16384 it takes 2.2 to 6.4 times as long as the default.}
+\newcommand{\tauonlyymax}{10}
+\newcommand{\tauonlyymin}{0.5}
+\iftauonly\newcommand{\slidesixheight}{0.50}\else\newcommand{\slidesixheight}{0.52}\fi
+% Verdict for slide 6 (ckpt.28).
+\newcommand{\slidesixverdict}{$\tau$ alone ${\approx}\,32$ reproduces cap 32 on the road
+  maps (same rounds and edges at 1 worker), but no $\tau$ does on the grid
+  (1.4--1.7$\times$ the default's edges from $\tau$ 4 up); one cap, 32, fits all four.}
+\newcommand{\slidesixnote}{Both panels show speedup over the sequential
+    BFS, the dashed line; our default is tau 512 with cap 32, the cap-32
+    point on the right. With the cap off, tau 1 is level-synchronous: its rounds are D.
+    At 1 worker, tau 32 alone gives the same rounds and edges per m as cap 32
+    on africa, 104 and 0.94, on north-america, 122 against 128 and 1.01, and
+    on roadNet, 24 and 1.08. On the grid no tau matches the cap:
+    from tau 4 up it examines 1.4 to 1.7 times the default's edges. At 64 workers, tau alone at best
+    reaches 0.66 to 0.98 of the default's speedup on the same host, which
+    is 2.3 on roadNet, 6.1 on africa, 7.4 on north-america and 5.9 on the
+    grid; north-america comes closest, at tau 16. So one cap, 32, fits all
+    four graphs; tau alone does not.}
+
+\begin{frame}{\iftauonly VGC BFS: one depth cap fits all four graphs; $\tau$ alone does not\else
+  For VGC BFS: with the cap on, $\tau$ barely matters\fi}
   \centering
   \begin{tikzpicture}
     \begin{groupplot}[
         group style={group size=2 by 1, horizontal sep=1.2cm},
-        width=0.36\textwidth, height=0.44\textheight, scale only axis,
+        width=0.36\textwidth, height=\slidesixheight\textheight, scale only axis,
         xmode=log, log basis x=2, ymode=log, ymin=0.7, ymax=12,
         ytick={1,2,5,10}, yticklabels={1,2,5,10},
         tick label style={font=\scriptsize}, label style={font=\small},
         title style={font=\small}, ymajorgrids, grid style={black!10},
         every axis plot/.append style={thick, mark size=1.6pt},
         axis line style={muted}, tick style={muted}]
+      \iftauonly
+      \nextgroupplot[title={budget $\tau$ alone (no cap)}, xmin=1, xmax=256,
+        ymin=\tauonlyymin, ymax=\tauonlyymax, ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+        xtick={1,4,16,64,256}, xticklabels={1,4,16,64,256},
+        xlabel={$\tau$}, ylabel={speedup over \code{bfs\_seq} (64 workers)}]
+      \addplot[black!45, mark=o] table[x=tau, y=road] {\tauonly};
+      \addplot[gafr, mark=square] table[x=tau, y=afr] {\tauonly};
+      \addplot[gna, mark=triangle] table[x=tau, y=na] {\tauonly};
+      \addplot[black, mark=diamond] table[x=tau, y=grid] {\tauonly};
+      \draw[nyuviolet, densely dashed, thick] (axis cs:1,1) -- (axis cs:256,1);
+      \ifcaponly
+      \nextgroupplot[title={depth cap alone (no $\tau$)}, xmin=1, xmax=256,
+        ymin=\tauonlyymin, ymax=\tauonlyymax, ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+        xtick={1,4,16,64,256}, xticklabels={1,4,16,64,256},
+        xlabel={depth cap}]
+      \addplot[black!45, mark=o] table[x=cap, y=road] {\caponly};
+      \addplot[gafr, mark=square] table[x=cap, y=afr] {\caponly};
+      \addplot[gna, mark=triangle] table[x=cap, y=na] {\caponly};
+      \addplot[black, mark=diamond] table[x=cap, y=grid] {\caponly};
+      \draw[nyuviolet, densely dashed, thick] (axis cs:1,1) -- (axis cs:256,1);
+      \else
+      \nextgroupplot[title={depth cap ($\tau=512$)}, xmin=1, xmax=256,
+        ymin=\tauonlyymin, ymax=\tauonlyymax, ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+        xtick={1,4,16,64,256}, xticklabels={1,4,16,64,256},
+        xlabel={depth cap},
+        legend style={font=\tiny, at={(0.98,0.03)}, anchor=south east,
+          legend columns=3, draw=none, fill=white, fill opacity=0.85,
+          text opacity=1}]
+      \addplot[black!45, mark=o] table[x=cap, y=road] {\capspeedup};
+      \addplot[gafr, mark=square] table[x=cap, y=afr] {\capspeedup};
+      \addplot[gna, mark=triangle] table[x=cap, y=na] {\capspeedup};
+      \addplot[black, mark=diamond] table[x=cap, y=grid] {\capspeedup};
+      \draw[nyuviolet, densely dashed, thick] (axis cs:1,1) -- (axis cs:256,1);
+      \addlegendimage{nyuviolet, densely dashed, thick, mark=none}
+      \legend{roadNet, africa, N.~America, grid, \code{bfs\_seq}}
+      \fi
+      \else
       \nextgroupplot[title={budget $\tau$ (cap 32)}, xmin=16, xmax=16384,
         xtick={16,128,1024,16384}, xticklabels={16,128,1024,16384},
         xlabel={$\tau$}, ylabel={time at 64 workers / default},
         legend style={font=\scriptsize, at={(0.5,0.97)}, anchor=north,
           legend columns=2, draw=none, fill=white, fill opacity=0.85,
           text opacity=1}]
-      \addplot[black!45, mark=o] coordinates {(16,1.39) (32,1.31) (64,1.27) (128,1.09) (256,1.07) (512,1.00) (1024,1.28) (2048,1.08) (4096,1.03) (8192,1.24) (16384,1.22)};
-      \addplot[gafr, mark=square] coordinates {(16,1.51) (32,1.15) (64,1.47) (128,1.43) (256,1.47) (512,1.00) (1024,1.29) (2048,1.69) (4096,1.58) (8192,1.66) (16384,1.17)};
-      \addplot[gna, mark=triangle] coordinates {(16,1.11) (32,1.24) (64,0.88) (128,0.82) (256,0.85) (512,1.00) (1024,1.00) (2048,1.46) (4096,0.80) (8192,0.91) (16384,0.87)};
-      \addplot[black, mark=diamond] coordinates {(16,1.94) (32,1.19) (64,0.97) (128,0.98) (256,0.99) (512,1.00) (1024,1.06) (2048,1.28) (4096,1.03) (8192,0.99) (16384,1.24)};
+      \addplot[black!45, mark=o] table[x=tau, y=road] {\taucapdata};
+      \addplot[gafr, mark=square] table[x=tau, y=afr] {\taucapdata};
+      \addplot[gna, mark=triangle] table[x=tau, y=na] {\taucapdata};
+      \addplot[black, mark=diamond] table[x=tau, y=grid] {\taucapdata};
       \legend{roadNet, africa, N.~America, grid}
       \nextgroupplot[title={depth cap ($\tau=512$)}, xmin=1, xmax=512,
         xtick={1,4,16,64,256,512}, xticklabels={1,4,16,64,256,$\infty$},
-        xlabel={cap (levels ahead of the round's minimum)}]
+        xlabel={depth cap}]
       \addplot[black!45, mark=o] coordinates {(1,5.56) (2,2.75) (4,1.70) (8,1.19) (16,0.89) (32,1.00) (64,1.23) (128,1.36) (256,1.78) (512,2.20)};
       \addplot[gafr, mark=square] coordinates {(1,4.96) (2,2.34) (4,2.96) (8,0.93) (16,1.56) (32,1.00) (64,1.40) (128,1.22) (256,1.38) (512,2.57)};
       \addplot[gna, mark=triangle] coordinates {(1,3.48) (2,1.99) (4,1.84) (8,0.91) (16,1.03) (32,1.00) (64,1.06) (128,0.99) (256,1.14) (512,2.95)};
@@ -358,47 +683,63 @@
         {cap 1 = one level per round};
       \node[font=\scriptsize, anchor=east, align=right] at (axis cs:300,5)
         {no cap: up to\\$6.3\times$ the edges};
+      \fi
     \end{groupplot}
-  \end{tikzpicture}\\[0.3em]
-  {\small At $\tau=512$ the cap stops 90k--3.4M entries per BFS (64 workers); the budget
-  only 48--95.\\ On the social graphs (7--14 levels), caps from 8--16 up act like no cap.\par}
-  {\scriptsize\color{muted} Large-diameter graphs; heavily loaded host: one process per point
-  (default: mean of 2); only trends beyond 1.5$\times$ count.\par}
+  \end{tikzpicture}
   \note{
     \textbf{(45 s)} A search stops at the budget tau or at the depth cap,
     whichever comes first. On these sparse graphs the cap comes first: it
     stops tens of thousands to millions of entries, the budget under a
-    hundred. So on the left, tau barely matters from about 128 to 256 on. On the
-    right, the cap matters a lot. Cap 1, one level per round, is 3.5 to 10
+    hundred: at tau 512 it stops 90 thousand to 3.4 million entries per BFS
+    at 64 workers, the budget only 48 to 95. So with the cap on, tau hardly
+    ever binds\iftauonly; on the left the cap is off and only tau limits the
+    search.
+    \slidesixnote{}
+    \slidesixlargetau{}\else, and
+    on the left tau barely changes the time.\fi{} On the right, the cap
+    matters a lot. Cap 1, one level per round, is 3.5 to 10
     times slower. No cap gives few rounds, but up to 6 times the edges from
     re-expansions: 2 to 3 times slower. On these four graphs the best cap
     is between 8 and 64, and 32 is within 12 percent of it. On the social
     graphs, with 7 to 14 levels, the cap hardly matters.
+    \iftauonly Each panel is over bfs\_seq measured on the same host and
+    commit as its runs; each point is the fastest process, and all 64-worker
+    points ran under other users' load.\else The host was heavily loaded:
+    one process per point, the default is the mean of two, and only trends
+    beyond 1.5 times count.\fi
   }
 \end{frame}
 
 % ---------------------------------------------------------------------------
 \begin{frame}{Takeaways}
-  \begin{itemize}
-    \setlength{\itemsep}{1em}
-    \item \textbf{Rounds are the bottleneck:} frontier BFS at most
-      0.85$\times$ on the grid (59{,}049 rounds)
-    \item \textbf{VGC BFS:} ${\sim}32\times$ fewer rounds for 3--15\% more
-      edge visits $\to$ 6.8--8.6$\times$ at 64 workers on africa, N.~America
-      and grid (4.9--7.5$\times$ over prefetch); roadNet: 29\%, 3.3$\times$
-    \item \textbf{No clear gain on small diameters:} frontier wins on
-      LiveJournal (5.6$\times$ vs.\ 4.2$\times$), ties on com-orkut (7.0$\times$ at 48 workers)
-    \item \textbf{For VGC BFS the knob is the depth cap, not $\tau$:} on the
-      large-diameter graphs best cap 8--64, 32 within 12\%
+  \begin{itemize}[<+->]
+    \setlength{\itemsep}{1.2em}
+    \large
+    \item \textbf{Rounds are the bottleneck}
+    \item \textbf{VGC BFS: ${\sim}32\times$ fewer rounds, up to 8.6$\times$ faster}
+    \item \textbf{Small diameters: no clear gain}
+    \iftauonly
+    \item \textbf{One depth cap fits all; $\tau$ alone does not}
+    \else
+    \item \textbf{With the cap on, $\tau$ barely matters}
+    \fi
   \end{itemize}
   \note{
     \textbf{(30 s)} To sum up. On large-diameter graphs, rounds, not work,
-    decide the time: the frontier BFS never beats sequential on the grid.
+    decide the time: the frontier BFS never beats sequential on the grid,
+    0.85 at best, with 59 thousand rounds.
     VGC BFS cuts the rounds about 32 times for 3 to 15 percent more edge
     visits, 6.8 to 8.6 times over sequential at 64 workers on africa,
-    north-america and the grid; on roadNet it pays 29 percent for 3.3 times. On small-diameter graphs it
-    gives no clear gain over the frontier BFS. And its knob is the depth cap,
-    not tau.
+    north-america and the grid, 4.9 to 7.5 times over the prefetching
+    baseline; on roadNet it pays 29 percent for 3.3 times. On
+    small-diameter graphs it gives no clear gain over the frontier BFS: the
+    frontier BFS wins on LiveJournal, 5.6 against 4.2, and they tie on
+    com-orkut, 7.0 each at 48 workers. \iftauonly And one depth cap, 32,
+    fits all four large-diameter graphs, within 12 percent of the best;
+    tau alone does not, and on the grid no tau matches it.\else And with
+    the cap on, tau barely matters; the best cap is 8 to 64, and 32 is
+    within 12 percent of it on the large-diameter graphs, so the cap is what
+    we tune.\fi
   }
 \end{frame}
 
@@ -428,6 +769,8 @@
 
 % ===========================================================================
 % Backup slides for questions; not presented and not counted in the total.
+% Backup slides: only in the notes build (\withnotes), not in the talk PDF.
+\ifdefined\withnotes
 \appendix
 
 \begin{frame}{Backup: measurement details}
@@ -472,5 +815,6 @@
       (measured: 3--30\% more edge visits than (a) at 64 workers)
   \end{itemize}
 \end{frame}
+\fi
 
 \end{document}
