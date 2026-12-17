@@ -149,12 +149,13 @@ small-diameter controls.
 All runs use identical shared servers with four 16-core AMD Opteron 6272
 processors, 8 NUMA nodes, and GCC 11.5. \code{PARLAY\_NUM\_THREADS} sets the
 worker count, and \code{bfs\_seq} runs on 1 worker. A process loads the
-graph, runs 2 warmups and 5 timed runs, and reports the minimum. Each setting
-ran in two processes in opposite orders, and I keep the faster one, preferring
+graph, warms up for 2\,s, and reports the minimum of 5 timed runs. In the main
+sweep each setting ran in two processes in opposite orders, and I keep the
+faster one, preferring
 processes during which other users kept at most 2 CPUs busy. Other users'
 jobs ran throughout: at 48--64 workers, processes of the same setting differ
 by up to 1.48$\times$. com-orkut and \cref{fig:onearm} ran under heavier load,
-with nearly every setting above that threshold. Every output passed the checker.
+with nearly every setting above 2 busy CPUs. Every output passed the checker.
 
 % ---------------------------------------------------------------------------
 \section{Results}
@@ -237,7 +238,7 @@ ymajorgrids, grid style={black!10}}}
 with one knob turned off: $\tau$ only disables the depth cap, and depth cap
 only disables the budget. Each graph ran on one host, with its own
 \code{bfs\_seq} and default run. Relative to that default, the best $\tau$ alone reaches 0.66--0.98 of its speedup and the best cap alone
-0.86--1.05. Two runs doing identical work differed by 1.6$\times$ on one
+0.86--1.05. Two runs doing nearly identical work differed by 1.6$\times$ on one
 host, so these times do not separate the knobs; the edge counts do. At 64
 workers the default and cap 32 alone both examine 1.02--1.38$m$ edges. $\tau$
 alone examines 1.8--3.0$m$ at $\tau=32$ and more beyond; at $\tau\le4$ it
@@ -327,7 +328,7 @@ On large-diameter graphs, rounds, not work, limit frontier BFS. VGC BFS cuts
 them 30--32$\times$ for a few repeated expansions and reaches up to
 9.7$\times$ over \code{bfs\_seq}; on the small-diameter controls it gives no
 gain over frontier BFS. The depth cap keeps its extra work small: cap 32
-alone matches the default on all four large-diameter graphs, while $\tau$
+alone matches the default's rounds and edges on all four large-diameter graphs, while $\tau$
 alone needs about twice the default's rounds or more up to $\tau=16$ and examines
 at least 1.8$m$ edges at 64 workers from $\tau=32$ on.
 
