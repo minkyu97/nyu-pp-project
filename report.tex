@@ -1,12 +1,26 @@
 \documentclass[10pt]{article}
-\usepackage[margin=0.65in]{geometry}
+\usepackage[margin=0.7in]{geometry}
+\usepackage[compact,small]{titlesec}
+\titlespacing*{\section}{0pt}{0.8ex plus 0.3ex}{0.4ex}
+\titlespacing*{\subsection}{0pt}{0.6ex plus 0.2ex}{0.3ex}
+\titlespacing*{\paragraph}{0pt}{0.4ex plus 0.2ex}{0.8em}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb}
-\usepackage{enumitem}
 \usepackage{microtype}
 \usepackage{booktabs}
+\usepackage{enumitem}
 \usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlist{itemsep=0pt, topsep=2pt, parsep=0pt, partopsep=0pt}
+\pagestyle{empty}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
 \usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
 \usepackage{pgfplots}
 \usepgfplotslibrary{groupplots}
 \pgfplotsset{compat=1.17}
@@ -16,271 +30,286 @@
 \definecolor{gafr}{HTML}{8E44AD}
 \definecolor{gna}{HTML}{A0522D}
 
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.15em}
-\pagestyle{empty}
-
-\setlist{leftmargin=1.6em, itemsep=0pt, topsep=0pt, parsep=0pt, partopsep=0pt}
-
-\newcommand{\head}[1]{\textbf{#1.}}
 \newcommand{\dist}{\mathit{dist}}
 \newcommand{\reach}{\mathit{reach}}
 \newcommand{\code}[1]{\texttt{#1}}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\crefname{algorithm}{Algorithm}{Algorithms}
 
+% Before submission: the repository is private; give GitHub
+% user shwestrick access (or make it public). The numbers come from bench at
+% d65f463, except the reachability sweep (61b9efa) and the com-orkut sweep,
+% control study and one-arm tau/cap study (0a62711).
 
 \begin{document}
 
 \begin{center}
-  {\Large\bfseries Vertical Granularity Control for Parallel Reachability\\[0.15em]
-  and BFS on Large-Diameter Graphs}\\[0.4em]
-  Final Report \quad$\cdot$\quad CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026\\[0.2em]
-  Minkyu Lee (NID: N12278849) \quad$\cdot$\quad individual project
-  \quad$\cdot$\quad Code: \url{https://github.com/minkyu97/nyu-pp-project}
+  {\Large\bfseries Vertical Granularity Control for Parallel\\[0.1em]
+  Reachability and BFS on Large-Diameter Graphs}\\[0.4em]
+  Minkyu Lee \quad$\cdot$\quad NID: N12278849 \quad$\cdot$\quad individual project\\[0.1em]
+  Final Report, CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026\\[0.1em]
+  Code: \url{https://github.com/minkyu97/nyu-pp-project}
 \end{center}
-% Before submission: the repository is private; give GitHub user shwestrick
-% access (or make it public). The numbers come from bench at d65f463, except
-% the reachability sweep (61b9efa) and the com-orkut sweep, control study and
-% one-arm tau/cap study (0a62711); see the setup section.
 
-\head{Introduction and motivation}
-Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span for
-$D$ rounds (the largest distance plus one). On social networks $D$ is small
-and each round has plenty of work. On road networks and grids $D$ reaches
-hundreds of rounds or more, most frontiers are tiny, and every round pays a
-global synchronization for little work~[2]. \emph{Vertical granularity control} (VGC)~[1,\,2] coarsens each
-round instead: a frontier vertex runs a sequential local search that visits
-about $\tau$ vertices over several hops and hands the rest to the next round.
-$\tau$ is a base-case size set by hand; [1] leaves choosing it automatically
-to future work, as the runtime does for horizontal granularity~[3].
+% ---------------------------------------------------------------------------
+\section{Introduction}
 
-\head{Problem and input/output}
-\emph{Input:} a directed graph ($n$ vertices, $m$ edges) and
-a source $s$, in the binary CSR format of GBBS and PASGAL~[2] (\code{uint64
-offsets[$n{+}1$]}, \code{uint32 edges[$m$]}), validated on loading. \emph{Output:} for BFS, an \code{int32} array $\dist$ of hop
-distances from $s$ ($-1$: unreachable); for reachability, byte flags $\reach$ for the vertices $s$ reaches.
+Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span,
+where $D$ is the number of rounds. On large diameter
+networks and grids, $D$ reaches tons of rounds, most frontiers are tiny, and every round
+pays a global synchronization~\cite{pasgal}. In vertical granularity control
+(VGC)~\cite{wang23,pasgal}, a frontier vertex runs a sequential local search that visits
+up to $\tau$ vertices to expand each round. This report compares two parallel
+implementations: a round-synchronous frontier BFS and VGC BFS.
 
-\head{Checker}
-\code{bfs\_error} (\code{src/checker.h}) verifies $\dist$ without a
-BFS: (1)~$\dist[v]\ge-1$, and $\dist[v]=0$ iff $v=s$; (2)~every
-edge $(u,v)$ with $\dist[u]\ge0$ has $0\le\dist[v]\le\dist[u]+1$; (3)~every
-$v\ne s$ with $\dist[v]\ge0$ has an in-edge from some $u$ with
-$\dist[u]=\dist[v]-1$. By induction, (1),(2) give $\dist[v]\le h(v)$ (the
-true distance) for every reachable $v$, and (1),(3) give $h(v)\le\dist[v]$
-whenever $\dist[v]\ge0$. One parallel edge pass checks (2) and marks parents for (3); \code{dist\_mismatch} and \code{reach\_mismatch}
-compare an output with a verified $\dist$. Tests: each accepts exactly the correct output.
+% ---------------------------------------------------------------------------
+\section{Algorithms}
 
-\head{Sequential baselines}
-\code{bfs\_seq} (\code{src/bfs\_seq.h}) is the standard queue BFS, also the
-baseline of~[2]: each dequeued $u$ enqueues the out-neighbors still at $-1$. \code{bfs\_seq\_prefetch} also prefetches 6 to 24 queue entries and
-16 edges ahead (laptop-tuned). For reachability, \code{reach\_seq} is
-\code{bfs\_seq} and \code{reach\_frontier} is (a), with byte flags.
+Both run in rounds: each round processes the frontier in parallel and ends
+with a barrier.
+\begin{description}[leftmargin=1em, style=unboxed]
+  \item[Frontier BFS] One round per BFS level:
+    frontier vertices claim their unreached out-neighbors with a
+    compare-and-swap, and the winners form the next frontier; $O(n+m)$ work,
+    $O(D\log n)$ span.
+  \item[VGC BFS] Each frontier vertex starts a
+    sequential local search~\cite{wang23} that expands up to about $\tau$
+    vertices; what is left over is the next frontier. Unlike reachability,
+    where the first search to reach a vertex claims it for good, a search may
+    reach a vertex first by a longer path, so searches write
+    \emph{tentative} distances with an atomic min and expand a
+    vertex again when its distance drops. The depth cap bounds how far a
+    search runs ahead, so each vertex is expanded at most cap times, and the
+    final distances are exact.
+\end{description}
 
-\head{(a) Round-synchronous frontier BFS}
-\code{bfs\_frontier} (\code{src/bfs\_frontier.h}) keeps the vertices at
-distance $r$ as a packed sequence. A prefix sum of their out-degrees gives
-each one a range of an edge buffer; a nested \code{parallel\_for} over the
-frontier and its out-edges tests each target with a relaxed load and, if it is
-still $-1$, a compare-and-swap to $r+1$. The winner writes the vertex into its
-slot, the others a sentinel, and \code{filter} packs the buffer into the next
-frontier, which has no duplicates: $O(n+m)$ work, $O(D\log n)$ span. $\dist$ is a
-plain \code{int32} array, accessed via \code{std::atomic\_ref}.
+\subsection{The two knobs: $\tau$ and the depth cap}
+\label{sec:knobs}
 
-\head{(b) VGC reachability}
-\code{reach\_vgc} (\code{src/reach\_vgc.h}) is round-synchronous like (a), but
-each frontier vertex starts a sequential local search~[1]: it claims the
-unreached targets of its out-edges (byte compare-and-swap, so each vertex has
-one claimer) into a FIFO queue and expands the claimed vertices in order until
-it has claimed $\tau$ (512). What it claimed but did not expand goes to its
-worker's buffer; the buffers, concatenated, are the next frontier. A vertex of
-degree above 1024 is not expanded in a search; next round its out-edges are cut into 1024-edge searches.
+\begin{description}[leftmargin=1em, style=unboxed]
+  \item[Budget $\tau$: how much] A search stops after about $\tau$
+    expansions per seed; default 512.
+  \item[Depth cap: how far] A round expands only distances below
+    $m_k+\text{cap}$, where $m_k$ is its smallest frontier distance; default 32.
+\end{description}
 
-\head{(c) VGC BFS}
-\code{bfs\_vgc} (\code{src/bfs\_vgc.h}) keeps tentative distances: $\dist[v]$
-is the length of some path to $v$ and only decreases, by write-min (a
-compare-and-swap loop). The frontier holds entries $(v,d)$, stale once
-$\dist[v]<d$. Round $k$, with smallest frontier distance $m_k$, cuts the
-frontier into tasks of consecutive seeds (2 per worker, fewer if that leaves
-any with under 32).
-A task runs one sequential multi-source search, popping entries in
-nondecreasing $d$: it drops stale ones, defers those with $d\ge m_k+32$ (the
-depth cap), hands vertices of degree above 1024 to a parallel loop over their
-out-edges, and otherwise lowers $\dist[y]$ to $d+1$ for each out-neighbor $y$,
-queueing $y$ if that succeeded. When the budget, $\tau=512$ expansions per
-seed, runs out, the rest goes to per-worker buffers: the next frontier. \emph{Exactness:} each
-successful write-min creates one entry, dropped only once its vertex is lowered
-again, so every final value is expanded; at the end every edge $(u,v)$ with $u$
-reached has $\dist[v]\le\dist[u]+1$, and with $\dist[v]\ge h(v)$ this gives
-the BFS distances. \emph{Rounds:} at the start of round $k$ every $v$ with
-$h(v)\le m_k$ is final and the seeds at $m_k$ are always expanded, so $m_k$
-grows and stays at most the eccentricity $e$ of $s$: at most $e+1$ rounds, as
-in (a). The cap also bounds the work: a vertex first gets a value below
-$h(v)+32$, so it is expanded at most 32 times. Tests: (a)--(c) match
-\code{bfs\_seq} at 1--8 workers, for many $\tau$ and caps.
+% ---------------------------------------------------------------------------
+\section{Datasets}
 
-\head{Experimental setup}
-Courant \code{crunchy1}, 2, 5 and 6 are identical: 4 AMD Opteron 6272 sockets, 64 cores (one thread
-each), 8 NUMA nodes, 251\,GB, GCC 11.5 (C++20), Release, \code{-march=native}.
-Graphs from PASGAL~[2] ($n$, $m$): symmetric road networks roadNet-CA
-(1.97M, 5.53M), africa (33.5M, 88.9M), north-america (87.0M, 220M); a directed
-wrap-around $1000\times10^5$ grid (100M, 297M); and the small-diameter
-controls soc-LiveJournal1 (4.85M, 69.0M, directed) and com-orkut (3.07M, 234M, symmetric). The source is the vertex of highest out-degree. \code{bench}
-times one call per run, allocations included. The worker count is set only by \code{PARLAY\_NUM\_THREADS}, one
-process per count, without pinning; the baselines run with 1 worker.
-Warm-up calls for 2\,s precede 5 timed runs (we report the minimum), at 1, 2, 4, 8, 16, 32, 48 and 64 workers (bench at
-\code{d65f463}; reachability sweep at \code{61b9efa}). \emph{Load.} The crunchy hosts are shared; we ran alongside other users' jobs
-instead of waiting them out; each process records \code{other\_cpus}, others' CPU use. Main sweep (crunchy2): two passes in opposite
-orders, 260 processes, \code{other\_cpus} median 0.82, max 9.18, 77 above 2; a
-setting's value is its fastest process with $\code{other\_cpus}\le2$ (every
-setting has one). Others (median, max; processes above 2; noisy settings, baselines included): spread check (crunchy6): 2.28, 4.83, 81 of 108, 10 of 24; slack test (crunchy1): 4.73, 10.94, 76 of 80, 13 of 16;
-$\tau$/cap study (crunchy5): 3.00, 7.64, 213 of 272, 201 of 264;
-reachability sweep (crunchy5): 0.34, 1.31, 0 of 180, none; com-orkut (crunchy2, \code{0a62711}): 3.05, 18.2, 69 of 70, 34 of 35; control study (crunchy5, \code{0a62711}): 2.87, 6.12, 140 of 144, 132 of 136; one-arm study (crunchy1/5/6, \code{0a62711}): 13.8, 38.5, 280 of 298, 182 of 200.
-Each measures its own baselines. \code{bench} sets 1\,ns timer slack (idle wake-up delay); under load the 50\,$\mu$s default had no measurable effect.
+\Cref{tab:datasets} lists the graphs, all from PASGAL~\cite{pasgal}. The
+source is the vertex of highest out-degree. LiveJournal and com-orkut are
+the small-diameter controls.
 
-\head{Results}
-Table~1, Figure~1 (crunchy2); every process passed the checker. A setting's
-processes agree within a few percent below 32 workers and differ by up to
-1.48$\times$ at 48--64 (crunchy6, 5 each), tracking others' CPU use (Spearman
-$+0.41$ at 64) more than NUMA ($+0.24$). (b) is compared with one quiet
-crunchy5 sweep's reachability baselines; on its five graphs \code{reach\_seq} takes 82--92\% of
-\code{bfs\_seq}'s time, which lowers (b)'s speedups by 8--18\%. Like (a),
-\code{reach\_frontier} only breaks even on roadNet-CA (1.02$\times$) and never
-beats \code{reach\_seq} on the grid (0.83$\times$); (b) reaches 5.8--8.7$\times$
-over \code{reach\_seq} (5.1--6.1$\times$ at 64) and 1.8--9.1$\times$
-over the best \code{reach\_frontier}.
-\par\vspace{0.3em}{\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrr@{\quad}rrr@{\quad}rr@{\quad}rrr@{\quad}r@{}}
-\toprule
-& \multicolumn{2}{c}{1 worker (s)} & \multicolumn{2}{c}{best over \code{seq} (workers)}
-& (c) over & \multicolumn{2}{c}{(b), best over} & \multicolumn{3}{c}{rounds at 64} & (c) edges \\
-Graph & \code{seq} & \code{prefetch} & (a) & (c) & \code{prefetch}
-& \code{reach\_seq} & \code{r\_frontier} & (a) & (b) & (c) & at 64 \\
-\midrule
-roadNet-CA     & 0.0829 & 0.0911 & 1.04 (16) & 3.36 (32) & 3.69 (32) & 6.04 (64) & 5.95 & 727 & 40 & 24 & 1.29 \\
-soc-LiveJournal1 & 0.7649 & 0.6127 & 5.60 (64) & 4.97 (48) & 3.98 (48) & 8.70 (48) & 1.94 & 14 & 4 & 3 & 1.30 \\
-com-orkut$^\ast$ & 1.8002 & 1.4309 & 7.04 (48) & 7.94 (64) & 6.31 (64) & 8.73 (48) & 1.87 & 7 & 4 & 4 & 1.19 \\
-africa         & 3.3749 & 2.4139 & 3.05 (32) & 7.97 (32) & 5.70 (32) & 5.77 (48) & 2.48 & 3{,}312 & 119 & 104 & 1.15 \\
-north-america  & 9.7821 & 7.2168 & 4.35 (48) & 9.65 (48) & 7.12 (48) & 6.18 (32) & 1.84 & 4{,}054 & 176 & 128 & 1.14 \\
-grid           & 5.0727 & 5.5685 & 0.85 (16) & 6.79 (64) & 7.45 (64) & 7.58 (48) & 9.09 & 59{,}049 & 1{,}705 & 1{,}846 & 1.03 \\
-\bottomrule
-\end{tabular}\\[0.2em]
-Table 1: crunchy2; (b) (reachability): crunchy5, over its \code{reach\_seq} and best
-\code{reach\_frontier}. (c) edges: over those of (a). $^\ast$crunchy2 at \code{0a62711}, own baselines, all noisy.
-\par}
-\vspace{0.3em}{\centering
-\begin{tikzpicture}
-  \begin{groupplot}[
-      group style={group size=7 by 1, horizontal sep=0.3cm, yticklabels at=edge left},
-      width=0.78in, height=0.56in, scale only axis,
-      xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
-      ymin=0.35, ymax=12, xtick={1,4,16,64}, ytick={0.5,1,2,5,10},
-      yticklabels={0.5,1,2,5,10}, xticklabels={1,4,16,64},
-      tick label style={font=\scriptsize}, label style={font=\scriptsize},
-      title style={font=\scriptsize, yshift=-1ex}, every axis plot/.append
-      style={thick, mark size=1.2pt}, ymajorgrids, grid style={black!10},
+\begin{table}[ht]
+  \centering
+  \caption{Datasets}
+  \label{tab:datasets}
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    Graph & Kind & $n$ & $m$ & $D$ & $m/D$ \\
+    \midrule
+    roadNet-CA       & road, symmetric                         & 1.97M & 5.53M & 727      & 7.6K \\
+    africa           & road, symmetric                         & 33.5M & 88.9M & 3{,}312  & 27K \\
+    north-america    & road, symmetric                         & 87.0M & 220M  & 4{,}054  & 54K \\
+    grid             & directed wrap-around $1000\times10^5$   & 100M  & 297M  & 59{,}049 & 5.0K \\
+    soc-LiveJournal1 & social, directed                        & 4.85M & 69.0M & 14       & 4.9M \\
+    com-orkut        & social, symmetric                       & 3.07M & 234M  & 7        & 33M \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Results}
+
+\Cref{tab:bfs} compares frontier BFS and VGC BFS on crunchy2, a shared 64-core server;
+every run passed the output checker. On the four large-diameter graphs, VGC BFS
+uses 30--32$\times$ fewer rounds and reaches 3.4--9.7$\times$ over
+\code{bfs\_seq}, while frontier BFS stays at 0.85--4.35$\times$.
+\Cref{fig:speedup} shows the speedup at each worker count: frontier BFS stays
+near or below 1$\times$ on roadNet-CA and the grid, while VGC BFS keeps rising
+up to 32--64 workers.
+
+\begin{table}[H]
+  \centering
+  \caption{Frontier BFS vs.\ VGC BFS}
+  \label{tab:bfs}
+  \small\setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & 1 worker & \multicolumn{2}{c}{Best speedup (workers)} &
+    \multicolumn{2}{c}{Rounds} & VGC \\
+    \cmidrule(lr){3-4}\cmidrule(lr){5-6}
+    Graph & \code{seq} (s) & Frontier & VGC & Frontier & VGC & edges \\
+    \midrule
+    roadNet-CA       & 0.0829 & 1.04 (16) & 3.36 (32) & 727      &
+    24        & 1.29 \\
+    soc-LiveJournal1 & 0.7649 & 5.60 (64) & 4.97 (48) & 14       & 3
+    & 1.30 \\
+    com-orkut        & 1.8002 & 7.04 (48) & 7.94 (64) & 7        & 4
+    & 1.19 \\
+    africa           & 3.3749 & 3.05 (32) & 7.97 (32) & 3{,}312  &
+    104       & 1.15 \\
+    north-america    & 9.7821 & 4.35 (48) & 9.65 (48) & 4{,}054  &
+    128       & 1.14 \\
+    grid             & 5.0727 & 0.85 (16) & 6.79 (64) & 59{,}049 &
+    1{,}846   & 1.03 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\pgfplotsset{
+  speedupaxis/.style={
+    xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
+    ymin=0.35, ymax=12, xtick={1,4,16,64}, xticklabels={1,4,16,64},
+    ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    title style={font=\small}, every axis plot/.append style={thick, mark size=1.6pt},
+ymajorgrids, grid style={black!10}}}
+
+\begin{figure}[!t]
+  \centering
+  \begin{tikzpicture}
+    \begin{groupplot}[
+        group style={group name=sp, group size=5 by 1, horizontal sep=0.5cm,
+          yticklabels at=edge left},
+        width=0.98in, height=1.0in, scale only axis, speedupaxis,
       xlabel={workers}]
-    \nextgroupplot[title={roadNet-CA}, ylabel={speedup}]
-    \addplot[impla, mark=*] coordinates {(1,0.48) (2,0.75) (4,0.82) (8,0.99) (16,1.04) (32,0.88) (48,0.69) (64,0.61)};
-    \addplot[implb, mark=square*] coordinates {(1,0.72) (2,1.25) (4,1.94) (8,2.87) (16,4.32) (32,5.83) (48,6.02) (64,6.04)};
-    \addplot[implc, mark=triangle*] coordinates {(1,0.50) (2,0.82) (4,1.31) (8,2.08) (16,2.77) (32,3.36) (48,3.21) (64,3.26)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
-    \nextgroupplot[title={soc-LiveJournal1}]
-    \addplot[impla, mark=*] coordinates {(1,0.54) (2,0.83) (4,1.41) (8,2.48) (16,4.05) (32,5.53) (48,5.24) (64,5.60)};
-    \addplot[implb, mark=square*] coordinates {(1,0.68) (2,0.96) (4,1.68) (8,2.84) (16,4.95) (32,8.26) (48,8.70) (64,5.79)};
-    \addplot[implc, mark=triangle*] coordinates {(1,0.73) (2,0.86) (4,1.23) (8,2.07) (16,2.48) (32,3.55) (48,4.97) (64,4.16)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
-    \nextgroupplot[title={africa}]
-    \addplot[impla, mark=*] coordinates {(1,0.46) (2,0.74) (4,1.10) (8,1.65) (16,2.35) (32,3.05) (48,3.00) (64,2.69)};
-    \addplot[implb, mark=square*] coordinates {(1,0.48) (2,0.74) (4,1.39) (8,2.40) (16,4.25) (32,5.42) (48,5.77) (64,5.33)};
-    \addplot[implc, mark=triangle*] coordinates {(1,0.64) (2,1.13) (4,1.89) (8,3.23) (16,5.25) (32,7.97) (48,5.34) (64,6.81)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
-    \nextgroupplot[title={north-america}]
-    \addplot[impla, mark=*] coordinates {(1,0.41) (2,0.64) (4,1.13) (8,1.85) (16,2.86) (32,4.05) (48,4.35) (64,3.86)};
-    \addplot[implb, mark=square*] coordinates {(1,0.46) (2,0.68) (4,1.31) (8,2.40) (16,4.23) (32,6.18) (48,5.40) (64,5.09)};
-    \addplot[implc, mark=triangle*] coordinates {(1,0.65) (2,0.99) (4,1.96) (8,3.38) (16,5.80) (32,9.06) (48,9.65) (64,8.63)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
-    \nextgroupplot[title={grid}]
-    \addplot[impla, mark=*] coordinates {(1,0.43) (2,0.61) (4,0.68) (8,0.80) (16,0.85) (32,0.75) (48,0.73) (64,0.64)};
-    \addplot[implb, mark=square*] coordinates {(1,0.78) (2,1.31) (4,2.15) (8,3.39) (16,5.25) (32,7.14) (48,7.58) (64,6.10)};
-    \addplot[implc, mark=triangle*] coordinates {(1,0.39) (2,0.65) (4,1.23) (8,2.11) (16,3.60) (32,5.72) (48,6.57) (64,6.79)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
-    \nextgroupplot[title={(c) cap only}, xmax=256, xtick={1,16,256},
-      xticklabels={1,16,256}, xlabel={cap}, every axis plot/.append style={thin}]
-    \addplot[black!45, mark=o] coordinates {(1,0.528) (2,0.795) (4,1.593) (8,2.567) (16,2.200) (32,1.713) (64,1.923) (128,1.011) (256,0.628)};
-    \addplot[gafr, mark=square] coordinates {(1,1.187) (2,2.106) (4,3.145) (8,5.411) (16,5.440) (32,6.049) (64,3.822) (128,3.234) (256,2.784)};
-    \addplot[gna, mark=triangle] coordinates {(1,1.633) (2,2.332) (4,3.525) (8,4.157) (16,6.509) (32,6.784) (64,5.324) (128,5.544) (256,3.478)};
-    \addplot[black, mark=diamond] coordinates {(1,0.762) (2,1.351) (4,2.310) (8,3.539) (16,5.608) (32,6.514) (64,7.192) (128,7.111) (256,6.579)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:256,1);
-    \nextgroupplot[title={(c) $\tau$ only}, xmax=256, xtick={1,16,256},
-      xticklabels={1,16,256}, xlabel={$\tau$}, every axis plot/.append style={thin}]
-    \addplot[black!45, mark=o] coordinates {(1,0.476) (2,0.978) (4,1.514) (8,1.417) (16,1.270) (32,1.553) (64,1.709) (128,1.136) (256,1.078)};
-    \addplot[gafr, mark=square] coordinates {(1,1.479) (2,2.619) (4,3.300) (8,3.610) (16,4.023) (32,3.918) (64,3.651) (128,3.677) (256,3.478)};
-    \addplot[gna, mark=triangle] coordinates {(1,2.209) (2,5.637) (4,5.669) (8,7.004) (16,7.280) (32,5.467) (64,4.648) (128,4.194) (256,3.238)};
-    \addplot[black, mark=diamond] coordinates {(1,0.748) (2,1.393) (4,2.422) (8,3.674) (16,3.211) (32,3.256) (64,3.982) (128,3.379) (256,4.208)};
-    \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:256,1);
-  \end{groupplot}
-\end{tikzpicture}\par
-{\footnotesize Figure 1: speedup against workers, over \code{bfs\_seq} on crunchy2 for (a), (c)
-and over \code{reach\_seq} on crunchy5 for (b): \textcolor{impla}{$\bullet$}~(a), \textcolor{implb}{$\blacksquare$}~(b),
-\textcolor{implc}{$\blacktriangle$}~(c); dashed: $1\times$. Right: (c), 64 workers, one knob only, over the same host's \code{bfs\_seq} (best of 2, noisy): roadNet-CA \textcolor{black!45}{$\circ$}, africa
-\textcolor{gafr}{$\square$}, north-america \textcolor{gna}{$\triangle$}, grid $\diamond$. (c), africa, 48: one process (0.63\,s; crunchy6: 0.38--0.51\,s).}
-\par}\vspace{0.2em}
+      \nextgroupplot[title={roadNet-CA}, ylabel={speedup}]
+      \addplot[impla, mark=*] coordinates {(1,0.48) (2,0.75) (4,0.82) (8,0.99) (16,1.04)
+      (32,0.88) (48,0.69) (64,0.61)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.50) (2,0.82) (4,1.31) (8,2.08)
+      (16,2.77) (32,3.36) (48,3.21) (64,3.26)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={africa}]
+      \addplot[impla, mark=*] coordinates {(1,0.46) (2,0.74) (4,1.10) (8,1.65) (16,2.35)
+      (32,3.05) (48,3.00) (64,2.69)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.64) (2,1.13) (4,1.89) (8,3.23)
+      (16,5.25) (32,7.97) (48,5.34) (64,6.81)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={north-america}]
+      \addplot[impla, mark=*] coordinates {(1,0.41) (2,0.64) (4,1.13) (8,1.85) (16,2.86)
+      (32,4.05) (48,4.35) (64,3.86)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.65) (2,0.99) (4,1.96) (8,3.38)
+      (16,5.80) (32,9.06) (48,9.65) (64,8.63)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={grid}]
+      \addplot[impla, mark=*] coordinates {(1,0.43) (2,0.61) (4,0.68) (8,0.80) (16,0.85)
+      (32,0.75) (48,0.73) (64,0.64)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.39) (2,0.65) (4,1.23) (8,2.11)
+      (16,3.60) (32,5.72) (48,6.57) (64,6.79)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={LiveJournal},
+        legend to name=speeduplegend, legend columns=3,
+      legend style={font=\small, draw=none, /tikz/every even column/.append style={column sep=1em}}]
+      \addplot[impla, mark=*] coordinates {(1,0.54) (2,0.83) (4,1.41) (8,2.48) (16,4.05)
+      (32,5.53) (48,5.24) (64,5.60)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.73) (2,0.86) (4,1.23) (8,2.07)
+      (16,2.48) (32,3.55) (48,4.97) (64,4.16)};
+      \addplot[black!50, dashed] coordinates {(1,1) (64,1)};
+      \legend{Frontier BFS, VGC BFS, sequential}
+    \end{groupplot}
+  \end{tikzpicture}\\[0.3em]
+  \pgfplotslegendfromname{speeduplegend}
+  \caption{Speedup over \code{bfs\_seq} by worker count}
+  \label{fig:speedup}
+\end{figure}
 
-\head{Analysis}
-\emph{(a) is bounded by its rounds.} It examines the edges
-\code{bfs\_seq} does, in $D$ rounds; at 1 worker its prefix sum,
-buffer and \code{filter} make it 1.7--2.4$\times$ slower than \code{bfs\_seq}.
-A grid level is 86\,$\mu$s of \code{bfs\_seq}'s work; (a) averages
-101\,$\mu$s per round at its best (16 workers). Its best speedup follows $m$ per level, not $D$: 5.0K, 7.6K, 27K,
-54K, 4.9M and 33M (grid, roadNet-CA, africa, north-america, LiveJournal, com-orkut) give
-0.85, 1.04, 3.05, 4.35, 5.60 and 7.04$\times$.
-\emph{(c) trades a little work for far fewer rounds.} The depth cap of 32
-levels cuts the rounds 30--32$\times$ on the large-diameter graphs,
-for 3\% (grid), 14--15\% (north-america, africa) and 29\% (roadNet-CA) more
-edge visits at 64 workers. Its best over worker counts is 6.8--9.7$\times$ over \code{bfs\_seq} (6.8--8.6$\times$ at 64) and 5.70--7.45$\times$ over
-\code{bfs\_seq\_prefetch} on africa, north-america and the grid, and 3.4$\times$ over \code{bfs\_seq} on roadNet-CA. The controls have 14 and 7 levels, few rounds to save:
-(a) wins on LiveJournal, and on com-orkut they tie at 48 workers (7.04, 6.99$\times$); (c)'s
-7.94 vs.\ 5.40$\times$ at 64 is within the spread.
+\Cref{fig:onearm} runs VGC BFS on the four large-diameter graphs at 64 workers
+with one knob turned off. The cap alone peaks at caps 8--64, while the best
+$\tau$ alone reaches only 0.66--0.98 of the default's speedup.
 
-\head{Choice of $\tau$ and the depth cap}
-A search in (c) stops at whichever binds first: $\tau$ limits how much it
-expands, the cap how far past the round's smallest level $m_k$ it runs. At
-the default ($\tau=512$, cap 32) the cap stops 71k--3.8M entries at 1 worker,
-$\tau$ 48--95, so we ran each knob alone: $\tau$ only (cap off,
-$\tau=1..16384$) and cap only ($\tau$ off, caps $1..256$), on the four
-large-diameter graphs (north-america on crunchy1, the grid on crunchy5,
-africa and roadNet-CA on crunchy6, \code{0a62711}), each against the default
-and \code{bfs\_seq} on the same host. At 1 worker cap 32 alone reproduces the default on all four (rounds
-0.96--1.00$\times$, edges 1.00$\times$); $\tau\approx32$ alone does on
-africa, north-america and roadNet-CA (rounds 0.95--1.00$\times$, edges
-0.99--1.01$\times$) but not on the grid, where every $\tau$ from 4 to 512
-examines 1.4--1.7$\times$ the default's edges; $\tau=1$ and cap 1 are both
-one level per round. At 64 workers (Figure~1, right) the best $\tau$ alone
-reaches 0.66--0.98 of the default's speedup; the cap alone peaks at 8--64
-(32 on africa and north-america, 64 on the grid, 8 on roadNet-CA); on
-crunchy6 identical work (cap 32 alone vs.\ the default) differed by up to
-1.6$\times$, so smaller gaps there are noise. One cap fits all four
-graphs; $\tau$ alone fits only the road maps. Our explanation: $\tau$ is a
-budget shared by a task's seeds that bounds a round's work, not the distance
-from $m_k$, so a search can still run far ahead and write long tentative
-distances that are later lowered and re-expanded; the cap bounds exactly
-that. On the controls
-(7--14 levels) caps from 8--16 act like none; (b) needs none.
+\pgfplotsset{
+  onearmaxis/.style={
+    xmode=log, log basis x=2, ymode=log, xmin=1, xmax=256, ymin=0.35, ymax=12,
+    xtick={1,4,16,64,256}, xticklabels={1,4,16,64,256},
+    ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    title style={font=\small}, every axis plot/.append style={thick, mark size=1.6pt},
+ymajorgrids, grid style={black!10}}}
 
-\head{Conclusion}
-On large-diameter graphs rounds, not work, limit frontier BFS. VGC BFS cuts them about 32$\times$ for 3--15\%
-more edge visits on africa, north-america and the grid (best 6.8--9.7$\times$) and 29\% on roadNet-CA (3.4$\times$); on the small-diameter controls it
-gives no clear gain. Its knob is the depth cap: one cap, 32, fits all four large-diameter
-graphs; $\tau$ alone fits only the road maps.
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{groupplot}[
+        group style={group size=2 by 1, horizontal sep=1.2cm},
+      width=2.6in, height=1.25in, scale only axis, onearmaxis]
+      \nextgroupplot[title={$\tau$ only}, xlabel={$\tau$},
+      ylabel={speedup over \code{bfs\_seq}}]
+      \addplot[black!45, mark=o] coordinates {(1,0.476) (2,0.978) (4,1.514) (8,1.417)
+      (16,1.270) (32,1.553) (64,1.709) (128,1.136) (256,1.078)};
+      \addplot[gafr, mark=square] coordinates {(1,1.479) (2,2.619) (4,3.300) (8,3.610)
+      (16,4.023) (32,3.918) (64,3.651) (128,3.677) (256,3.478)};
+      \addplot[gna, mark=triangle] coordinates {(1,2.209) (2,5.637) (4,5.669) (8,7.004)
+      (16,7.280) (32,5.467) (64,4.648) (128,4.194) (256,3.238)};
+      \addplot[black, mark=diamond] coordinates {(1,0.748) (2,1.393) (4,2.422) (8,3.674)
+      (16,3.211) (32,3.256) (64,3.982) (128,3.379) (256,4.208)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:256,1);
+      \nextgroupplot[title={Depth cap only}, xlabel={depth cap},
+        legend to name=onearmlegend, legend columns=5,
+      legend style={font=\small, draw=none, /tikz/every even column/.append style={column sep=1em}}]
+      \addplot[black!45, mark=o] coordinates {(1,0.528) (2,0.795) (4,1.593) (8,2.567)
+      (16,2.200) (32,1.713) (64,1.923) (128,1.011) (256,0.628)};
+      \addplot[gafr, mark=square] coordinates {(1,1.187) (2,2.106) (4,3.145) (8,5.411)
+      (16,5.440) (32,6.049) (64,3.822) (128,3.234) (256,2.784)};
+      \addplot[gna, mark=triangle] coordinates {(1,1.633) (2,2.332) (4,3.525) (8,4.157)
+      (16,6.509) (32,6.784) (64,5.324) (128,5.544) (256,3.478)};
+      \addplot[black, mark=diamond] coordinates {(1,0.762) (2,1.351) (4,2.310) (8,3.539)
+      (16,5.608) (32,6.514) (64,7.192) (128,7.111) (256,6.579)};
+      \addplot[black!50, dashed] coordinates {(1,1) (256,1)};
+      \legend{roadNet-CA, africa, north-america, grid, sequential}
+    \end{groupplot}
+  \end{tikzpicture}\\[0.3em]
+  \pgfplotslegendfromname{onearmlegend}
+  \caption{VGC BFS with one knob only at 64 workers}
+  \label{fig:onearm}
+\end{figure}
 
-{\footnotesize
-\head{References}
-[1]~L.~Wang, X.~Dong, Y.~Gu, Y.~Sun. Parallel Strong
-Connectivity Based on Faster Reachability. SIGMOD 2023.
-[2]~X.~Dong, Y.~Gu, Y.~Sun, L.~Wang. PASGAL: Parallel And
-Scalable Graph Algorithm Library. SPAA 2024.
-[3]~S.~Westrick, M.~Fluet, M.~Rainey, U.~A.~Acar. Automatic
-Parallelism Management. POPL 2024.
-\par}
+
+% ---------------------------------------------------------------------------
+\section{Analysis}
+
+
+\paragraph{Frontier BFS is bounded by its rounds.} It examines the same edges as
+\code{bfs\_seq}, in $D$ rounds. At 1 worker its prefix sum, buffer and
+\code{filter} make it 1.7--2.4$\times$ slower than \code{bfs\_seq}. A grid
+level is 86\,$\mu$s of \code{bfs\_seq}'s work, while frontier BFS averages
+101\,$\mu$s per round at its best. Its best speedup follows the
+edges per level $m/D$ in \cref{tab:datasets}, not $D$.
+
+\paragraph{VGC BFS trades a little work for far fewer rounds.} The depth cap of
+32 levels cuts the rounds 30--32$\times$ on the large-diameter graphs, for
+more edge visits at 64 workers: 3\% on the grid, 14--15\% on north-america
+and africa, and 29\% on roadNet-CA. On africa, north-america and the grid,
+VGC BFS's best over worker counts is 6.8--9.7$\times$ over \code{bfs\_seq}.
+On roadNet-CA it is 3.4$\times$.
+
+\paragraph{The controls have few rounds to save.} They have 14 and 7 levels.
+Frontier BFS wins on LiveJournal, and on com-orkut the two tie at 48
+workers; VGC BFS's 7.94 against 5.40$\times$ at 64 workers is within the
+spread.
+
+\paragraph{One depth cap fits all graphs; $\tau$ alone does not.} $\tau$
+bounds a round's work, not how far a search runs ahead, so only the cap
+limits the repeated expansions, and one cap, 32, works on all four graphs.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+On large-diameter graphs, rounds, not work, limit frontier BFS. VGC BFS cuts
+them about 32$\times$ for 3--15\% more edge visits on africa, north-america
+and the grid and 29\% more on roadNet-CA, reaching up to 9.7$\times$ over
+\code{bfs\_seq}. On the small-diameter controls it gives no clear gain. Its
+knob is the depth cap: one cap, 32, fits all four large-diameter graphs;
+$\tau$ alone fits only the road maps.
+
+% ---------------------------------------------------------------------------
+{\small\setlength{\itemsep}{0pt}\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+  \bibitem{wang23} L.~Wang, X.~Dong, Y.~Gu, and Y.~Sun. Parallel strong
+  connectivity based on faster reachability. In \emph{SIGMOD}, 2023.
+  \bibitem{pasgal} X.~Dong, Y.~Gu, Y.~Sun, and L.~Wang. PASGAL: Parallel and
+  scalable graph algorithm library. In \emph{SPAA}, 2024.
+  \bibitem{westrick24} S.~Westrick, M.~Fluet, M.~Rainey, and U.~A.~Acar.
+  Automatic parallelism management. In \emph{POPL}, 2024.
+\end{thebibliography}}
 
 \end{document}
