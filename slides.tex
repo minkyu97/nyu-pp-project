@@ -110,8 +110,8 @@
 \begin{frame}[plain]
   \titlepage
   \note{
-    \textbf{(8 s)} Hi, I'm Minkyu. My project makes parallel BFS pay off on
-    graphs with a large diameter, like road networks.
+    Hi, I'm Minkyu. My project makes parallel BFS pay off on graphs with a
+    large diameter, like road networks.
   }
 \end{frame}
 
@@ -203,21 +203,13 @@
     \end{column}
   \end{columns}
   \note{
-    \textbf{(50 s)} The input is a directed graph in CSR form, an offsets
-    array into one edges array, and a source s. The output is dist, the hop
-    distance of every vertex, minus one if it is unreachable, or for
-    reachability just a 0/1 flag per vertex. The parallel BFS from lecture,
-    drawn on that same graph, takes one frontier per round, and every round
-    ends in a barrier; vertex 5 is never reached. That is O(n plus m) work
-    but O(D log n) span over D rounds, and on such graphs parallel BFS can
-    lose to sequential BFS, as PASGAL, SPAA 2024, reports. D here runs from
-    7 to 59 thousand. The table is sorted by the diameter D, but
-    the last column, the frontier BFS's best speedup, does not follow it:
-    roadNet has a smaller D than africa, yet frontier BFS only breaks even
-    there. What it follows is the edges per level. The grid and roadNet have
-    five to eight thousand, and frontier BFS never really beats sequential;
-    the others, with tens of thousands to millions, reach 3 to 7 times. So the goal: beat sequential
-    BFS on the road networks and the grid, with 64 workers.
+    Input: a directed graph in CSR, offsets into edges, and a source s.
+    Output: dist, hops from s, minus one if unreachable; for reachability a
+    0/1 flag. Frontier BFS: one frontier per round, a barrier between rounds;
+    O(n+m) work, O(D log n) span. The table is sorted by D, but frontier BFS's
+    best speedup follows edges per level, not D: the grid and roadNet have 5
+    to 8 thousand and only break even; the others reach 3 to 7 times. Goal:
+    beat sequential BFS on roads and the grid at 64 workers.
   }
 \end{frame}
 
@@ -281,19 +273,12 @@
     \end{scope}
   \end{tikzpicture}
   \note{
-    \textbf{(40 s)} This is a slice from the middle of a search on a long,
-    wide graph: the left column is the current frontier, three vertices.
-    The frontier BFS advances one column per round, so it pays sixteen
-    barriers for three vertices each. With vertical granularity control,
-    each frontier vertex runs a small sequential search for up to tau
-    vertices, here four, and hands what is left to the next frontier. The
-    three searches run in parallel in the same round, so the frontier is
-    just as wide, but each round does four times the work and there are
-    four times fewer barriers. That is the m over D column from before: VGC
-    raises the work per round. Tau is like a base-case size, set by hand, as in Wang et al.,
-    SIGMOD 2023, and PASGAL, SPAA 2024.
-    If someone asks about a single path: there both methods are sequential;
-    VGC only saves barriers.
+    Frontier BFS: one column per round, 16 barriers for 3 vertices each.
+    VGC: each frontier vertex runs a sequential search of up to tau vertices,
+    here 4, and passes the rest on. Same width, 4 times the work per round,
+    4 times fewer barriers. Tau is a hand-set base-case size (Wang et al.
+    SIGMOD'23, PASGAL SPAA'24). Q\&A: on a single path both stay
+    sequential; VGC only saves barriers.
   }
 \end{frame}
 
@@ -359,7 +344,7 @@
         \node[lab, anchor=north, align=center] at (2,-1.25)
           {\textbf{$\tau$: how much}};
         \end{scope}
-        % cap: how far (cap = 2 here)
+        % cap: how far (cap = 3 here)
         \begin{scope}[xshift=3.9cm, visible on=<4->]
           \foreach \c/\l in {0/$m_k$, 1/$+1$, 2/$+2$, 3/$+3$} {
             \node[lab, color=muted] at (\c,-0.9) {\l};
@@ -378,23 +363,14 @@
     \end{column}
   \end{columns}
   \note{
-    \textbf{(40 s)} Three parallel versions, three sequential baselines, and a
-    checker, on the next slide. (b), VGC reachability, claims
-    each vertex once, so it does no extra work. (c), VGC BFS, is harder,
-    because it needs the shortest distance: a search can reach a vertex by a
-    path that is too long. Here x first gets 14; another search lowers it to
-    11 with a write-min, and x is expanded again. That is VGC's extra work.
-    Below are the two knobs. On the left, tau, how much: one search expands
-    at most tau vertices, here four, numbered one to four; what is still in
-    its queue goes to the next frontier. Both (b) and (c) use it; we run
-    tau 512. On the
-    right, the depth cap, how far: a search expands only levels below m k
-    plus cap, where m k is the round's smallest level. Here the cap is three:
-    this search still has budget left, but the vertex at m k plus three is
-    deferred to the next round. With cap one, that is one level per round,
-    the frontier BFS. Only (c) uses the cap, because only (c) writes tentative
-    distances that can be too long, like the 14 above; we run it with
-    cap 32, and the distances are still exact.
+    Three parallel versions, three sequential baselines, a checker. (b) VGC
+    reachability claims each vertex once: no extra work. (c) VGC BFS needs
+    shortest distances: x first gets 14 by a long path; another search lowers
+    it to 11 with write-min and re-expands x. That is the extra work. Two
+    knobs. Tau, how much: at most tau vertices per search, the rest to the
+    next frontier; (b) and (c), tau 512. Depth cap, how far: only levels below
+    m k plus cap; here cap 3 defers the vertex at m k plus 3 though budget is
+    left. Cap 1 is frontier BFS. Only (c) needs it; we use 32, still exact.
   }
 \end{frame}
 
@@ -439,17 +415,12 @@
     \end{scope}
   \end{tikzpicture}
   \note{
-    The checker does not run a second BFS. It checks three invariants. One:
-    the source is at 0. Two: for every edge out of a reached vertex, the
-    target is reached and at most one level further; so no distance is too
-    large and nothing reachable is left out. Three: every other reached
-    vertex has an in-edge from a vertex exactly one level closer; so every
-    distance is the length of a real path and none is too small. Together
-    they prove the distances are exactly the BFS distances. Two and three
-    are checked in one parallel pass over the edges, O(n plus m). In the
-    benchmark the first run of each setting is checked this way and every
-    later run is compared with it; reachability flags are compared with the
-    sequential BFS.
+    No second BFS, three invariants. One: the source is at 0. Two: every edge
+    from a reached vertex goes at most one level further, so nothing is too
+    large or missed. Three: every other reached vertex has an in-edge from one
+    level closer, so nothing is too small. Together: exact BFS distances, in
+    one parallel O(n+m) pass. Bench checks each setting's first run this way
+    and compares the rest with it; reachability against sequential BFS.
   }
 \end{frame}
 
@@ -494,18 +465,13 @@
   VGC: $\tau=512$; VGC BFS also depth cap 32
   \end{tabular}\par}
   \note{
-    \textbf{(60 s)} Speedup at 64 workers; the line at one is sequential,
-    and bars below it are slower. Blue, the frontier BFS: on the grid, with
-    fifty-nine thousand rounds, it is 0.6 here and never above 0.85 at any
-    worker count. Green, VGC BFS: 6.8 on africa, 8.6 on north-america, 6.8
-    on the grid. Under each graph are the rounds: about 32 times fewer, and
-    that is the depth cap of 32. On LiveJournal, with only 14 rounds, the
-    frontier BFS wins, 5.6 against 4.2; on com-orkut they
-    tie at 48 workers, 7.0 each; its 64-worker gap is within the spread. The pink and orange bars are
-    reachability, against a sequential reachability on a quieter, identical
-    machine: VGC reachability gets 5 to 6. Each bar is the best of five checked
-    runs, from the fastest clean process. On the shared machine, runs at 64
-    workers vary by up to 1.5 times.
+    Speedup at 64 workers; below 1 is slower than sequential. Frontier BFS
+    (blue): 0.6 on the grid, never above 0.85. VGC BFS (green): 6.8 on
+    africa, 8.6 on north-america, 6.8 on the grid, with about 32 times fewer
+    rounds, the depth cap. LiveJournal, 14 rounds: frontier wins, 5.6 against
+    4.2; com-orkut ties, 7.0 each at 48 workers. Reachability (pink, orange),
+    over sequential reachability on a quiet identical host: VGC 5 to 6. Best
+    of 5 checked runs; 64-worker runs vary by up to 1.5 times.
   }
 \end{frame}
 
@@ -605,7 +571,7 @@ cap    road   afr    na     grid
     At 1 worker, tau 32 alone gives the same rounds and edges per m as cap 32
     on africa, 104 and 0.94, on north-america, 122 against 128 and 1.01, and
     on roadNet, 24 and 1.08. On the grid no tau matches the cap:
-    from tau 4 up it examines 1.4 to 1.7 times the default's edges. At 64 workers, tau alone at best
+    every plotted tau from 4 to 256 examines 1.4 to 1.7 times the default's edges. At 64 workers, tau alone at best
     reaches 0.66 to 0.98 of the default's speedup on the same host, which
     is 2.3 on roadNet, 6.1 on africa, 7.4 on north-america and 5.9 on the
     grid; north-america comes closest, at tau 16. So one cap, 32, fits all
@@ -687,26 +653,18 @@ cap    road   afr    na     grid
     \end{groupplot}
   \end{tikzpicture}
   \note{
-    \textbf{(45 s)} A search stops at the budget tau or at the depth cap,
-    whichever comes first. On these sparse graphs the cap comes first: it
-    stops tens of thousands to millions of entries, the budget under a
-    hundred: at tau 512 it stops 90 thousand to 3.4 million entries per BFS
-    at 64 workers, the budget only 48 to 95. So with the cap on, tau hardly
-    ever binds\iftauonly; on the left the cap is off and only tau limits the
-    search.
-    \slidesixnote{}
-    \slidesixlargetau{}\else, and
-    on the left tau barely changes the time.\fi{} On the right, the cap
-    matters a lot. Cap 1, one level per round, is 3.5 to 10
-    times slower. No cap gives few rounds, but up to 6 times the edges from
-    re-expansions: 2 to 3 times slower. On these four graphs the best cap
-    is between 8 and 64, and 32 is within 12 percent of it. On the social
-    graphs, with 7 to 14 levels, the cap hardly matters.
-    \iftauonly Each panel is over bfs\_seq measured on the same host and
-    commit as its runs; each point is the fastest process, and all 64-worker
-    points ran under other users' load.\else The host was heavily loaded:
-    one process per point, the default is the mean of two, and only trends
-    beyond 1.5 times count.\fi
+    \iftauonly A search stops at tau or the cap, whichever comes first; with
+    the cap on, the cap stops 90 thousand to 3.4 million entries, tau only 48
+    to 95. So on the left the cap is off. At 1 worker tau 32 matches cap 32's
+    rounds and edges on the road maps, but on the grid every tau from 4 to 256
+    does 1.4 to 1.7 times the edges. At 64 workers tau alone reaches at best
+    0.66 to 0.98 of the default's speedup; at tau 16384 it takes 2.2 to 6.4
+    times as long. Right: tau 512, cap varied. Cap 1 is 3.2 to 10 times slower
+    than cap 32; the best caps are 8 to 64, and cap 32 reaches 84 to 94
+    percent of each. On the social graphs, 7 to 14 levels, the cap hardly
+    matters. All speedups over the same host's bfs\_seq, under load.\else
+    With the cap on, tau barely matters; on the right the cap matters a lot.
+    The host was heavily loaded: only trends beyond 1.5 times count.\fi
   }
 \end{frame}
 
@@ -725,21 +683,14 @@ cap    road   afr    na     grid
     \fi
   \end{itemize}
   \note{
-    \textbf{(30 s)} To sum up. On large-diameter graphs, rounds, not work,
-    decide the time: the frontier BFS never beats sequential on the grid,
-    0.85 at best, with 59 thousand rounds.
-    VGC BFS cuts the rounds about 32 times for 3 to 15 percent more edge
-    visits, 6.8 to 8.6 times over sequential at 64 workers on africa,
-    north-america and the grid, 4.9 to 7.5 times over the prefetching
-    baseline; on roadNet it pays 29 percent for 3.3 times. On
-    small-diameter graphs it gives no clear gain over the frontier BFS: the
-    frontier BFS wins on LiveJournal, 5.6 against 4.2, and they tie on
-    com-orkut, 7.0 each at 48 workers. \iftauonly And one depth cap, 32,
-    fits all four large-diameter graphs, within 12 percent of the best;
-    tau alone does not, and on the grid no tau matches it.\else And with
-    the cap on, tau barely matters; the best cap is 8 to 64, and 32 is
-    within 12 percent of it on the large-diameter graphs, so the cap is what
-    we tune.\fi
+    Rounds, not work, decide the time: frontier BFS never beats sequential on
+    the grid, 0.85 at best. VGC BFS: about 32 times fewer rounds for 3 to 15
+    percent more edges, 6.8 to 8.6 times at 64 workers on africa,
+    north-america and the grid, 4.9 to 7.5 over prefetch; roadNet 3.3 for 29
+    percent. Small diameters: no clear gain (LiveJournal 5.6 against 4.2,
+    com-orkut tied at 7.0). \iftauonly One cap, 32, fits all four large
+    graphs; tau alone does not.\else With the cap on, tau barely matters;
+    the cap is what we tune.\fi
   }
 \end{frame}
 
@@ -763,7 +714,7 @@ cap    road   afr    na     grid
       {\small\color{nyulight}\code{github.com/minkyu97/nyu-pp-project}};
   \end{tikzpicture}
   \note{
-    \textbf{(5 s)} Thank you, happy to take questions.
+    Thank you; happy to take questions.
   }
 \end{frame}
 
@@ -789,15 +740,17 @@ cap    road   afr    na     grid
       clean process; reachability 0.34 / 1.31 / 0 of 180;
       $\tau$/cap study 3.00 / 7.64 / 213 of 272; com-orkut
       (\code{0a62711}) 3.05 / 18.2 / 69 of 70; control study
-      (\code{0a62711}) 2.87 / 6.12 / 140 of 144.
+      (\code{0a62711}) 2.87 / 6.12 / 140 of 144; one-arm study
+      (\code{0a62711}) 13.8 / 38.5 / 280 of 298.
     \item Spread (5 processes per setting): up to 1.48$\times$ at
       64 workers; correlates with others' CPU use (Spearman $+0.41$) more
       than NUMA placement ($+0.24$), at 64 workers.
     \item \code{reach\_seq} takes 82--92\% of \code{bfs\_seq}'s time, so (b)
       over \code{reach\_seq} is 8--18\% lower than over \code{bfs\_seq}.
-    \item $\tau$/cap study: each curve over the mean of the 2 default
-      processes; africa's high-$\tau$ points (up to 1.69$\times$) may reflect
-      an unusually fast default.
+    \item Slide 6, left: one-arm study (\code{0a62711}), $\tau$ alone with
+      the cap off, each graph on one host, over that host's \code{bfs\_seq};
+      fastest of 2 processes per point. Right: cap at $\tau=512$
+      (\code{d65f463}), over that study's own \code{bfs\_seq}.
   \end{itemize}
 \end{frame}
 
