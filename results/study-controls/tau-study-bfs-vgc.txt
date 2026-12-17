@@ -1,0 +1,46 @@
+bfs-vgc by tau at [1, 64] workers: time, rounds, edges_examined / m
+  soc-LiveJournal1      1 workers  depth=32, tau=16                1.1220s  best of 1  rounds       4  edges/m   1.051  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=32                1.1923s  best of 1  rounds       4  edges/m   1.110  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=64                1.1473s  best of 1  rounds       3  edges/m   1.149  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=128               1.0562s  best of 1  rounds       3  edges/m   1.059  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=256               1.0204s  best of 1  rounds       3  edges/m   1.070  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=512               1.0397s  best of 2  rounds       3  edges/m   1.074  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=1024              1.0554s  best of 1  rounds       3  edges/m   1.074  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=2048              1.0416s  best of 1  rounds       3  edges/m   1.074  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=4096              1.0481s  best of 1  rounds       3  edges/m   1.074  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=8192              1.0574s  best of 1  rounds       3  edges/m   1.074  NOISY
+  soc-LiveJournal1      1 workers  depth=32, tau=16384             0.9990s  best of 1  rounds       3  edges/m   1.074  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=16                0.1464s  best of 1  rounds       4  edges/m   1.207  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=32                0.1372s  best of 1  rounds       4  edges/m   1.157  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=64                0.2377s  best of 1  rounds       4  edges/m   1.200  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=128               0.1516s  best of 1  rounds       4  edges/m   1.206  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=256               0.1887s  best of 1  rounds       3  edges/m   1.198  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=512               0.2288s  best of 2  rounds       3  edges/m   1.254  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=1024              0.2153s  best of 1  rounds       3  edges/m   1.315  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=2048              0.1659s  best of 1  rounds       3  edges/m   1.238  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=4096              0.1587s  best of 1  rounds       3  edges/m   1.310  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=8192              0.1829s  best of 1  rounds       3  edges/m   1.256  NOISY
+  soc-LiveJournal1     64 workers  depth=32, tau=16384             0.2020s  best of 1  rounds       3  edges/m   1.338  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=16                2.1596s  best of 1  rounds       4  edges/m   1.037  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=32                2.8521s  best of 1  rounds       4  edges/m   1.061  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=64                2.3089s  best of 1  rounds       4  edges/m   1.123  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=128               2.3620s  best of 1  rounds       4  edges/m   1.178  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=256               2.3024s  best of 1  rounds       4  edges/m   1.187
+  com-orkut_sym         1 workers  depth=32, tau=512               2.3146s  best of 2  rounds       4  edges/m   1.187  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=1024              2.3018s  best of 1  rounds       4  edges/m   1.187  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=2048              2.3433s  best of 1  rounds       4  edges/m   1.187  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=4096              2.3410s  best of 1  rounds       4  edges/m   1.187  NOISY
+  com-orkut_sym         1 workers  depth=32, tau=8192              2.3167s  best of 1  rounds       4  edges/m   1.187
+  com-orkut_sym         1 workers  depth=32, tau=16384             2.3078s  best of 1  rounds       4  edges/m   1.187  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=16                0.3056s  best of 1  rounds       4  edges/m   1.065  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=32                0.3740s  best of 1  rounds       4  edges/m   1.045  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=64                0.2597s  best of 1  rounds       4  edges/m   1.086  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=128               0.2662s  best of 1  rounds       4  edges/m   1.144  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=256               0.2963s  best of 1  rounds       4  edges/m   1.189  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=512               0.2814s  best of 2  rounds       4  edges/m   1.189  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=1024              0.2718s  best of 1  rounds       4  edges/m   1.202  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=2048              0.2943s  best of 1  rounds       4  edges/m   1.195  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=4096              0.2705s  best of 1  rounds       4  edges/m   1.191  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=8192              0.3114s  best of 1  rounds       4  edges/m   1.189  NOISY
+  com-orkut_sym        64 workers  depth=32, tau=16384             0.2338s  best of 1  rounds       4  edges/m   1.172  NOISY
+wrote results/study-controls/tau-study-bfs-vgc.pdf

@@ -1,0 +1,341 @@
+# sweep cxx20-study-seq1-crunchy5
+# host crunchy5.cims.nyu.edu  rev d65f463  bench /scratch/ml10160/vgc-work/main/build/release/bench
+# started 2026-12-12T23:30:58Z
+# impls: seq seq-prefetch
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/north-america_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+# threads: 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: (none)
+# runs: 8
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  18:30:58 up 5 days, 20:56,  2 users,  load average: 4.80, 4.33, 3.85
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1283016 tb97      30  10 7026812   4.8g 250792 R 126.6   1.9 457:13.43 julia
+#   1263076 tb97      30  10   12.1g   9.7g 253444 R  99.1   3.9 622:51.29 julia
+#      2461 root      20   0  664760  51636  23036 S  10.1   0.0 936:27.26 BESClient
+#   1334785 ml10160   20   0  235556   5472   3996 R   7.3   0.0   0:00.24 top
+#        17 root      20   0       0      0      0 I   0.9   0.0   8:06.67 rcu_preempt
+#      2066 root      20   0 2367952 426508 138732 S   0.9   0.2 263:11.16 pmd
+# NOTE: 1-minute load average is 4.80 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl seq graph roadNet-CA_sym threads 1 start 2026-12-12T23:31:00Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 4.80 4.33 3.85 4/1441 1334798
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.042628s
+source 560701
+source_degree 12
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.089083s
+warmup_run 0.083824s
+warmup_run 0.084683s
+warmup_run 0.084922s
+warmup_run 0.090959s
+warmup_run 0.100093s
+warmup_run 0.099213s
+warmup_run 0.125354s
+warmup_run 0.137521s
+warmup_run 0.126715s
+warmup_run 0.119787s
+warmup_run 0.097533s
+warmup_run 0.097934s
+warmup_run 0.094204s
+warmup_run 0.084679s
+warmup_run 0.085504s
+warmup_run 0.085274s
+warmup_run 0.102939s
+warmup_run 0.098132s
+warmup_run 0.101473s
+warmup_run 0.100766s
+==== END WARMUP ====
+time 0.096546s
+time 0.096251s
+time 0.096258s
+time 0.097998s
+time 0.096984s
+
+average 0.096808s
+minimum 0.096251s
+maximum 0.097998s
+std dev 0.000729s
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.134249s
+==== wall 2.841s  bench cpu 2.79s  other cpus 4.39
+
+==== run: impl seq-prefetch graph roadNet-CA_sym threads 1 start 2026-12-12T23:31:03Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl seq-prefetch --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 4.90 4.36 3.86 7/1406 1334823
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.042387s
+source 560701
+source_degree 12
+source_rule max-degree
+impl seq-prefetch
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.098319s
+warmup_run 0.099066s
+warmup_run 0.091193s
+warmup_run 0.091131s
+warmup_run 0.100695s
+warmup_run 0.098824s
+warmup_run 0.098165s
+warmup_run 0.096072s
+warmup_run 0.100209s
+warmup_run 0.096255s
+warmup_run 0.097449s
+warmup_run 0.091643s
+warmup_run 0.094288s
+warmup_run 0.093870s
+warmup_run 0.096385s
+warmup_run 0.096692s
+warmup_run 0.095328s
+warmup_run 0.094672s
+warmup_run 0.101649s
+warmup_run 0.095890s
+warmup_run 0.136454s
+==== END WARMUP ====
+time 0.093713s
+time 0.093230s
+time 0.093228s
+time 0.092208s
+time 0.091575s
+
+average 0.092791s
+minimum 0.091575s
+maximum 0.093713s
+std dev 0.000873s
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.128122s
+==== wall 2.764s  bench cpu 2.72s  other cpus 3.84
+
+==== run: impl seq graph africa_sym threads 1 start 2026-12-12T23:31:06Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/africa_sym.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 4.90 4.36 3.86 5/1408 1334858
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+load_time 0.661183s
+source 17578638
+source_degree 14
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 5.219460s
+==== END WARMUP ====
+time 4.001994s
+time 3.589616s
+time 3.765602s
+time 3.717553s
+time 3.612850s
+
+average 3.737523s
+minimum 3.589616s
+maximum 4.001994s
+std dev 0.164736s
+reached 30471368
+levels 3312
+edges_traversed 81676768
+check ok
+check_time 5.373353s
+==== wall 30.552s  bench cpu 30.24s  other cpus 4.02
+
+==== run: impl seq-prefetch graph africa_sym threads 1 start 2026-12-12T23:31:36Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/africa_sym.bin --impl seq-prefetch --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 5.14 4.46 3.91 7/1407 1334941
+graph /scratch/ml10160/vgc-data/africa_sym.bin
+n 33493259
+m 88929770
+load_time 0.693707s
+source 17578638
+source_degree 14
+source_rule max-degree
+impl seq-prefetch
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 3.405586s
+==== END WARMUP ====
+time 3.044409s
+time 2.597000s
+time 2.558693s
+time 2.529406s
+time 2.478570s
+
+average 2.641615s
+minimum 2.478570s
+maximum 3.044409s
+std dev 0.229284s
+reached 30471368
+levels 3312
+edges_traversed 81676768
+check ok
+check_time 5.625717s
+==== wall 23.584s  bench cpu 23.33s  other cpus 3.76
+
+==== run: impl seq graph north-america_sym threads 1 start 2026-12-12T23:32:00Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/north-america_sym.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 5.06 4.50 3.94 5/1406 1335175
+graph /scratch/ml10160/vgc-data/north-america_sym.bin
+n 86951513
+m 220285922
+load_time 1.850046s
+source 27183631
+source_degree 26
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 11.926589s
+==== END WARMUP ====
+time 9.979515s
+time 10.287829s
+time 10.397815s
+time 10.322088s
+time 10.212761s
+
+average 10.240002s
+minimum 9.979515s
+maximum 10.397815s
+std dev 0.160098s
+reached 85952031
+levels 4054
+edges_traversed 218575490
+check ok
+check_time 13.593725s
+==== wall 79.844s  bench cpu 79.10s  other cpus 2.55
+
+==== run: impl seq-prefetch graph north-america_sym threads 1 start 2026-12-12T23:33:20Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/north-america_sym.bin --impl seq-prefetch --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 3.81 4.25 3.90 5/1399 1335479
+graph /scratch/ml10160/vgc-data/north-america_sym.bin
+n 86951513
+m 220285922
+load_time 1.541878s
+source 27183631
+source_degree 26
+source_rule max-degree
+impl seq-prefetch
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 7.752356s
+==== END WARMUP ====
+time 7.579048s
+time 7.419998s
+time 7.356942s
+time 7.391045s
+time 7.566952s
+
+average 7.462797s
+minimum 7.356942s
+maximum 7.579048s
+std dev 0.103136s
+reached 85952031
+levels 4054
+edges_traversed 218575490
+check ok
+check_time 13.816265s
+==== wall 61.599s  bench cpu 61.01s  other cpus 2.39
+
+==== run: impl seq graph grid_1000_100000 threads 1 start 2026-12-12T23:34:22Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl seq --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 3.45 4.07 3.86 6/1401 1335759
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 2.045926s
+source 0
+source_degree 4
+source_rule max-degree
+impl seq
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 5.989972s
+==== END WARMUP ====
+time 5.257111s
+time 5.181379s
+time 5.138503s
+time 5.240402s
+time 5.228131s
+
+average 5.209105s
+minimum 5.138503s
+maximum 5.257111s
+std dev 0.048475s
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 6.397588s
+==== wall 42.188s  bench cpu 41.86s  other cpus 2.52
+
+==== run: impl seq-prefetch graph grid_1000_100000 threads 1 start 2026-12-12T23:35:04Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/main/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl seq-prefetch --warmup 2 --repeat 5
+==== loadavg when the lock was taken: 3.59 4.00 3.84 7/1402 1335831
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 2.174578s
+source 0
+source_degree 4
+source_rule max-degree
+impl seq-prefetch
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 7.008901s
+==== END WARMUP ====
+time 6.099304s
+time 5.818965s
+time 5.836140s
+time 5.801102s
+time 5.807788s
+
+average 5.872660s
+minimum 5.801102s
+maximum 6.099304s
+std dev 0.127391s
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 6.502933s
+==== wall 46.835s  bench cpu 46.44s  other cpus 4.19
+# finished 2026-12-12T23:35:51Z  uptime:  18:35:51 up 5 days, 21:01,  2 users,  load average: 4.93, 4.30, 3.95

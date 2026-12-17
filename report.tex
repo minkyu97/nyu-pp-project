@@ -1,0 +1,315 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.7in]{geometry}
+\usepackage[compact,small]{titlesec}
+\titlespacing*{\section}{0pt}{0.8ex plus 0.3ex}{0.4ex}
+\titlespacing*{\subsection}{0pt}{0.6ex plus 0.2ex}{0.3ex}
+\titlespacing*{\paragraph}{0pt}{0.4ex plus 0.2ex}{0.8em}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlist{itemsep=0pt, topsep=2pt, parsep=0pt, partopsep=0pt}
+\pagestyle{empty}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\definecolor{impla}{HTML}{257DE0}
+\definecolor{implb}{HTML}{F47230}
+\definecolor{implc}{HTML}{00B894}
+\definecolor{gafr}{HTML}{8E44AD}
+\definecolor{gna}{HTML}{A0522D}
+
+\newcommand{\dist}{\mathit{dist}}
+\newcommand{\reach}{\mathit{reach}}
+\newcommand{\code}[1]{\texttt{#1}}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\crefname{algorithm}{Algorithm}{Algorithms}
+
+% Before submission: the repository is private; give GitHub
+% user shwestrick access (or make it public). The numbers come from bench at
+% d65f463, except the reachability sweep (61b9efa) and the com-orkut sweep,
+% control study and one-arm tau/cap study (0a62711).
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries Vertical Granularity Control for Parallel\\[0.1em]
+  BFS on Large-Diameter Graphs}\\[0.4em]
+  Minkyu Lee \quad$\cdot$\quad NID: N12278849 \quad$\cdot$\quad individual project\\[0.1em]
+  Final Report, CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026\\[0.1em]
+  Code: \url{https://github.com/minkyu97/nyu-pp-project}
+\end{center}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span,
+where $D$ is the number of rounds. On large diameter
+networks and grids, $D$ reaches tons of rounds, most frontiers are tiny, and every round
+pays a global synchronization~\cite{pasgal}. In vertical granularity control
+(VGC)~\cite{wang23,pasgal}, a frontier vertex runs a sequential local search that visits
+up to $\tau$ vertices to expand each round. This report compares two parallel
+implementations: a round-synchronous frontier BFS and VGC BFS.
+
+% ---------------------------------------------------------------------------
+\section{Algorithms}
+
+Both run in rounds: each round processes the frontier in parallel and ends
+with a barrier.
+\begin{description}[leftmargin=1em, style=unboxed]
+  \item[Frontier BFS] One round per BFS level:
+    frontier vertices claim their unreached out-neighbors with a
+    compare-and-swap, and the winners form the next frontier; $O(n+m)$ work,
+    $O(D\log n)$ span.
+  \item[VGC BFS] Each frontier vertex starts a
+    sequential local search~\cite{wang23} that expands up to about $\tau$
+    vertices; what is left over is the next frontier. Unlike reachability,
+    where the first search to reach a vertex claims it for good, a search may
+    reach a vertex first by a longer path, so searches write
+    \emph{tentative} distances with an atomic min and expand a
+    vertex again when its distance drops. The depth cap bounds how far a
+    search runs ahead, so each vertex is expanded at most cap times, and the
+    final distances are exact.
+\end{description}
+
+\subsection{The two knobs: $\tau$ and the depth cap}
+\label{sec:knobs}
+
+\begin{description}[leftmargin=1em, style=unboxed]
+  \item[Budget $\tau$: how much] A search stops after about $\tau$
+    expansions per seed; default 512.
+  \item[Depth cap: how far] A round expands only distances below
+    $m_k+\text{cap}$, where $m_k$ is its smallest frontier distance; default 32.
+\end{description}
+
+% ---------------------------------------------------------------------------
+\section{Datasets}
+
+\Cref{tab:datasets} lists the graphs, all from PASGAL~\cite{pasgal}. The
+source is the vertex of highest out-degree. LiveJournal and com-orkut are
+the small-diameter controls.
+
+\begin{table}[ht]
+  \centering
+  \caption{Datasets}
+  \label{tab:datasets}
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    Graph & Kind & $n$ & $m$ & $D$ & $m/D$ \\
+    \midrule
+    roadNet-CA       & road, symmetric                         & 1.97M & 5.53M & 727      & 7.6K \\
+    africa           & road, symmetric                         & 33.5M & 88.9M & 3{,}312  & 27K \\
+    north-america    & road, symmetric                         & 87.0M & 220M  & 4{,}054  & 54K \\
+    grid             & directed wrap-around $1000\times10^5$   & 100M  & 297M  & 59{,}049 & 5.0K \\
+    soc-LiveJournal1 & social, directed                        & 4.85M & 69.0M & 14       & 4.9M \\
+    com-orkut        & social, symmetric                       & 3.07M & 234M  & 7        & 33M \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Results}
+
+\Cref{tab:bfs} compares frontier BFS and VGC BFS on crunchy2, a shared 64-core server;
+every run passed the output checker. On the four large-diameter graphs, VGC BFS
+uses 30--32$\times$ fewer rounds and reaches 3.4--9.7$\times$ over
+\code{bfs\_seq}, while frontier BFS stays at 0.85--4.35$\times$.
+\Cref{fig:speedup} shows the speedup at each worker count: frontier BFS stays
+near or below 1$\times$ on roadNet-CA and the grid, while VGC BFS keeps rising
+up to 32--64 workers.
+
+\begin{table}[H]
+  \centering
+  \caption{Frontier BFS vs.\ VGC BFS}
+  \label{tab:bfs}
+  \small\setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & 1 worker & \multicolumn{2}{c}{Best speedup (workers)} &
+    \multicolumn{2}{c}{Rounds} & VGC \\
+    \cmidrule(lr){3-4}\cmidrule(lr){5-6}
+    Graph & \code{seq} (s) & Frontier & VGC & Frontier & VGC & edges \\
+    \midrule
+    roadNet-CA       & 0.0829 & 1.04 (16) & 3.36 (32) & 727      &
+    24        & 1.29 \\
+    soc-LiveJournal1 & 0.7649 & 5.60 (64) & 4.97 (48) & 14       & 3
+    & 1.30 \\
+    com-orkut        & 1.8002 & 7.04 (48) & 7.94 (64) & 7        & 4
+    & 1.19 \\
+    africa           & 3.3749 & 3.05 (32) & 7.97 (32) & 3{,}312  &
+    104       & 1.15 \\
+    north-america    & 9.7821 & 4.35 (48) & 9.65 (48) & 4{,}054  &
+    128       & 1.14 \\
+    grid             & 5.0727 & 0.85 (16) & 6.79 (64) & 59{,}049 &
+    1{,}846   & 1.03 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\pgfplotsset{
+  speedupaxis/.style={
+    xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
+    ymin=0.35, ymax=12, xtick={1,4,16,64}, xticklabels={1,4,16,64},
+    ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    title style={font=\small}, every axis plot/.append style={thick, mark size=1.6pt},
+ymajorgrids, grid style={black!10}}}
+
+\begin{figure}[!t]
+  \centering
+  \begin{tikzpicture}
+    \begin{groupplot}[
+        group style={group name=sp, group size=5 by 1, horizontal sep=0.5cm,
+          yticklabels at=edge left},
+        width=0.98in, height=1.0in, scale only axis, speedupaxis,
+      xlabel={workers}]
+      \nextgroupplot[title={roadNet-CA}, ylabel={speedup}]
+      \addplot[impla, mark=*] coordinates {(1,0.48) (2,0.75) (4,0.82) (8,0.99) (16,1.04)
+      (32,0.88) (48,0.69) (64,0.61)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.50) (2,0.82) (4,1.31) (8,2.08)
+      (16,2.77) (32,3.36) (48,3.21) (64,3.26)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={africa}]
+      \addplot[impla, mark=*] coordinates {(1,0.46) (2,0.74) (4,1.10) (8,1.65) (16,2.35)
+      (32,3.05) (48,3.00) (64,2.69)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.64) (2,1.13) (4,1.89) (8,3.23)
+      (16,5.25) (32,7.97) (48,5.34) (64,6.81)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={north-america}]
+      \addplot[impla, mark=*] coordinates {(1,0.41) (2,0.64) (4,1.13) (8,1.85) (16,2.86)
+      (32,4.05) (48,4.35) (64,3.86)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.65) (2,0.99) (4,1.96) (8,3.38)
+      (16,5.80) (32,9.06) (48,9.65) (64,8.63)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={grid}]
+      \addplot[impla, mark=*] coordinates {(1,0.43) (2,0.61) (4,0.68) (8,0.80) (16,0.85)
+      (32,0.75) (48,0.73) (64,0.64)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.39) (2,0.65) (4,1.23) (8,2.11)
+      (16,3.60) (32,5.72) (48,6.57) (64,6.79)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:64,1);
+      \nextgroupplot[title={LiveJournal},
+        legend to name=speeduplegend, legend columns=3,
+      legend style={font=\small, draw=none, /tikz/every even column/.append style={column sep=1em}}]
+      \addplot[impla, mark=*] coordinates {(1,0.54) (2,0.83) (4,1.41) (8,2.48) (16,4.05)
+      (32,5.53) (48,5.24) (64,5.60)};
+      \addplot[implc, mark=triangle*] coordinates {(1,0.73) (2,0.86) (4,1.23) (8,2.07)
+      (16,2.48) (32,3.55) (48,4.97) (64,4.16)};
+      \addplot[black!50, dashed] coordinates {(1,1) (64,1)};
+      \legend{Frontier BFS, VGC BFS, sequential}
+    \end{groupplot}
+  \end{tikzpicture}\\[0.3em]
+  \pgfplotslegendfromname{speeduplegend}
+  \caption{Speedup over \code{bfs\_seq} by worker count}
+  \label{fig:speedup}
+\end{figure}
+
+\Cref{fig:onearm} runs VGC BFS on the four large-diameter graphs at 64 workers
+with one knob turned off. The cap alone peaks at caps 8--64, while the best
+$\tau$ alone reaches only 0.66--0.98 of the default's speedup.
+
+\pgfplotsset{
+  onearmaxis/.style={
+    xmode=log, log basis x=2, ymode=log, xmin=1, xmax=256, ymin=0.35, ymax=12,
+    xtick={1,4,16,64,256}, xticklabels={1,4,16,64,256},
+    ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
+    tick label style={font=\footnotesize}, label style={font=\small},
+    title style={font=\small}, every axis plot/.append style={thick, mark size=1.6pt},
+ymajorgrids, grid style={black!10}}}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{groupplot}[
+        group style={group size=2 by 1, horizontal sep=1.2cm},
+      width=2.6in, height=1.25in, scale only axis, onearmaxis]
+      \nextgroupplot[title={$\tau$ only}, xlabel={$\tau$},
+      ylabel={speedup over \code{bfs\_seq}}]
+      \addplot[black!45, mark=o] coordinates {(1,0.476) (2,0.978) (4,1.514) (8,1.417)
+      (16,1.270) (32,1.553) (64,1.709) (128,1.136) (256,1.078)};
+      \addplot[gafr, mark=square] coordinates {(1,1.479) (2,2.619) (4,3.300) (8,3.610)
+      (16,4.023) (32,3.918) (64,3.651) (128,3.677) (256,3.478)};
+      \addplot[gna, mark=triangle] coordinates {(1,2.209) (2,5.637) (4,5.669) (8,7.004)
+      (16,7.280) (32,5.467) (64,4.648) (128,4.194) (256,3.238)};
+      \addplot[black, mark=diamond] coordinates {(1,0.748) (2,1.393) (4,2.422) (8,3.674)
+      (16,3.211) (32,3.256) (64,3.982) (128,3.379) (256,4.208)};
+      \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:256,1);
+      \nextgroupplot[title={Depth cap only}, xlabel={depth cap},
+        legend to name=onearmlegend, legend columns=5,
+      legend style={font=\small, draw=none, /tikz/every even column/.append style={column sep=1em}}]
+      \addplot[black!45, mark=o] coordinates {(1,0.528) (2,0.795) (4,1.593) (8,2.567)
+      (16,2.200) (32,1.713) (64,1.923) (128,1.011) (256,0.628)};
+      \addplot[gafr, mark=square] coordinates {(1,1.187) (2,2.106) (4,3.145) (8,5.411)
+      (16,5.440) (32,6.049) (64,3.822) (128,3.234) (256,2.784)};
+      \addplot[gna, mark=triangle] coordinates {(1,1.633) (2,2.332) (4,3.525) (8,4.157)
+      (16,6.509) (32,6.784) (64,5.324) (128,5.544) (256,3.478)};
+      \addplot[black, mark=diamond] coordinates {(1,0.762) (2,1.351) (4,2.310) (8,3.539)
+      (16,5.608) (32,6.514) (64,7.192) (128,7.111) (256,6.579)};
+      \addplot[black!50, dashed] coordinates {(1,1) (256,1)};
+      \legend{roadNet-CA, africa, north-america, grid, sequential}
+    \end{groupplot}
+  \end{tikzpicture}\\[0.3em]
+  \pgfplotslegendfromname{onearmlegend}
+  \caption{VGC BFS with one knob only at 64 workers}
+  \label{fig:onearm}
+\end{figure}
+
+
+% ---------------------------------------------------------------------------
+\section{Analysis}
+
+
+\paragraph{Frontier BFS is bounded by its rounds.} It examines the same edges as
+\code{bfs\_seq}, in $D$ rounds. At 1 worker its prefix sum, buffer and
+\code{filter} make it 1.7--2.4$\times$ slower than \code{bfs\_seq}. A grid
+level is 86\,$\mu$s of \code{bfs\_seq}'s work, while frontier BFS averages
+101\,$\mu$s per round at its best. Its best speedup follows the
+edges per level $m/D$ in \cref{tab:datasets}, not $D$.
+
+\paragraph{VGC BFS trades a little work for far fewer rounds.} The depth cap of
+32 levels cuts the rounds 30--32$\times$ on the large-diameter graphs, for
+more edge visits at 64 workers: 3\% on the grid, 14--15\% on north-america
+and africa, and 29\% on roadNet-CA. On africa, north-america and the grid,
+VGC BFS's best over worker counts is 6.8--9.7$\times$ over \code{bfs\_seq}.
+On roadNet-CA it is 3.4$\times$.
+
+\paragraph{The controls have few rounds to save.} They have 14 and 7 levels.
+Frontier BFS wins on LiveJournal, and on com-orkut the two tie at 48
+workers; VGC BFS's 7.94 against 5.40$\times$ at 64 workers is within the
+spread.
+
+\paragraph{One depth cap fits all graphs; $\tau$ alone does not.} $\tau$
+bounds a round's work, not how far a search runs ahead, so only the cap
+limits the repeated expansions, and one cap, 32, works on all four graphs.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+On large-diameter graphs, rounds, not work, limit frontier BFS. VGC BFS cuts
+them about 32$\times$ for 3--15\% more edge visits on africa, north-america
+and the grid and 29\% more on roadNet-CA, reaching up to 9.7$\times$ over
+\code{bfs\_seq}. On the small-diameter controls it gives no clear gain. Its
+knob is the depth cap: one cap, 32, fits all four large-diameter graphs;
+$\tau$ alone fits only the road maps.
+
+% ---------------------------------------------------------------------------
+{\small\setlength{\itemsep}{0pt}\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+  \bibitem{wang23} L.~Wang, X.~Dong, Y.~Gu, and Y.~Sun. Parallel strong
+  connectivity based on faster reachability. In \emph{SIGMOD}, 2023.
+  \bibitem{pasgal} X.~Dong, Y.~Gu, Y.~Sun, and L.~Wang. PASGAL: Parallel and
+  scalable graph algorithm library. In \emph{SPAA}, 2024.
+  \bibitem{westrick24} S.~Westrick, M.~Fluet, M.~Rainey, and U.~A.~Acar.
+  Automatic parallelism management. In \emph{POPL}, 2024.
+\end{thebibliography}}
+
+\end{document}

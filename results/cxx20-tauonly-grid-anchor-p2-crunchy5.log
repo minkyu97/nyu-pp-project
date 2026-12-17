@@ -1,0 +1,67 @@
+# sweep cxx20-tauonly-grid-anchor-p2-crunchy5
+# host crunchy5.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/onearm/build/release/bench
+# started 2026-12-14T03:54:14Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin
+# threads: 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 512 --depth 32
+# runs: 1
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  22:54:14 up 7 days,  1:20,  5 users,  load average: 13.22, 16.20, 14.76
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1934091 pa2896    20   0   17.6g  64696  22668 R  21.1   0.0   0:00.23 deno
+#   1883628 pa2896    20   0 1043960 759012  22164 S  11.9   0.3   3:18.92 python
+#      2066 root      20   0 2111820 442988 139968 S   9.2   0.2 337:10.40 pmd
+#   1934087 ml10160   20   0  235560   5740   4240 R   8.3   0.0   0:00.25 top
+#   1414761 root      20   0  726768  50752  16032 S   7.3   0.0  20:54.58 pyxd
+#      2461 root      20   0  666268  53224  23052 S   4.6   0.0   1124:40 BESClient
+# NOTE: 1-minute load average is 13.22 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph grid_1000_100000 threads 64 start 2026-12-14T03:54:16Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/grid_1000_100000.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 13.22 16.20 14.76 2/1222 1934132
+graph /scratch/ml10160/vgc-data/grid_1000_100000.bin
+n 100000000
+m 297418030
+load_time 0.289654s
+source 0
+source_degree 4
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 1.103945s
+warmup_run 1.186309s
+==== END WARMUP ====
+time 0.974327s
+time 0.974125s
+time 0.895950s
+time 0.874110s
+time 1.021454s
+
+average 0.947993s
+minimum 0.874110s
+maximum 1.021454s
+std dev 0.061115s
+rounds 1846
+max_frontier 2091
+edges_examined 303803438
+expansions 102554692
+decreases 5049736
+capped 3441157
+deferred 66
+stale 1332566
+reached 98837522
+levels 59049
+edges_traversed 292850696
+check ok
+check_time 0.340977s
+==== wall 8.944s  bench cpu 454.75s  other cpus 3.26
+# finished 2026-12-14T03:54:25Z  uptime:  22:54:25 up 7 days,  1:20,  5 users,  load average: 21.93, 17.97, 15.35

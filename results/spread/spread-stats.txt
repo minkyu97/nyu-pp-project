@@ -1,0 +1,139 @@
+setting                               clean | all processes: min     median  max     max/min other_cpus | clean: min  median  max     | best    vs bfs_seq
+seq          north-america_sym   1  2/3 |  9.8771  9.9794 10.0555   1.02  1.73-2.29 |  9.9794 10.0175 10.0555 |  9.9794   1.00x
+seq-prefetch north-america_sym   1  2/3 |  7.3167  7.3397  7.4432   1.02  1.66-2.60 |  7.3167  7.3799  7.4432 |  7.3167   1.36x
+frontier     north-america_sym  48  0/5 |  2.2279  2.2696  2.3943   1.07  2.16-3.07 |       -       -       - |  2.2279   4.48x*
+frontier     north-america_sym  64  0/5 |  2.7125  2.8019  2.8567   1.05  2.08-2.27 |       -       -       - |  2.7125   3.68x*
+reach-vgc    north-america_sym  48  2/5 |  1.6132  1.6681  1.7712   1.10  1.80-2.39 |  1.7360  1.7536  1.7712 |  1.7360   5.75x
+reach-vgc    north-america_sym  64  3/5 |  1.9177  1.9869  2.1460   1.12  1.79-2.40 |  1.9177  1.9610  1.9869 |  1.9177   5.20x
+bfs-vgc      north-america_sym  48  0/5 |  0.9757  1.0200  1.1222   1.15  2.29-4.83 |       -       -       - |  0.9757  10.23x*
+bfs-vgc      north-america_sym  64  0/5 |  1.0453  1.2571  1.3679   1.31  2.46-4.38 |       -       -       - |  1.0453   9.55x*
+seq          grid_1000_100000    1  2/3 |  5.1000  5.1078  5.1902   1.02  1.49-3.03 |  5.1000  5.1039  5.1078 |  5.1000   1.00x
+seq-prefetch grid_1000_100000    1  2/3 |  5.6285  5.6693  5.6746   1.01  1.53-2.73 |  5.6285  5.6489  5.6693 |  5.6285   0.91x
+frontier     grid_1000_100000   48  0/5 |  7.1799  7.4672  7.8160   1.09  2.09-3.62 |       -       -       - |  7.1799   0.71x*
+frontier     grid_1000_100000   64  1/5 |  8.2325  8.5408  9.9969   1.21  1.85-3.27 |  8.2325  8.2325  8.2325 |  8.2325   0.62x
+reach-vgc    grid_1000_100000   48  2/5 |  0.6242  0.6311  0.6576   1.05  1.82-4.24 |  0.6514  0.6545  0.6576 |  0.6514   7.83x
+reach-vgc    grid_1000_100000   64  2/5 |  0.7482  0.8417  1.0323   1.38  1.83-3.52 |  0.7482  0.7596  0.7711 |  0.7482   6.82x
+bfs-vgc      grid_1000_100000   48  0/5 |  0.7648  0.7827  0.7999   1.05  2.10-4.19 |       -       -       - |  0.7648   6.67x*
+bfs-vgc      grid_1000_100000   64  0/5 |  0.7078  0.7659  0.8223   1.16  2.17-4.03 |       -       -       - |  0.7078   7.21x*
+seq          africa_sym          1  1/3 |  3.4097  3.4441  3.5723   1.05  1.43-3.92 |  3.4097  3.4097  3.4097 |  3.4097   1.00x
+seq-prefetch africa_sym          1  1/3 |  2.4415  2.4883  2.5791   1.06  1.47-4.00 |  2.4415  2.4415  2.4415 |  2.4415   1.40x
+frontier     africa_sym         48  0/5 |  1.0962  1.1078  1.1654   1.06  2.15-3.55 |       -       -       - |  1.0962   3.11x*
+frontier     africa_sym         64  3/5 |  1.2666  1.3401  1.8217   1.44  1.61-2.43 |  1.3097  1.3401  1.4267 |  1.3097   2.60x
+reach-vgc    africa_sym         48  3/5 |  0.5256  0.6043  0.6200   1.18  1.80-4.08 |  0.5256  0.5833  0.6200 |  0.5256   6.49x
+reach-vgc    africa_sym         64  1/5 |  0.6953  0.7412  0.8864   1.27  1.89-3.43 |  0.6978  0.6978  0.6978 |  0.6978   4.89x
+bfs-vgc      africa_sym         48  0/5 |  0.3800  0.4013  0.5106   1.34  2.24-3.20 |       -       -       - |  0.3800   8.97x*
+bfs-vgc      africa_sym         64  0/5 |  0.4376  0.5743  0.6467   1.48  2.22-4.17 |       -       -       - |  0.4376   7.79x*
+
+NUMA samples joined to 89 of 90 processes with >= 48 workers. Per process: time / setting median, other_cpus, NUMA node of the main thread when first seen, largest node's share of memory, threads per node during warmup
+frontier north-america_sym 48:
+    0.98  other_cpus 2.68  main node 2  largest share 0.17 (node 4)   1853 MB  threads/node [6, 4, 7, 6, 8, 5, 6, 6]
+    0.99  other_cpus 2.64  main node 5  largest share 0.18 (node 2)   1853 MB  threads/node [6, 5, 6, 7, 7, 6, 6, 5]
+    1.00  other_cpus 2.16  main node 4  largest share 0.17 (node 4)   1853 MB  threads/node [6, 5, 6, 6, 7, 6, 6, 6]
+    1.02  other_cpus 2.37  main node 6  largest share 0.16 (node 2)   1852 MB  threads/node [4, 6, 7, 6, 6, 7, 6, 6]
+    1.05  other_cpus 3.07  main node 6  largest share 0.17 (node 0)   1853 MB  threads/node [5, 6, 7, 7, 7, 6, 5, 5]
+frontier north-america_sym 64:
+    0.97  other_cpus 2.16  main node 1  largest share 0.16 (node 1)   1853 MB  threads/node [8, 8, 8, 9, 8, 7, 7, 9]
+    0.99  other_cpus 2.08  main node 2  largest share 0.16 (node 4)   1853 MB  threads/node [8, 8, 8, 7, 8, 8, 8, 9]
+    1.00  other_cpus 2.21  main node 7  largest share 0.16 (node 1)   1853 MB  threads/node [9, 9, 8, 8, 8, 7, 7, 8]
+    1.01  other_cpus 2.27  main node 2  largest share 0.17 (node 2)   1853 MB  threads/node [8, 8, 8, 8, 9, 7, 8, 8]
+    1.02  other_cpus 2.25  main node 3  largest share 0.23 (node 1)   1853 MB  threads/node [9, 8, 8, 9, 8, 7, 7, 8]
+reach-vgc north-america_sym 48:
+    0.97  other_cpus 2.29  main node 5  largest share 0.25 (node 2)   1871 MB  threads/node [6, 8, 8, 5, 7, 3, 6, 5]
+    1.00  other_cpus 2.05  main node 4  largest share 0.34 (node 4)   1877 MB  threads/node [5, 6, 6, 7, 8, 3, 6, 7]
+    1.00  other_cpus 2.39  main node 0  largest share 0.21 (node 4)   1867 MB  threads/node [5, 8, 5, 5, 8, 6, 4, 7]
+    1.04  other_cpus 1.80  main node 6  largest share 0.24 (node 3)   1867 MB  threads/node [2, 8, 8, 9, 7, 3, 7, 4]
+    1.06  other_cpus 1.81  main node 4  largest share 0.33 (node 4)   1875 MB  threads/node [8, 7, 5, 8, 7, 2, 6, 5]
+reach-vgc north-america_sym 64:
+    0.97  other_cpus 1.79  main node 7  largest share 0.22 (node 7)   1866 MB  threads/node [8, 10, 10, 8, 9, 7, 8, 4]
+    0.99  other_cpus 1.86  main node 1  largest share 0.16 (node 0)   1872 MB  threads/node [8, 7, 9, 9, 11, 6, 7, 7]
+    1.00  other_cpus 1.87  main node 5  largest share 0.28 (node 4)   1870 MB  threads/node [8, 9, 7, 8, 10, 6, 8, 8]
+    1.05  other_cpus 2.13  main node 1  largest share 0.35 (node 4)   1870 MB  threads/node [8, 7, 8, 9, 9, 8, 8, 7]
+    1.08  other_cpus 2.40  main node 4  largest share 0.36 (node 4)   1876 MB  threads/node [9, 8, 8, 7, 10, 7, 9, 6]
+bfs-vgc north-america_sym 48:
+    0.98  other_cpus 3.12  main node 3  largest share 0.18 (node 1)   1863 MB  threads/node [4, 6, 7, 7, 6, 5, 7, 6]
+    0.98  other_cpus 2.62  main node 2  largest share 0.17 (node 0)   1882 MB  threads/node [5, 6, 6, 6, 7, 6, 6, 6]
+    1.02  other_cpus 4.83  main node 4  largest share 0.18 (node 2)   1865 MB  threads/node [7, 5, 8, 7, 4, 4, 6, 7]
+    1.06  other_cpus 2.54  main node 1  largest share 0.21 (node 3)   1875 MB  threads/node [6, 3, 6, 7, 7, 6, 7, 6]
+bfs-vgc north-america_sym 64:
+    0.83  other_cpus 2.46  main node 1  largest share 0.18 (node 4)   1878 MB  threads/node [8, 8, 8, 8, 8, 9, 8, 7]
+    0.87  other_cpus 3.14  main node 1  largest share 0.17 (node 2)   1880 MB  threads/node [8, 7, 8, 9, 10, 6, 8, 8]
+    1.00  other_cpus 3.13  main node 5  largest share 0.17 (node 2)   1880 MB  threads/node [9, 9, 9, 8, 7, 7, 7, 8]
+    1.09  other_cpus 4.38  main node 4  largest share 0.24 (node 2)   1871 MB  threads/node [8, 9, 8, 8, 7, 7, 8, 9]
+    1.09  other_cpus 2.62  main node 0  largest share 0.22 (node 5)   1876 MB  threads/node [8, 8, 9, 7, 7, 7, 9, 9]
+frontier grid_1000_100000 48:
+    0.96  other_cpus 2.20  main node 5  largest share 0.18 (node 4)   2292 MB  threads/node [6, 3, 7, 6, 7, 6, 7, 6]
+    0.99  other_cpus 2.09  main node 7  largest share 0.15 (node 3)   2292 MB  threads/node [4, 5, 6, 7, 7, 6, 7, 6]
+    1.00  other_cpus 3.45  main node 2  largest share 0.19 (node 2)   2292 MB  threads/node [5, 5, 8, 6, 8, 5, 6, 5]
+    1.03  other_cpus 2.37  main node 5  largest share 0.19 (node 2)   2292 MB  threads/node [6, 5, 6, 7, 7, 6, 6, 5]
+    1.05  other_cpus 3.62  main node 1  largest share 0.17 (node 2)   2292 MB  threads/node [4, 6, 8, 7, 7, 3, 7, 6]
+frontier grid_1000_100000 64:
+    0.96  other_cpus 1.85  main node 1  largest share 0.17 (node 1)   2294 MB  threads/node [9, 10, 7, 9, 8, 7, 7, 7]
+    0.98  other_cpus 2.31  main node 4  largest share 0.20 (node 2)   2294 MB  threads/node [7, 8, 9, 9, 8, 7, 8, 8]
+    1.00  other_cpus 2.64  main node 3  largest share 0.18 (node 4)   2294 MB  threads/node [8, 7, 9, 8, 8, 8, 8, 8]
+    1.06  other_cpus 2.63  main node 7  largest share 0.16 (node 2)   2294 MB  threads/node [8, 8, 9, 9, 8, 7, 7, 8]
+    1.17  other_cpus 3.27  main node 3  largest share 0.17 (node 4)   2294 MB  threads/node [8, 8, 8, 9, 8, 7, 8, 8]
+reach-vgc grid_1000_100000 48:
+    0.99  other_cpus 2.51  main node 6  largest share 0.36 (node 4)   2343 MB  threads/node [5, 5, 8, 7, 9, 0, 6, 8]
+    1.00  other_cpus 2.17  main node 1  largest share 0.29 (node 2)   2343 MB  threads/node [8, 6, 7, 2, 7, 4, 8, 6]
+    1.00  other_cpus 4.24  main node 3  largest share 0.22 (node 3)   2343 MB  threads/node [8, 5, 8, 7, 7, 2, 4, 7]
+    1.03  other_cpus 1.90  main node 4  largest share 0.35 (node 4)   2357 MB  threads/node [7, 7, 8, 7, 8, 3, 4, 4]
+    1.04  other_cpus 1.82  main node 6  largest share 0.36 (node 4)   2345 MB  threads/node [8, 7, 4, 8, 8, 1, 5, 7]
+reach-vgc grid_1000_100000 64:
+    0.89  other_cpus 1.83  main node 2  largest share 0.21 (node 3)   2346 MB  threads/node [8, 9, 11, 6, 8, 6, 8, 8]
+    0.92  other_cpus 1.87  main node 1  largest share 0.41 (node 4)   2344 MB  threads/node [8, 7, 9, 9, 9, 7, 7, 8]
+    1.00  other_cpus 2.21  main node 0  largest share 0.44 (node 0)   2360 MB  threads/node [7, 10, 9, 8, 8, 7, 8, 7]
+    1.18  other_cpus 3.52  main node 2  largest share 0.39 (node 2)   2363 MB  threads/node [9, 8, 8, 8, 8, 8, 7, 8]
+    1.23  other_cpus 2.06  main node 3  largest share 0.31 (node 3)   2360 MB  threads/node [8, 8, 9, 8, 8, 7, 9, 7]
+bfs-vgc grid_1000_100000 48:
+    0.98  other_cpus 2.11  main node 3  largest share 0.24 (node 4)   2293 MB  threads/node [6, 5, 7, 6, 6, 6, 6, 6]
+    0.99  other_cpus 2.32  main node 4  largest share 0.20 (node 4)   2293 MB  threads/node [6, 2, 6, 7, 9, 6, 6, 6]
+    1.00  other_cpus 2.32  main node 7  largest share 0.18 (node 4)   2293 MB  threads/node [5, 3, 8, 6, 7, 7, 6, 6]
+    1.02  other_cpus 4.19  main node 0  largest share 0.18 (node 6)   2293 MB  threads/node [7, 5, 7, 7, 6, 4, 6, 6]
+    1.02  other_cpus 2.10  main node 6  largest share 0.17 (node 4)   2293 MB  threads/node [6, 3, 7, 7, 7, 7, 6, 5]
+bfs-vgc grid_1000_100000 64:
+    0.92  other_cpus 2.20  main node 0  largest share 0.17 (node 2)   2296 MB  threads/node [8, 8, 9, 8, 8, 7, 8, 8]
+    0.97  other_cpus 2.17  main node 5  largest share 0.19 (node 2)   2296 MB  threads/node [9, 8, 8, 8, 8, 8, 7, 8]
+    1.00  other_cpus 2.32  main node 2  largest share 0.17 (node 4)   2296 MB  threads/node [8, 8, 8, 9, 8, 8, 7, 8]
+    1.01  other_cpus 2.23  main node 0  largest share 0.18 (node 5)   2296 MB  threads/node [9, 8, 7, 9, 8, 7, 9, 7]
+    1.07  other_cpus 4.03  main node 2  largest share 0.17 (node 1)   2296 MB  threads/node [8, 8, 9, 8, 6, 7, 9, 9]
+frontier africa_sym 48:
+    0.99  other_cpus 2.15  main node 2  largest share 0.26 (node 0)    692 MB  threads/node [7, 1, 7, 7, 7, 6, 6, 7]
+    0.99  other_cpus 2.48  main node 0  largest share 0.25 (node 0)    736 MB  threads/node [7, 1, 7, 7, 7, 5, 7, 7]
+    1.00  other_cpus 3.55  main node 3  largest share 0.17 (node 4)    736 MB  threads/node [5, 7, 7, 7, 5, 5, 7, 5]
+    1.01  other_cpus 2.44  main node 3  largest share 0.24 (node 0)    722 MB  threads/node [7, 5, 7, 6, 7, 4, 6, 6]
+    1.05  other_cpus 2.18  main node 1  largest share 0.30 (node 1)    736 MB  threads/node [7, 6, 6, 7, 6, 6, 7, 3]
+frontier africa_sym 64:
+    0.95  other_cpus 2.05  main node 2  largest share 0.24 (node 0)    736 MB  threads/node [10, 7, 8, 7, 8, 7, 9, 8]
+    0.98  other_cpus 1.61  main node 2  largest share 0.17 (node 4)    726 MB  threads/node [8, 8, 8, 8, 9, 8, 8, 7]
+    1.00  other_cpus 1.98  main node 0  largest share 0.26 (node 6)    736 MB  threads/node [8, 9, 7, 8, 10, 6, 8, 8]
+    1.06  other_cpus 1.96  main node 0  largest share 0.27 (node 3)    736 MB  threads/node [7, 8, 9, 9, 8, 8, 8, 7]
+    1.36  other_cpus 2.43  main node 0  largest share 0.32 (node 3)    736 MB  threads/node [8, 8, 9, 8, 9, 6, 8, 8]
+reach-vgc africa_sym 48:
+    0.87  other_cpus 1.99  main node 3  largest share 0.63 (node 3)    760 MB  threads/node [8, 2, 6, 8, 8, 4, 8, 4]
+    0.97  other_cpus 1.80  main node 4  largest share 0.51 (node 2)    756 MB  threads/node [8, 8, 2, 1, 7, 6, 8, 8]
+    1.00  other_cpus 4.08  main node 2  largest share 0.34 (node 2)    762 MB  threads/node [8, 3, 8, 8, 3, 5, 5, 8]
+    1.00  other_cpus 2.07  main node 1  largest share 0.67 (node 4)    760 MB  threads/node [7, 7, 6, 8, 9, 0, 7, 4]
+    1.03  other_cpus 2.00  main node 2  largest share 0.28 (node 4)    756 MB  threads/node [8, 8, 7, 7, 8, 2, 6, 2]
+reach-vgc africa_sym 64:
+    0.94  other_cpus 2.09  main node 5  largest share 0.38 (node 4)    759 MB  threads/node [9, 8, 8, 8, 10, 8, 6, 7]
+    0.94  other_cpus 1.89  main node 1  largest share 0.64 (node 4)    761 MB  threads/node [9, 4, 11, 4, 9, 7, 11, 9]
+    1.00  other_cpus 2.03  main node 0  largest share 0.23 (node 4)    758 MB  threads/node [6, 8, 7, 9, 9, 8, 9, 8]
+    1.04  other_cpus 2.26  main node 0  largest share 0.59 (node 0)    761 MB  threads/node [8, 7, 10, 8, 8, 8, 7, 8]
+    1.20  other_cpus 3.43  main node 4  largest share 0.44 (node 4)    759 MB  threads/node [8, 7, 10, 8, 6, 6, 9, 10]
+bfs-vgc africa_sym 48:
+    0.95  other_cpus 2.41  main node 6  largest share 0.30 (node 4)    755 MB  threads/node [5, 5, 8, 6, 7, 5, 6, 6]
+    0.97  other_cpus 2.24  main node 3  largest share 0.24 (node 2)    756 MB  threads/node [6, 3, 7, 7, 7, 6, 6, 6]
+    1.00  other_cpus 3.20  main node 7  largest share 0.26 (node 1)    756 MB  threads/node [6, 1, 7, 7, 8, 5, 7, 7]
+    1.08  other_cpus 2.32  main node 3  largest share 0.24 (node 2)    708 MB  threads/node [7, 3, 6, 7, 7, 5, 7, 6]
+    1.27  other_cpus 2.42  main node 4  largest share 0.29 (node 4)    753 MB  threads/node [3, 7, 7, 6, 7, 5, 7, 6]
+bfs-vgc africa_sym 64:
+    0.76  other_cpus 2.46  main node 3  largest share 0.17 (node 6)    761 MB  threads/node [9, 8, 8, 7, 7, 9, 8, 8]
+    0.91  other_cpus 2.32  main node 6  largest share 0.32 (node 3)    756 MB  threads/node [8, 9, 8, 8, 8, 7, 8, 8]
+    1.00  other_cpus 4.17  main node 6  largest share 0.25 (node 7)    761 MB  threads/node [8, 8, 8, 8, 9, 7, 8, 8]
+    1.04  other_cpus 2.81  main node 1  largest share 0.32 (node 1)    759 MB  threads/node [10, 9, 8, 8, 7, 7, 8, 7]
+    1.13  other_cpus 2.22  main node 1  largest share 0.27 (node 7)    759 MB  threads/node [9, 8, 8, 9, 8, 7, 7, 8]
+
+Spearman correlation of time / setting median with other_cpus and with the largest node's share:
+  48 and 64 workers  n= 89  other_cpus +0.272  memory share +0.139
+  64 workers         n= 45  other_cpus +0.410  memory share +0.241
+  48 workers         n= 44  other_cpus +0.033  memory share -0.022

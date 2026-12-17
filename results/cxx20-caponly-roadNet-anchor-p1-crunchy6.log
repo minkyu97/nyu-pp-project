@@ -1,0 +1,154 @@
+# sweep cxx20-caponly-roadNet-anchor-p1-crunchy6
+# host crunchy6.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/onearm/build/release/bench
+# started 2026-12-14T04:09:16Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 512 --depth 32
+# runs: 2
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  23:09:16 up 10 days,  8:34,  4 users,  load average: 61.89, 43.82, 38.31
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1927017 tb97      30  10   12.2g  10.2g 252868 S 391.9   4.1 643:38.22 julia
+#   1813734 tb97      30  10 5722540   3.8g 252796 S 381.1   1.5   1986:34 julia
+#   1811281 tb97      30  10   10.4g   8.7g 252768 R 378.4   3.5   1772:15 julia
+#   1847272 tb97      30  10   12.3g  10.4g 253848 S 362.2   4.2   1426:07 julia
+#   1815917 tb97      30  10 9130764   7.0g 252768 S 345.9   2.8   1683:08 julia
+#   2060997 pa2896    20   0   17.8g 233744  32904 R 108.1   0.1   0:03.86 deno
+# NOTE: 1-minute load average is 61.89 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 1 start 2026-12-14T04:09:18Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 61.89 43.82 38.31 22/1282 2061070
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.077482s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.186992s
+warmup_run 0.199208s
+warmup_run 0.190500s
+warmup_run 0.193769s
+warmup_run 0.183640s
+warmup_run 0.185988s
+warmup_run 0.192396s
+warmup_run 0.203016s
+warmup_run 0.183635s
+warmup_run 0.185907s
+warmup_run 0.242631s
+==== END WARMUP ====
+time 0.219291s
+time 0.190215s
+time 0.219795s
+time 0.191742s
+time 0.189640s
+
+average 0.202136s
+minimum 0.189640s
+maximum 0.219795s
+std dev 0.015909s
+rounds 24
+max_frontier 5940
+edges_examined 5912128
+expansions 2093133
+decreases 145743
+capped 71362
+deferred 87
+stale 9637
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.160842s
+==== wall 3.503s  bench cpu 3.42s  other cpus 20.78
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 64 start 2026-12-14T04:09:23Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 512 --depth 32
+==== loadavg when the lock was taken: 58.70 43.46 38.22 26/1296 2061166
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.055155s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 512
+depth 32
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.077786s
+warmup_run 0.060715s
+warmup_run 0.088570s
+warmup_run 0.060613s
+warmup_run 0.046333s
+warmup_run 0.053817s
+warmup_run 0.071758s
+warmup_run 0.078634s
+warmup_run 0.096103s
+warmup_run 0.069395s
+warmup_run 0.092088s
+warmup_run 0.058737s
+warmup_run 0.076947s
+warmup_run 0.053483s
+warmup_run 0.044586s
+warmup_run 0.062584s
+warmup_run 0.118784s
+warmup_run 0.056825s
+warmup_run 0.056362s
+warmup_run 0.047728s
+warmup_run 0.042796s
+warmup_run 0.038775s
+warmup_run 0.048693s
+warmup_run 0.038055s
+warmup_run 0.056931s
+warmup_run 0.058309s
+warmup_run 0.052720s
+warmup_run 0.042913s
+warmup_run 0.044349s
+warmup_run 0.042183s
+warmup_run 0.057987s
+warmup_run 0.049540s
+warmup_run 0.049450s
+warmup_run 0.046897s
+==== END WARMUP ====
+time 0.059574s
+time 0.049279s
+time 0.048452s
+time 0.036735s
+time 0.041642s
+
+average 0.047136s
+minimum 0.036735s
+maximum 0.059574s
+std dev 0.008651s
+rounds 24
+max_frontier 6122
+edges_examined 7239706
+expansions 2555763
+decreases 655140
+capped 92301
+deferred 1326
+stale 56404
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.021948s
+==== wall 2.466s  bench cpu 115.42s  other cpus 14.00
+# finished 2026-12-14T04:09:25Z  uptime:  23:09:25 up 10 days,  8:34,  4 users,  load average: 60.64, 44.12, 38.46

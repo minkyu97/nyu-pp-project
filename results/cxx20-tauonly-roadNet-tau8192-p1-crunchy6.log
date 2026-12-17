@@ -1,0 +1,131 @@
+# sweep cxx20-tauonly-roadNet-tau8192-p1-crunchy6
+# host crunchy6.cims.nyu.edu  rev 0a62711  bench /scratch/ml10160/vgc-work/onearm/build/release/bench
+# started 2026-12-14T03:50:09Z
+# impls: bfs-vgc
+# graphs: /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+# threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+# bench args: --tau 8192 --depth 2147483647
+# runs: 2
+# inherited timer slack: 50000 ns
+# cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+# uptime:  22:50:10 up 10 days,  8:15,  4 users,  load average: 41.17, 43.46, 33.26
+# busiest processes now (top, %CPU over 1 s):
+#       PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+#   1927017 tb97      30  10   12.5g  10.6g 252868 S 398.2   4.2 588:31.87 julia
+#   2021249 tb97      30  10 4384196   2.0g 252256 S 395.4   0.8  11:45.42 julia
+#   1813734 tb97      30  10 5779092   3.9g 252796 S 394.5   1.5   1920:01 julia
+#   1815917 tb97      30  10 9317600   7.1g 252768 R 389.9   2.8   1626:20 julia
+#   1847272 tb97      30  10   12.6g  10.4g 253848 S 381.7   4.1   1365:37 julia
+#   2033572 pa2896    20   0   17.9g 289092  34176 R 105.5   0.1   0:06.02 deno
+# NOTE: 1-minute load average is 40.03 before the sweep; others may be running jobs (see other_cpus per run)
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 1 start 2026-12-14T03:50:11Z exit 0
+==== command: PARLAY_NUM_THREADS=1 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 8192 --depth 2147483647
+==== loadavg when the lock was taken: 40.03 43.18 33.23 21/1365 2033809
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.053632s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 8192
+depth 2147483647
+timer_slack_ns 1
+threads 1
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.269838s
+warmup_run 0.227008s
+warmup_run 0.241751s
+warmup_run 0.225725s
+warmup_run 0.240528s
+warmup_run 0.233012s
+warmup_run 0.245455s
+warmup_run 0.275888s
+warmup_run 0.251511s
+==== END WARMUP ====
+time 0.242726s
+time 0.246560s
+time 0.311609s
+time 0.267170s
+time 0.285647s
+
+average 0.270742s
+minimum 0.242726s
+maximum 0.311609s
+std dev 0.028612s
+rounds 2
+max_frontier 548
+edges_examined 6477169
+expansions 2297377
+decreases 340350
+capped 0
+deferred 548
+stale 0
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.159772s
+==== wall 3.873s  bench cpu 3.79s  other cpus 23.34
+
+==== run: impl bfs-vgc graph roadNet-CA_sym threads 64 start 2026-12-14T03:50:15Z exit 0
+==== command: PARLAY_NUM_THREADS=64 /scratch/ml10160/vgc-work/onearm/build/release/bench -i /scratch/ml10160/vgc-data/roadNet-CA_sym.bin --impl bfs-vgc --warmup 2 --repeat 5 --tau 8192 --depth 2147483647
+==== loadavg when the lock was taken: 38.99 42.92 33.20 19/1357 2033852
+graph /scratch/ml10160/vgc-data/roadNet-CA_sym.bin
+n 1965206
+m 5533214
+load_time 0.062839s
+source 560701
+source_degree 12
+source_rule max-degree
+impl bfs-vgc
+tau 8192
+depth 2147483647
+timer_slack_ns 1
+threads 64
+warmup 2.000000
+repeat 5
+====== WARMUP ======
+warmup_run 0.213920s
+warmup_run 0.169239s
+warmup_run 0.163025s
+warmup_run 0.105632s
+warmup_run 0.154438s
+warmup_run 0.168131s
+warmup_run 0.258720s
+warmup_run 0.113861s
+warmup_run 0.163578s
+warmup_run 0.162277s
+warmup_run 0.121189s
+warmup_run 0.171250s
+warmup_run 0.128528s
+==== END WARMUP ====
+time 0.126087s
+time 0.152703s
+time 0.142037s
+time 0.113075s
+time 0.141347s
+
+average 0.135050s
+minimum 0.113075s
+maximum 0.152703s
+std dev 0.015519s
+rounds 3
+max_frontier 18519
+edges_examined 20969326
+expansions 7492817
+decreases 5562903
+capped 0
+deferred 19203
+stale 27113
+reached 1957027
+levels 727
+edges_traversed 5520776
+check ok
+check_time 0.017626s
+==== wall 3.250s  bench cpu 53.57s  other cpus 23.34
+# finished 2026-12-14T03:50:19Z  uptime:  22:50:19 up 10 days,  8:15,  4 users,  load average: 38.99, 42.92, 33.20
