@@ -1,18 +1,24 @@
 // test_bfs_vgc.cpp
 //
-// Tests for bfs_vgc.h: on every graph, for many (tau, depth) settings, its
-// distances must equal bfs_seq's and pass checker.h's certificate, and its
-// statistics must obey the bounds argued in bfs_vgc.h. The suite runs once in
-// a child `test_bfs_vgc --threads <P>` for each P in THREAD_COUNTS; the child
-// sets PARLAY_NUM_THREADS to P before its first ParlayLib call. Cases where
+// Tests for bfs_vgc.h and bfs_vgc_edges.h: on every graph, for many (tau,
+// depth) settings, its distances must equal bfs_seq's and pass checker.h's
+// certificate, and its statistics must obey the bounds argued in bfs_vgc.h
+// (bfs_vgc_edges.h for the edge budget, max_search_* and heavy_expansions). The
+// suite runs once in a child `test_bfs_vgc --threads <P>` for each P in
+// THREAD_COUNTS, for bfs_vgc, and once more in `test_bfs_vgc --threads <P>
+// --edges` for the edge-budget variant bfs_vgc_edges, with its own settings
+// (also of the heavy threshold) and the tests of its edge bound; the child sets
+// PARLAY_NUM_THREADS to P before its first ParlayLib call. Cases where
 // bfs_vgc must die run as `test_bfs_vgc --source <n> <s>` (path graph on n
-// vertices), `--tau <t>`, `--depth <d>` or `--too-many`.
+// vertices), `--tau <t>`, `--depth <d>` or `--too-many`, and with `--edges`
+// before them for bfs_vgc_edges.
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,12 +30,14 @@
 #include "bfs_common.h"
 #include "bfs_seq.h"
 #include "bfs_vgc.h"
+#include "bfs_vgc_edges.h"
 #include "checker.h"
 #include "generators.h"
 #include "graph.h"
 #include "graph_testing.h"
 #include "testing.h"
 
+using vgc::BfsVgcEdgesStats;
 using vgc::BfsVgcStats;
 using vgc::Dist;
 using vgc::EdgeId;
@@ -37,7 +45,10 @@ using vgc::Graph;
 using vgc::UNREACHED;
 using vgc::VertexId;
 using vgc::VGC_DEPTH;
+using vgc::VGC_NO_TASK_CAP;
+using vgc::VGC_TAU_EDGES;
 using vgc::VGC_UNCAPPED;
+using vgc::detail::HEAVY_DEGREE;
 using vgc::testing::can_reserve;
 using vgc::testing::Child;
 using vgc::testing::concat;
@@ -60,16 +71,28 @@ static const char* const THREAD_COUNTS[] = {"1", "2", "3", "8"};
 // several times slower than Release).
 static const int SUITE_TIMEOUT_SECONDS = 300;
 
+// Which function the child tests: bfs_vgc, or bfs_vgc_edges with --edges.
+static bool edges_mode = false;
+
+static bool edges() { return edges_mode; }
+
 static const size_t TAUS[] = {1, 2, 3, 7, 64, 512, SIZE_MAX};
+static const size_t TAUS_EDGES[] = {1, 2, 3, 7, 64, VGC_TAU_EDGES, SIZE_MAX};
 static const Dist DEPTHS[] = {1, 2, 5, VGC_DEPTH, VGC_UNCAPPED};
+// Heavy thresholds of bfs_vgc_edges besides the default: every vertex with
+// an out-edge is heavy, or every vertex of out-degree 3 or more.
+static const EdgeId HEAVIES[] = {0, 2};
 
 // tiny: tasks of one seed each, up to 64 per worker, so that even small
 // frontiers are split among many racing tasks (bfs_vgc itself keeps
-// MIN_SEEDS seeds per task).
+// MIN_SEEDS seeds per task). heavy and cap (the per-task cap): only for
+// bfs_vgc_edges.
 struct Setting {
   size_t tau;
   Dist depth;
   bool tiny = false;
+  EdgeId heavy = HEAVY_DEGREE;
+  size_t cap = VGC_NO_TASK_CAP;
 };
 
 // For larger graphs: frontier-like, small and large budgets, with and
@@ -86,6 +109,29 @@ static const Setting FEW[] = {{1, VGC_UNCAPPED},
                               {512, VGC_DEPTH, true},
                               {SIZE_MAX, VGC_UNCAPPED, true}};
 
+// FEW for bfs_vgc_edges, at its default tau, with lower heavy thresholds, and
+// with per-task caps (0: only forced pops).
+static const Setting FEW_EDGES[] = {
+    {1, VGC_UNCAPPED},
+    {7, 2},
+    {64, VGC_DEPTH},
+    {VGC_TAU_EDGES, 5},
+    {VGC_TAU_EDGES, VGC_DEPTH},
+    {VGC_TAU_EDGES, VGC_UNCAPPED},
+    {SIZE_MAX, VGC_UNCAPPED},
+    {1, VGC_DEPTH, true},
+    {7, VGC_UNCAPPED, true},
+    {VGC_TAU_EDGES, VGC_DEPTH, true},
+    {SIZE_MAX, VGC_UNCAPPED, true},
+    {1, VGC_DEPTH, false, 2},
+    {64, VGC_DEPTH, false, 3},
+    {VGC_TAU_EDGES, VGC_DEPTH, false, 0},
+    {16, VGC_UNCAPPED, true, 1},
+    {VGC_TAU_EDGES, VGC_DEPTH, false, HEAVY_DEGREE, 0},
+    {VGC_TAU_EDGES, VGC_UNCAPPED, false, HEAVY_DEGREE, 1},
+    {SIZE_MAX, VGC_UNCAPPED, true, HEAVY_DEGREE, 100},
+    {64, VGC_DEPTH, false, 2, 3000}};
+
 // Sums over the suite, printed at the end, so that a run shows that the
 // cases exercised re-relaxation and the heavy pass at all.
 static size_t total_decreases = 0;
@@ -98,6 +144,27 @@ static std::string show_tau(size_t tau) {
 
 static std::string show_depth(Dist depth) {
   return depth == VGC_UNCAPPED ? "uncapped" : std::to_string(depth);
+}
+
+// a * b, or SIZE_MAX if that overflows.
+static size_t sat_mul(size_t a, size_t b) {
+  return b != 0 && a > SIZE_MAX / b ? SIZE_MAX : a * b;
+}
+
+// a + b, or SIZE_MAX if that overflows.
+static size_t sat_add(size_t a, size_t b) {
+  return a > SIZE_MAX - b ? SIZE_MAX : a + b;
+}
+
+// The most edges one local search of bfs_vgc_edges may scan with s seeds,
+// budget tau per seed, heavy threshold h and per-task cap cap (see
+// bfs_vgc_edges.h): with b = min(s * tau, cap),
+// max(s * max(1, h), b + max(1, h) - 1).
+static size_t edge_bound(size_t s, size_t tau, EdgeId h,
+                         size_t cap = VGC_NO_TASK_CAP) {
+  size_t h1 = std::max<size_t>(1, h);
+  size_t b = std::min(sat_mul(s, tau), cap);
+  return std::max(sat_mul(s, h1), sat_add(b, h1 - 1));
 }
 
 // What the statistics are checked against: the BFS levels of the run.
@@ -124,9 +191,12 @@ static Truth truth(const Graph& g, VertexId s) {
   return t;
 }
 
-// The bounds of bfs_vgc.h on the statistics of a correct run.
-static bool check_stats(const BfsVgcStats& st, const Truth& t, Setting set,
-                        const std::string& at) {
+// The bounds of bfs_vgc.h on the statistics of a correct run, and in edges
+// mode those of bfs_vgc_edges.h on max_search_* and heavy_expansions.
+// heavy_reached is the number of reached vertices of out-degree above set.heavy
+// (above HEAVY_DEGREE for bfs_vgc).
+static bool check_stats(const BfsVgcEdgesStats& st, const Truth& t, Setting set,
+                        size_t heavy_reached, const std::string& at) {
   auto bad = [&](const char* what, uint64_t got, uint64_t bound) {
     return fail("%s: %s (%llu vs %llu)", at.c_str(), what,
                 static_cast<unsigned long long>(got),
@@ -189,8 +259,25 @@ static bool check_stats(const BfsVgcStats& st, const Truth& t, Setting set,
                static_cast<size_t>(set.depth) * t.reached);
   if (set.depth == VGC_UNCAPPED && st.capped != 0)
     return bad("capped entries without a cap", st.capped, 0);
-  // One BFS level per round, as in bfs_frontier.
-  if (set.tau == 1 || set.depth == 1) {
+  // bfs_vgc_edges' statistics of its largest local search: every round has a
+  // search with at least one seed, a search has at most a frontier's worth
+  // of seeds, scans edges counted in edges_examined, and at most edge_bound
+  // of them, which grows with its seeds, so the largest number of seeds
+  // bounds every search. (bfs_vgc does not report them.)
+  if (edges()) {
+    if (st.max_search_seeds < 1 || st.max_search_seeds > st.max_frontier)
+      return bad("max_search_seeds not in [1, max_frontier]",
+                 st.max_search_seeds, st.max_frontier);
+    if (st.max_search_edges > st.edges_examined)
+      return bad("max_search_edges > edges_examined", st.max_search_edges,
+                 st.edges_examined);
+    size_t bound = edge_bound(st.max_search_seeds, set.tau, set.heavy, set.cap);
+    if (st.max_search_edges > bound)
+      return bad("max_search_edges above the bound of its budget",
+                 st.max_search_edges, bound);
+  }
+  // One BFS level per round, as in bfs_frontier (cap 0: only forced pops).
+  if (set.tau == 1 || set.depth == 1 || set.cap == 0) {
     if (st.rounds != levels)
       return bad("rounds != eccentricity + 1", st.rounds, levels);
     if (st.decreases != 0 || st.stale != 0)
@@ -200,6 +287,9 @@ static bool check_stats(const BfsVgcStats& st, const Truth& t, Setting set,
     if (st.edges_examined != t.reached_degrees)
       return bad("edges_examined != sum of reached out-degrees",
                  st.edges_examined, t.reached_degrees);
+    if (st.heavy_expansions != heavy_reached)
+      return bad("heavy_expansions != reached vertices above the threshold",
+                 st.heavy_expansions, heavy_reached);
     for (size_t r = 0; r < levels; r++)
       if (st.frontier_low[r] != static_cast<Dist>(r) || st.max_ahead[r] != 0)
         return bad(("round " + std::to_string(r) +
@@ -220,12 +310,22 @@ static bool check_stats(const BfsVgcStats& st, const Truth& t, Setting set,
 // distances against bfs_seq's, the certificate, and the statistics.
 static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
                       const std::string& what) {
-  std::string at = "bfs_vgc " + what + " (s = " + std::to_string(s) +
-                   ", tau = " + show_tau(set.tau) +
-                   ", depth = " + show_depth(set.depth) +
-                   (set.tiny ? ", tiny tasks" : "") + ")";
+  if (!edges()) {
+    set.heavy = HEAVY_DEGREE;
+    set.cap = VGC_NO_TASK_CAP;
+  }
+  std::string at =
+      std::string(edges() ? "bfs_vgc_edges " : "bfs_vgc ") + what +
+      " (s = " + std::to_string(s) + ", tau = " + show_tau(set.tau) +
+      ", depth = " + show_depth(set.depth) +
+      (edges() ? ", heavy = " + std::to_string(set.heavy) : "") +
+      (set.cap != VGC_NO_TASK_CAP ? ", task cap = " + std::to_string(set.cap)
+                                  : "") +
+      (set.tiny ? ", tiny tasks" : "") + ")";
   // Whatever *stats held before must be overwritten.
-  BfsVgcStats st;
+  BfsVgcEdgesStats st;
+  if (edges())
+    st.max_search_edges = st.max_search_seeds = 7;
   st.rounds = st.max_frontier = st.frontier_total = st.expansions = 7;
   st.heavy_expansions = st.decreases = st.stale = st.capped = st.deferred = 7;
   st.edges_examined = 7;
@@ -234,9 +334,14 @@ static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
   st.max_ahead = {7};
   st.keep_sizes = true;
   parlay::sequence<Dist> got =
-      set.tiny
+      set.tiny && edges()
+          ? vgc::detail::bfs_vgc_edges_run(g, s, {set.tau, set.depth, 64, 1},
+                                           set.heavy, set.cap, &st)
+      : set.tiny
           ? vgc::detail::bfs_vgc_run(g, s, {set.tau, set.depth, 64, 1}, &st)
-          : vgc::bfs_vgc(g, s, set.tau, &st, set.depth);
+      : edges() ? vgc::bfs_vgc_edges(g, s, set.tau, &st, set.depth, set.heavy,
+                                     set.cap)
+                : vgc::bfs_vgc(g, s, set.tau, &st, set.depth);
   total_runs++;
   total_decreases += st.decreases;
   total_heavy += st.heavy_expansions;
@@ -245,7 +350,11 @@ static bool check_one(const Graph& g, VertexId s, const Truth& t, Setting set,
   std::string err = vgc::bfs_error(g, s, got);
   if (!err.empty())
     return fail("%s: certificate: %s", at.c_str(), err.c_str());
-  return check_stats(st, t, set, at);
+  size_t heavy_reached = 0;
+  for (size_t v = 0; v < g.n; v++)
+    heavy_reached += t.dist[v] != UNREACHED &&
+                     g.degree(static_cast<VertexId>(v)) > set.heavy;
+  return check_stats(st, t, set, heavy_reached, at);
 }
 
 enum class Settings { All, Few };
@@ -257,14 +366,29 @@ static bool check(const Graph& g, VertexId s, const std::string& what,
   Truth t = truth(g, s);
   bool ok = true;
   if (which == Settings::All) {
-    for (size_t tau : TAUS)
-      for (Dist depth : DEPTHS)
+    for (size_t tau : edges() ? TAUS_EDGES : TAUS)
+      for (Dist depth : DEPTHS) {
         for (bool tiny : {false, true})
           ok = check_one(g, s, t, {tau, depth, tiny}, what) && ok;
+        if (edges()) {
+          for (EdgeId heavy : HEAVIES)
+            ok = check_one(g, s, t, {tau, depth, false, heavy}, what) && ok;
+          // Per-task caps: only forced pops, and a small cap with tiny tasks.
+          ok = check_one(g, s, t, {tau, depth, false, HEAVY_DEGREE, 0}, what) &&
+               ok;
+          ok = check_one(g, s, t, {tau, depth, true, HEAVY_DEGREE, 5}, what) &&
+               ok;
+        }
+      }
   } else {
-    for (Setting set : FEW)
+    for (Setting set : edges() ? std::span<const Setting>(FEW_EDGES)
+                               : std::span<const Setting>(FEW))
       ok = check_one(g, s, t, set, what) && ok;
   }
+  if (edges())
+    return same_dist(vgc::bfs_vgc_edges(g, s, VGC_TAU_EDGES), t.dist,
+                     "bfs_vgc_edges " + what + " with defaults") &&
+           ok;
   return same_dist(vgc::bfs_vgc(g, s, vgc::VGC_TAU), t.dist,
                    "bfs_vgc " + what + " with defaults") &&
          ok;
@@ -325,11 +449,14 @@ static void test_small() {
   // Without keep_sizes, the per-round vectors stay empty; the default depth is
   // VGC_DEPTH.
   Graph g = from_edges(6, cycle);
-  BfsVgcStats st;
+  BfsVgcEdgesStats st;
   st.frontier_sizes = {7};
   st.frontier_low = {7};
   st.max_ahead = {7};
-  vgc::bfs_vgc(g, 5, 1, &st);
+  if (edges())
+    vgc::bfs_vgc_edges(g, 5, 1, &st);
+  else
+    vgc::bfs_vgc(g, 5, 1, &st);
   EXPECT(st.rounds == 5 && st.expansions == 5 && st.edges_examined == 5);
   EXPECT(st.frontier_sizes.empty() && st.frontier_low.empty() &&
          st.max_ahead.empty() && !st.keep_sizes);
@@ -663,8 +790,16 @@ static void test_search_order(size_t workers) {
       dist[e.v] = e.d;
     vgc::detail::VgcWorker w;
     vgc::detail::VgcGraph vg{g.offsets.data(), g.edges.data(), dist.data()};
-    vgc::detail::vgc_search(vg, w, seeds.data(), seeds.size(), SIZE_MAX,
-                            VGC_UNCAPPED);
+    Dist low = std::min_element(seeds.begin(), seeds.end(), [](auto a, auto b) {
+                 return a.d < b.d;
+               })->d;
+    vgc::detail::VgcSearchMax x;
+    if (edges())
+      vgc::detail::vgc_search_edges(vg, HEAVY_DEGREE, w, x, seeds.data(),
+                                    seeds.size(), SIZE_MAX, VGC_UNCAPPED, low);
+    else
+      vgc::detail::vgc_search(vg, w, seeds.data(), seeds.size(), SIZE_MAX,
+                              VGC_UNCAPPED);
     std::string at = "vgc_search seed " + std::to_string(seed) + " trial " +
                      std::to_string(t);
     bool ok =
@@ -726,13 +861,20 @@ static void test_stress(size_t workers) {
   Graph r = from_edges(30000, es);
   const Setting settings[] = {
       {7, VGC_UNCAPPED}, {64, 3}, {512, VGC_DEPTH}, {SIZE_MAX, VGC_UNCAPPED}};
+  const Setting settings_edges[] = {{7, VGC_UNCAPPED},
+                                    {64, 3},
+                                    {VGC_TAU_EDGES, VGC_DEPTH},
+                                    {SIZE_MAX, VGC_UNCAPPED},
+                                    {64, VGC_DEPTH, false, 2}};
   const int reps = 8;
   for (const Graph* g : {&b, &sp, &r}) {
     Truth t = truth(*g, 0);
     bool ok = true;
     for (int rep = 0; rep < reps && ok; rep++)
-      for (Setting set : settings)
-        ok = check_one(*g, 0, t, set, "stress seed " + std::to_string(seed));
+      for (Setting set : edges() ? std::span<const Setting>(settings_edges)
+                                 : std::span<const Setting>(settings))
+        ok = check_one(*g, 0, t, set, "stress seed " + std::to_string(seed)) &&
+             ok;
   }
 }
 
@@ -755,18 +897,208 @@ static void test_huge_m() {
   g.edges[0] = 0;
   g.edges[big] = 2;
   g.edges[big + 1] = 3;
-  BfsVgcStats st;
-  bool ok = same_dist(vgc::bfs_vgc(g, 1, 512, &st), {-1, 0, 1, 2}, "m > 2^32");
+  BfsVgcEdgesStats st;
+  bool ok = same_dist(edges() ? vgc::bfs_vgc_edges(g, 1, VGC_TAU_EDGES, &st)
+                              : vgc::bfs_vgc(g, 1, 512, &st),
+                      {-1, 0, 1, 2}, "m > 2^32");
   ok = ok && st.rounds == 1 && st.edges_examined == 2;
   EXPECT(ok);
   printf("RAN huge-m: m = 2^32 + 2, %s\n", ok ? "passed" : "FAILED");
+}
+
+// A skewed graph, as a social network: a sparse random graph, `semis`
+// vertices of out-degree about semi_degree (at most HEAVY_DEGREE, so they
+// stay in the local searches), and one hub of out-degree hub_degree (heavy);
+// symmetric, so every vertex has semi-hubs among its neighbors. The hub is
+// vertex 0, the semi-hubs 1 .. semis.
+static Graph skewed(std::mt19937_64& rng, size_t n, size_t semis,
+                    size_t semi_degree, size_t hub_degree) {
+  EdgeList es = random_edges(rng, n, 2 * n);
+  for (VertexId h = 1; h <= semis; h++)
+    for (size_t i = 0; i < semi_degree; i++)
+      es.push_back({h, static_cast<VertexId>(rng() % n)});
+  for (size_t i = 0; i < hub_degree; i++)
+    es.push_back({0, static_cast<VertexId>(rng() % n)});
+  return from_edges(n, symmetric(es));
+}
+
+// The edge bound of one local search (detail::vgc_search), on a skewed graph
+// where the vertex budget lets a search scan far more: from k seeds with
+// distances low .. low + 2, an edge budget of k * tau scans at most
+// edge_bound(k, tau, heavy) edges, and every seed with d = low is popped
+// (expanded or handed to the heavy pass) even when the budget is gone.
+// Then whole runs of both functions on the graph. Each worker count has its
+// own seed.
+static void test_edge_budget(size_t workers) {
+  const uint64_t seed = 8080 + workers;
+  std::mt19937_64 rng(seed);
+  const size_t n = 20000, semis = 200, semi_degree = 700, hub_degree = 5000;
+  Graph g = skewed(rng, n, semis, semi_degree, hub_degree);
+  std::string sd = "skewed seed " + std::to_string(seed);
+  EdgeId max_semi = 0;
+  for (VertexId h = 1; h <= semis; h++)
+    max_semi = std::max(max_semi, g.degree(h));
+  if (max_semi > HEAVY_DEGREE || g.degree(0) <= HEAVY_DEGREE) {
+    fail("%s: semi-hubs up to degree %llu, hub %llu: not as designed",
+         sd.c_str(), static_cast<unsigned long long>(max_semi),
+         static_cast<unsigned long long>(g.degree(0)));
+    return;
+  }
+
+  using vgc::detail::VgcEntry;
+  struct Search {
+    vgc::detail::VgcWorker w;
+    vgc::detail::VgcSearchMax x;
+    parlay::sequence<Dist> dist;
+  };
+  // One search with the edge budget (by_edges) or bfs_vgc's vertex budget
+  // (then low and heavy are not used: its threshold is HEAVY_DEGREE).
+  auto search = [&](bool by_edges, std::vector<VgcEntry> seeds, size_t budget,
+                    Dist low, EdgeId heavy) {
+    Search r;
+    r.dist = parlay::sequence<Dist>(n, UNREACHED);
+    for (VgcEntry e : seeds)
+      r.dist[e.v] = e.d;
+    vgc::detail::VgcGraph vg{g.offsets.data(), g.edges.data(), r.dist.data()};
+    if (by_edges)
+      vgc::detail::vgc_search_edges(vg, heavy, r.w, r.x, seeds.data(),
+                                    seeds.size(), budget, VGC_UNCAPPED, low);
+    else
+      vgc::detail::vgc_search(vg, r.w, seeds.data(), seeds.size(), budget,
+                              VGC_UNCAPPED);
+    return r;
+  };
+
+  // One seed, a light vertex that is not a semi-hub: the vertex budget of
+  // 512 expansions meets semi-hubs and scans many times what the edge budget
+  // allows; the edge budget stops within its bound, with entries left over.
+  const VgcEntry one{static_cast<VertexId>(semis + 1), 0};
+  const size_t one_bound = edge_bound(1, VGC_TAU_EDGES, HEAVY_DEGREE);
+  Search sv = search(false, {one}, 512, 0, HEAVY_DEGREE);
+  if (sv.w.edges <= 4 * one_bound)
+    fail("%s: the vertex budget scanned only %llu edges (edge bound %zu); "
+         "the graph is not skewed enough to show the difference",
+         sd.c_str(), static_cast<unsigned long long>(sv.w.edges), one_bound);
+  Search se = search(true, {one}, VGC_TAU_EDGES, 0, HEAVY_DEGREE);
+  if (se.w.edges < VGC_TAU_EDGES || se.w.edges > one_bound ||
+      se.x.edges != se.w.edges || se.x.seeds != 1 || se.w.deferred == 0)
+    fail("%s: one seed, edge budget %zu: %llu edges (bound %zu), "
+         "max_search_edges %llu, %zu deferred",
+         sd.c_str(), VGC_TAU_EDGES, static_cast<unsigned long long>(se.w.edges),
+         one_bound, static_cast<unsigned long long>(se.x.edges), se.w.deferred);
+  printf("%s: one search from one seed: %llu edges with a vertex budget of "
+         "512, %llu with an edge budget of %zu\n",
+         sd.c_str(), static_cast<unsigned long long>(sv.w.edges),
+         static_cast<unsigned long long>(se.w.edges), VGC_TAU_EDGES);
+
+  // Once the budget is gone, only seeds with d = low are popped: a semi-hub
+  // at low, which costs more than the whole budget of k (tau 1), then k - 1
+  // light seeds at low + 1, which must all be passed on unpopped, with the
+  // semi-hub's out-neighbors.
+  {
+    const size_t k = 10;
+    std::vector<VgcEntry> seeds = {{1, 3}};
+    for (VertexId v = semis + 1; seeds.size() < k; v++)
+      seeds.push_back({v, 4});
+    Search r = search(true, seeds, k, 3, HEAVY_DEGREE);
+    size_t next_seeds = 0;
+    for (VgcEntry e : r.w.next)
+      next_seeds +=
+          e.v > semis && e.v <= semis + k && e.d == 4 && r.dist[e.v] == 4;
+    if (r.w.expansions != 1 || r.w.edges != g.degree(1) ||
+        next_seeds != k - 1 || r.w.deferred != r.w.next.size())
+      fail("%s: budget gone after a forced pop: %zu expansions, %llu edges "
+           "(want 1 and %llu), %zu of %zu later seeds passed on",
+           sd.c_str(), r.w.expansions,
+           static_cast<unsigned long long>(r.w.edges),
+           static_cast<unsigned long long>(g.degree(1)), next_seeds, k - 1);
+  }
+
+  // A per-task cap below seeds x tau: 40 light seeds at low + 1 (no forced
+  // pops) with tau = VGC_TAU_EDGES. Without the cap the search scans more
+  // than the capped bound; with it, at most that bound, with entries left.
+  {
+    const size_t k = 40, cap = 1000;
+    std::vector<VgcEntry> seeds;
+    for (VertexId v = semis + 1; seeds.size() < k; v++)
+      seeds.push_back({v, 1});
+    const size_t capped_bound = edge_bound(k, VGC_TAU_EDGES, HEAVY_DEGREE, cap);
+    Search uncapped = search(true, seeds, k * VGC_TAU_EDGES, 0, HEAVY_DEGREE);
+    Search capped =
+        search(true, seeds, std::min(k * VGC_TAU_EDGES, cap), 0, HEAVY_DEGREE);
+    if (uncapped.w.edges <= capped_bound || capped.w.edges > capped_bound ||
+        capped.w.edges < cap || capped.w.deferred == 0)
+      fail("%s: %zu seeds, cap %zu: %llu edges without the cap, %llu with it "
+           "(bound %zu), %zu deferred",
+           sd.c_str(), k, cap,
+           static_cast<unsigned long long>(uncapped.w.edges),
+           static_cast<unsigned long long>(capped.w.edges), capped_bound,
+           capped.w.deferred);
+  }
+
+  // Random seeds, small and large budgets, lower heavy thresholds, per-task
+  // caps. The hub and the semi-hubs are among the candidates, so that seeds
+  // with d = low are heavy or cost more than the whole budget.
+  for (int t = 0; t < 90; t++) {
+    size_t k = 1 + rng() % 40;
+    std::vector<VertexId> order;
+    for (size_t i = 0; order.size() < k; i++) {
+      auto v = static_cast<VertexId>(i < 3 && t % 2 == 0 ? rng() % (semis + 1)
+                                                         : rng() % n);
+      if (std::find(order.begin(), order.end(), v) == order.end())
+        order.push_back(v);
+    }
+    const Dist low = static_cast<Dist>(rng() % 5);
+    std::vector<VgcEntry> seeds;
+    seeds.reserve(k);
+    for (VertexId v : order)
+      seeds.push_back({v, static_cast<Dist>(low + rng() % 3)});
+    seeds[rng() % k].d = low; // at least one seed has d = low
+    const size_t taus[] = {1, 64, VGC_TAU_EDGES};
+    const EdgeId heavies[] = {HEAVY_DEGREE, 100, 0};
+    const size_t caps[] = {VGC_NO_TASK_CAP, 0, 1, 500, 3000};
+    size_t tau = taus[t % 3];
+    EdgeId heavy = heavies[(t / 3) % 3];
+    size_t cap = caps[(t / 9) % 5];
+    std::string at = sd + " trial " + std::to_string(t) + " (" +
+                     std::to_string(k) + " seeds, tau " + std::to_string(tau) +
+                     ", heavy " + std::to_string(heavy) + ", cap " +
+                     (cap == VGC_NO_TASK_CAP ? "none" : std::to_string(cap)) +
+                     ")";
+    Search r = search(true, seeds, std::min(k * tau, cap), low, heavy);
+    size_t bound = edge_bound(k, tau, heavy, cap);
+    if (r.w.edges > bound)
+      fail("%s: %llu edges, bound %zu", at.c_str(),
+           static_cast<unsigned long long>(r.w.edges), bound);
+    for (VgcEntry e : r.w.next)
+      if (e.d == low) {
+        fail("%s: seed %u with d = low = %d was passed on", at.c_str(), e.v,
+             low);
+        break;
+      }
+    // The seeds with d = low are final (nothing writes below low), and each
+    // was expanded or handed off once.
+    size_t at_low = 0;
+    for (VgcEntry e : seeds)
+      at_low += e.d == low;
+    if (r.w.expansions + r.w.heavy.size() < at_low)
+      fail("%s: %zu expansions and %zu hand-offs for %zu seeds at low",
+           at.c_str(), r.w.expansions, r.w.heavy.size(), at_low);
+  }
+
+  // Whole runs, from the hub (heavy) and from a light vertex. (On a graph
+  // this small, a search with many seeds runs out of vertices before either
+  // budget binds, so their max_search_edges are not compared.)
+  check(g, 0, sd);
+  check(g, static_cast<VertexId>(semis + 7), sd);
 }
 
 static int run_suite(const char* threads) {
   // Before the first ParlayLib call, which starts the scheduler.
   setenv("PARLAY_NUM_THREADS", threads, 1);
   size_t workers = parlay::num_workers();
-  printf("== PARLAY_NUM_THREADS=%s: %zu workers\n", threads, workers);
+  printf("== PARLAY_NUM_THREADS=%s: %zu workers, %s\n", threads, workers,
+         edges() ? "bfs_vgc_edges" : "bfs_vgc");
   EXPECT(std::to_string(workers) == threads);
   test_write_min();
   test_search_order(workers);
@@ -781,6 +1113,8 @@ static int run_suite(const char* threads) {
   test_hubs(workers);
   test_random(workers);
   test_stress(workers);
+  if (edges())
+    test_edge_budget(workers);
   test_huge_m();
   printf("%zu runs: %zu decreases, %zu heavy expansions in total\n", total_runs,
          total_decreases, total_heavy);
@@ -790,35 +1124,61 @@ static int run_suite(const char* threads) {
   return finish();
 }
 
+// Each function names itself: bfs_vgc's messages, or bfs_vgc_edges's after
+// --edges.
 static void test_bad_args() {
-  expect_fail({"--source", "5", "5"}, "bfs_vgc: source 5 is not < n = 5");
-  expect_fail({"--source", "5", "4294967295"},
-              "bfs_vgc: source 4294967295 is not < n = 5");
-  expect_fail({"--source", "0", "0"}, "bfs_vgc: source 0 is not < n = 0");
-  expect_fail({"--too-many"}, "bfs_vgc: n = 2147483648 is too large for Dist");
-  expect_fail({"--tau", "0"}, "bfs_vgc: tau must be at least 1");
-  expect_fail({"--depth", "0"}, "bfs_vgc: depth must be at least 1");
-  expect_fail({"--depth", "-1"}, "bfs_vgc: depth must be at least 1");
+  for (bool e : {false, true}) {
+    auto with = [e](std::vector<std::string> args) {
+      if (e)
+        args.insert(args.begin(), "--edges");
+      return args;
+    };
+    auto msg = [e](const std::string& m) {
+      return std::string(e ? "bfs_vgc_edges: " : "bfs_vgc: ") + m;
+    };
+    expect_fail(with({"--source", "5", "5"}), msg("source 5 is not < n = 5"));
+    expect_fail(with({"--source", "5", "4294967295"}),
+                msg("source 4294967295 is not < n = 5"));
+    expect_fail(with({"--source", "0", "0"}), msg("source 0 is not < n = 0"));
+    expect_fail(with({"--too-many"}),
+                msg("n = 2147483648 is too large for Dist"));
+    expect_fail(with({"--tau", "0"}), msg("tau must be at least 1"));
+    expect_fail(with({"--depth", "0"}), msg("depth must be at least 1"));
+    expect_fail(with({"--depth", "-1"}), msg("depth must be at least 1"));
+  }
+}
+
+// bfs_vgc, or bfs_vgc_edges after --edges.
+static parlay::sequence<Dist> run_vgc(const Graph& g, VertexId s, size_t tau,
+                                      Dist depth = VGC_DEPTH) {
+  return edges() ? vgc::bfs_vgc_edges(g, s, tau, nullptr, depth)
+                 : vgc::bfs_vgc(g, s, tau, nullptr, depth);
 }
 
 static int child_main(int argc, char** argv) {
+  if (argc > 1 && strcmp(argv[1], "--edges") == 0) {
+    edges_mode = true;
+    argv[1] = argv[0];
+    argc--;
+    argv++;
+  }
   if (argc == 3 && strcmp(argv[1], "--threads") == 0)
     return run_suite(argv[2]);
   if (argc == 4 && strcmp(argv[1], "--source") == 0) {
     size_t n = strtoull(argv[2], nullptr, 10);
     auto s = static_cast<VertexId>(strtoull(argv[3], nullptr, 10));
-    auto d = vgc::bfs_vgc(vgc::chain(n), s, vgc::VGC_TAU);
+    auto d = run_vgc(vgc::chain(n), s, vgc::VGC_TAU);
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
   if (argc == 3 && strcmp(argv[1], "--tau") == 0) {
-    auto d = vgc::bfs_vgc(vgc::chain(5), 0, strtoull(argv[2], nullptr, 10));
+    auto d = run_vgc(vgc::chain(5), 0, strtoull(argv[2], nullptr, 10));
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
   if (argc == 3 && strcmp(argv[1], "--depth") == 0) {
-    auto d = vgc::bfs_vgc(vgc::chain(5), 0, vgc::VGC_TAU, nullptr,
-                          static_cast<Dist>(atoi(argv[2])));
+    auto d = run_vgc(vgc::chain(5), 0, vgc::VGC_TAU,
+                     static_cast<Dist>(atoi(argv[2])));
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
@@ -826,7 +1186,7 @@ static int child_main(int argc, char** argv) {
     // Only n is looked at before bfs_vgc must give up.
     Graph g;
     g.n = size_t(1) << 31;
-    auto d = vgc::bfs_vgc(g, 0, vgc::VGC_TAU);
+    auto d = run_vgc(g, 0, vgc::VGC_TAU);
     printf("returned dist of length %zu\n", d.size());
     return 0;
   }
@@ -838,16 +1198,19 @@ int main(int argc, char** argv) {
   if (argc > 1)
     return child_main(argc, argv);
 
-  for (const char* threads : THREAD_COUNTS) {
-    Child c = run_child(self_path(), {"--threads", threads}, "",
-                        SUITE_TIMEOUT_SECONDS);
-    fputs(c.out.c_str(), stdout);
-    fflush(stdout);
-    fputs(c.err.c_str(), stderr);
-    if (c.status != 0)
-      fail("suite with PARLAY_NUM_THREADS=%s: exit status %d", threads,
-           c.status);
-  }
+  for (bool e : {false, true})
+    for (const char* threads : THREAD_COUNTS) {
+      std::vector<std::string> args = {"--threads", threads};
+      if (e)
+        args.insert(args.begin(), "--edges");
+      Child c = run_child(self_path(), args, "", SUITE_TIMEOUT_SECONDS);
+      fputs(c.out.c_str(), stdout);
+      fflush(stdout);
+      fputs(c.err.c_str(), stderr);
+      if (c.status != 0)
+        fail("suite with PARLAY_NUM_THREADS=%s%s: exit status %d", threads,
+             e ? " --edges" : "", c.status);
+    }
   printf("expected failures:\n");
   test_bad_args();
   return finish();

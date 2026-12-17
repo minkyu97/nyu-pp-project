@@ -1,0 +1,503 @@
+start 2026-12-13T15:49:53Z
+bfs_vgc_edges_cap_sweep.sh: host crunchy2, rev 6fa1ccb
+  caps: 131072 262144 524288
+  soc-LiveJournal1: threads 16 32 48 64 (ref also 1); controls africa_sym grid_1000_100000: threads 1 64
+  warmup 2  repeat 5  passes 2 (pass 2 reversed)  groups 8
+  uptime:  10:49:53 up 9 days, 15:31,  1 user,  load average: 0.67, 2.50, 1.85
+
+==== pass 1, ref: results/bfs-vgc-edges-cap-p1-ref-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-ref-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T15:49:54Z
+impls: seq bfs-vgc bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 1 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 11
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:49:54 up 9 days, 15:31,  1 user,  load average: 0.67, 2.50, 1.85
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  668232  54848  22716 S  10.1   0.0   1533:25 BESClient
+  1894391 ml10160   20   0  235556   5452   3952 R   8.3   0.0   0:00.26 top
+  1789070 root      20   0  726768  49236  15956 S   7.3   0.0  10:12.79 pyxd
+  1893936 nobody    20   0   46072  18768  15288 S   1.8   0.0   0:02.27 BESClient
+     2062 root      20   0 2272088 443956 140896 S   0.9   0.2 404:27.33 pmd
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:12.69 /opt/saltstack/
+seq            soc-LiveJournal1     threads 1   min 0.765432s  avg 0.767962s  other_cpus 0.38  check ok
+bfs-vgc        soc-LiveJournal1     threads 1   min 1.049256s  avg 1.056236s  other_cpus 0.21  check ok
+bfs-vgc        soc-LiveJournal1     threads 16  min 0.274060s  avg 0.334405s  other_cpus 0.45  check ok
+bfs-vgc        soc-LiveJournal1     threads 32  min 0.206037s  avg 0.228839s  other_cpus 0.63  check ok
+bfs-vgc        soc-LiveJournal1     threads 48  min 0.174532s  avg 0.188091s  other_cpus 0.80  check ok
+bfs-vgc        soc-LiveJournal1     threads 64  min 0.188129s  avg 0.199753s  other_cpus 1.11  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 1   min 1.303050s  avg 1.303960s  other_cpus 0.19  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.206007s  avg 0.231706s  other_cpus 0.54  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.159306s  avg 0.167222s  other_cpus 0.62  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.145307s  avg 0.149247s  other_cpus 0.84  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.148271s  avg 0.154107s  other_cpus 1.19  check ok
+run_sweep.sh: 11 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-ref-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-ref-crunchy2.log
+
+==== pass 1, ref-ctl: results/bfs-vgc-edges-cap-p1-ref-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-ref-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T15:50:54Z
+impls: seq bfs-vgc bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 10
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:50:55 up 9 days, 15:32,  1 user,  load average: 15.56, 5.95, 3.05
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  668232  54848  22716 S  13.8   0.0   1533:31 BESClient
+  1895230 ml10160   20   0  235552   5448   3952 R   9.2   0.0   0:00.27 top
+  1789070 root      20   0  726768  49236  15956 S   7.3   0.0  10:13.86 pyxd
+     2062 root      20   0 2272088 439248 140896 S   1.8   0.2 404:32.67 pmd
+   120941 splunkf+  20   0  663760 328956  85004 S   1.8   0.1  72:36.37 splunkd
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:13.26 /opt/saltstack/
+NOTE: 1-minute load average is 15.56 before the sweep; others may be running jobs (see other_cpus per run)
+seq            africa_sym           threads 1   min 3.392264s  avg 3.397409s  other_cpus 0.29  check ok
+bfs-vgc        africa_sym           threads 1   min 5.242889s  avg 5.276445s  other_cpus 0.22  check ok
+bfs-vgc        africa_sym           threads 64  min 0.569342s  avg 0.635223s  other_cpus 1.40  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.607612s  avg 4.615849s  other_cpus 0.21  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.620593s  avg 0.662348s  other_cpus 1.15  check ok
+seq            grid_1000_100000     threads 1   min 5.117793s  avg 5.124449s  other_cpus 0.25  check ok
+bfs-vgc        grid_1000_100000     threads 1   min 12.919657s  avg 12.927939s  other_cpus 0.25  check ok
+bfs-vgc        grid_1000_100000     threads 64  min 0.736783s  avg 0.944751s  other_cpus 1.50  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.359097s  avg 12.400416s  other_cpus 0.26  check ok
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.692862s  avg 0.742120s  other_cpus 0.85  check ok
+run_sweep.sh: 10 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-ref-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-ref-ctl-crunchy2.log
+
+==== pass 1, cap131072: results/bfs-vgc-edges-cap-p1-cap131072-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-cap131072-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T15:56:42Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 131072
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:56:42 up 9 days, 15:38,  1 user,  load average: 8.22, 6.53, 4.17
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1897922 ml10160   20   0  235552   5416   3912 R   8.3   0.0   0:00.26 top
+     2480 root      20   0  668232  54848  22716 S   6.4   0.0   1534:06 BESClient
+     2062 root      20   0 2263892 444120 140896 S   0.9   0.2 404:48.59 pmd
+   120941 splunkf+  20   0  663760 328896  85004 S   0.9   0.1  72:39.51 splunkd
+        1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.75 systemd
+        2 root      20   0       0      0      0 S   0.0   0.0   0:03.75 kthreadd
+NOTE: 1-minute load average is 8.22 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.172754s  avg 0.178621s  other_cpus 0.53  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.140461s  avg 0.148493s  other_cpus 0.73  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.155740s  avg 0.163258s  other_cpus 1.09  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.140193s  avg 0.144588s  other_cpus 1.13  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap131072-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap131072-crunchy2.log
+
+==== pass 1, cap131072-ctl: results/bfs-vgc-edges-cap-p1-cap131072-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-cap131072-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T15:56:58Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 131072
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:56:58 up 9 days, 15:38,  1 user,  load average: 15.20, 8.08, 4.72
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1898226 ml10160   20   0  235552   5452   3952 R   8.3   0.0   0:00.25 top
+     2480 root      20   0  669268  55504  22716 S   7.3   0.0   1534:07 BESClient
+   120941 splunkf+  20   0  663760 328888  85004 S   4.6   0.1  72:39.75 splunkd
+  1897498 nobody    20   0   46072  18744  15264 S   1.8   0.0   0:01.66 BESClient
+     2062 root      20   0 2263892 444484 140896 S   0.9   0.2 404:51.01 pmd
+        1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.75 systemd
+NOTE: 1-minute load average is 15.20 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  africa_sym           threads 1   min 4.813526s  avg 4.892310s  other_cpus 0.34  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.418121s  avg 0.430342s  other_cpus 1.03  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.342457s  avg 12.362371s  other_cpus 0.26  check ok
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.681413s  avg 0.928940s  other_cpus 1.20  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap131072-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap131072-ctl-crunchy2.log
+
+==== pass 1, cap262144: results/bfs-vgc-edges-cap-p1-cap262144-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-cap262144-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T15:59:16Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 262144
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:59:16 up 9 days, 15:40,  1 user,  load average: 8.97, 7.43, 4.89
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S  13.0   0.0   1534:21 BESClient
+  1899434 ml10160   20   0  235552   5388   3884 R   9.3   0.0   0:00.26 top
+     2062 root      20   0 2263892 456492 140896 S   2.8   0.2 404:59.58 pmd
+     5401 ganglia   20   0  258812  18008   8000 S   0.9   0.0  43:00.19 gmond
+        1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.80 systemd
+        2 root      20   0       0      0      0 S   0.0   0.0   0:03.76 kthreadd
+NOTE: 1-minute load average is 8.33 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.184212s  avg 0.200959s  other_cpus 0.56  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.142886s  avg 0.149017s  other_cpus 0.71  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.131009s  avg 0.136221s  other_cpus 2.06  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.187905s  avg 0.195901s  other_cpus 1.29  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap262144-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap262144-crunchy2.log
+
+==== pass 1, cap262144-ctl: results/bfs-vgc-edges-cap-p1-cap262144-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-cap262144-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T15:59:32Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 262144
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  10:59:33 up 9 days, 15:40,  1 user,  load average: 11.98, 8.21, 5.20
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S  13.8   0.0   1534:23 BESClient
+  1899748 ml10160   20   0  235552   5412   3912 R   8.3   0.0   0:00.25 top
+  1899469 nobody    20   0   46072  18772  15292 S   2.8   0.0   0:00.33 BESClient
+       17 root      20   0       0      0      0 I   0.9   0.0  10:28.36 rcu_preempt
+     2062 root      20   0 2263892 446808 140896 S   0.9   0.2 405:05.53 pmd
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:16.76 /opt/saltstack/
+NOTE: 1-minute load average is 11.98 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  africa_sym           threads 1   min 4.688361s  avg 4.691445s  other_cpus 0.22  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.536560s  avg 0.564864s  other_cpus 0.97  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.358637s  avg 12.377608s  other_cpus 0.27  check ok
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.685998s  avg 0.722838s  other_cpus 0.93  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap262144-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap262144-ctl-crunchy2.log
+
+==== pass 1, cap524288: results/bfs-vgc-edges-cap-p1-cap524288-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-cap524288-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:01:48Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 16 32 48 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 524288
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:01:48 up 9 days, 15:43,  1 user,  load average: 8.00, 7.42, 5.29
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S  10.1   0.0   1534:36 BESClient
+  1900586 ml10160   20   0  235552   5416   3912 R   7.3   0.0   0:00.25 top
+     2229 root      20   0  244392  15156   9988 S   0.9   0.0  10:17.92 snmpd
+   120941 splunkf+  20   0  663760 328776  85004 S   0.9   0.1  72:42.51 splunkd
+  1222290 root      20   0 1858816  66084  24456 S   0.9   0.0  11:01.01 ir_agent
+  1878957 root      20   0       0      0      0 I   0.9   0.0   0:00.19 kworker/u257:2-events_unbound
+NOTE: 1-minute load average is 8.00 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.194232s  avg 0.207531s  other_cpus 0.48  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.150310s  avg 0.156656s  other_cpus 0.72  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.146998s  avg 0.149882s  other_cpus 0.95  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.182224s  avg 0.190858s  other_cpus 1.19  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap524288-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap524288-crunchy2.log
+
+==== pass 1, cap524288-ctl: results/bfs-vgc-edges-cap-p1-cap524288-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p1-cap524288-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:02:05Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/africa_sym.bin /scratch/ml10160/vgc-data/grid_1000_100000.bin
+threads: 1 64  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 524288
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:02:05 up 9 days, 15:43,  1 user,  load average: 12.59, 8.41, 5.64
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S   8.3   0.0   1534:38 BESClient
+  1900888 ml10160   20   0  235552   5460   3952 R   8.3   0.0   0:00.25 top
+     5401 ganglia   20   0  258812  18008   8000 S   1.8   0.0  43:00.76 gmond
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:17.84 /opt/saltstack/
+        1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.84 systemd
+        2 root      20   0       0      0      0 S   0.0   0.0   0:03.76 kthreadd
+NOTE: 1-minute load average is 12.59 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  africa_sym           threads 1   min 4.696591s  avg 4.721785s  other_cpus 0.25  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.467093s  avg 0.487424s  other_cpus 1.08  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.396391s  avg 12.464891s  other_cpus 0.23  check ok
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.685069s  avg 0.761044s  other_cpus 1.03  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap524288-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p1-cap524288-ctl-crunchy2.log
+
+==== pass 2, cap524288-ctl: results/bfs-vgc-edges-cap-p2-cap524288-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-cap524288-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:04:21Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/africa_sym.bin
+threads: 64 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 524288
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:04:21 up 9 days, 15:45,  1 user,  load average: 8.84, 7.74, 5.73
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S  11.0   0.0   1534:52 BESClient
+  1901783 ml10160   20   0  235556   5456   3952 R   8.3   0.0   0:00.25 top
+     3307 pcp       20   0  484416  36220  14284 S   0.9   0.0  11:16.81 python3
+  1222290 root      20   0 1858816  66084  24456 S   0.9   0.0  11:01.31 ir_agent
+  1789065 root      20   0    5840   1412   1076 S   0.9   0.0   0:19.25 cxed
+  1789070 root      20   0  726768  49236  15956 S   0.9   0.0  10:27.97 pyxd
+NOTE: 1-minute load average is 8.13 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.707557s  avg 0.831219s  other_cpus 1.28  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.342382s  avg 12.379488s  other_cpus 0.36  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.410449s  avg 0.422638s  other_cpus 1.54  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.703347s  avg 4.726950s  other_cpus 0.57  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap524288-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap524288-ctl-crunchy2.log
+
+==== pass 2, cap524288: results/bfs-vgc-edges-cap-p2-cap524288-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-cap524288-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:06:38Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 64 48 32 16  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 524288
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:06:38 up 9 days, 15:47,  1 user,  load average: 5.32, 6.95, 5.74
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S   9.2   0.0   1535:26 BESClient
+  1902784 ml10160   20   0  235552   5412   3912 R   7.3   0.0   0:00.25 top
+     2062 root      20   0 2263892 439312 140896 S   0.9   0.2 405:25.84 pmd
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:19.40 /opt/saltstack/
+  1878953 root      20   0       0      0      0 I   0.9   0.0   0:01.82 kworker/0:2-events
+        1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.87 systemd
+NOTE: 1-minute load average is 5.32 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.134051s  avg 0.138357s  other_cpus 1.20  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.140601s  avg 0.146499s  other_cpus 0.91  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.185694s  avg 0.192866s  other_cpus 0.83  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.200338s  avg 0.207665s  other_cpus 0.56  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap524288-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap524288-crunchy2.log
+
+==== pass 2, cap262144-ctl: results/bfs-vgc-edges-cap-p2-cap262144-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-cap262144-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:06:54Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/africa_sym.bin
+threads: 64 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 262144
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:06:54 up 9 days, 15:48,  1 user,  load average: 12.19, 8.44, 6.25
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  669268  55932  22716 S  11.0   0.0   1535:28 BESClient
+  1903092 ml10160   20   0  235552   5456   3952 R   7.3   0.0   0:00.25 top
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:19.57 /opt/saltstack/
+  1789065 root      20   0    5844   1416   1076 S   0.9   0.0   0:19.35 cxed
+        1 root      20   0  180340  21972  10248 S   0.0   0.0   2:37.88 systemd
+        2 root      20   0       0      0      0 S   0.0   0.0   0:03.76 kthreadd
+NOTE: 1-minute load average is 12.19 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.700982s  avg 0.769013s  other_cpus 0.88  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.340675s  avg 12.365761s  other_cpus 0.25  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.410448s  avg 0.415547s  other_cpus 1.04  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.670796s  avg 4.673427s  other_cpus 0.22  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap262144-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap262144-ctl-crunchy2.log
+
+==== pass 2, cap262144: results/bfs-vgc-edges-cap-p2-cap262144-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-cap262144-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:09:08Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 64 48 32 16  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 262144
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:09:09 up 9 days, 15:50,  1 user,  load average: 6.32, 8.07, 6.46
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1789070 root      20   0  726768  49236  15956 S   7.3   0.0  10:32.98 pyxd
+  1903926 ml10160   20   0  235552   5412   3912 R   7.3   0.0   0:00.25 top
+     2480 root      20   0  667956  54572  22716 S   5.5   0.0   1535:41 BESClient
+     2062 root      20   0 2239304 453504 140896 S   1.8   0.2 405:32.59 pmd
+  1222441 root      20   0  905112  65024  22192 S   1.8   0.0   5:30.33 ir_agent
+  1454473 ml10160   20   0   25368  15200  11120 S   1.8   0.0   2:46.87 systemd
+NOTE: 1-minute load average is 6.32 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.154191s  avg 0.157237s  other_cpus 1.13  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.199776s  avg 0.204187s  other_cpus 0.97  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.145260s  avg 0.150086s  other_cpus 0.87  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.185167s  avg 0.199542s  other_cpus 0.45  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap262144-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap262144-crunchy2.log
+
+==== pass 2, cap131072-ctl: results/bfs-vgc-edges-cap-p2-cap131072-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-cap131072-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:09:25Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/africa_sym.bin
+threads: 64 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 131072
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:09:25 up 9 days, 15:50,  1 user,  load average: 10.76, 9.02, 6.80
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2062 root      20   0 2239304 455164 140896 S  19.3   0.2 405:35.03 pmd
+     2480 root      20   0  667956  54572  22716 S   8.3   0.0   1535:43 BESClient
+  1904232 ml10160   20   0  235552   5448   3952 R   8.3   0.0   0:00.26 top
+  1904238 ml10160   20   0  222676   3864   3480 S   1.8   0.0   0:00.02 bash
+       17 root      20   0       0      0      0 I   0.9   0.0  10:28.89 rcu_preempt
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:20.52 /opt/saltstack/
+NOTE: 1-minute load average is 10.76 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.736377s  avg 0.821976s  other_cpus 1.45  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.334397s  avg 12.342209s  other_cpus 0.23  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.408668s  avg 0.419538s  other_cpus 1.04  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.798308s  avg 4.867712s  other_cpus 0.32  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap131072-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap131072-ctl-crunchy2.log
+
+==== pass 2, cap131072: results/bfs-vgc-edges-cap-p2-cap131072-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-cap131072-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:11:42Z
+impls: bfs-vgc-edges
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 64 48 32 16  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: --task-cap 131072
+runs: 4
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:11:42 up 9 days, 15:53,  1 user,  load average: 5.89, 8.36, 6.93
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  667956  54572  22716 R   8.3   0.0   1535:57 BESClient
+  1905233 ml10160   20   0  235552   5408   3912 R   8.3   0.0   0:00.26 top
+  1905168 root      39  19  403812  83980  35572 S   3.7   0.0   0:02.84 dnf
+   120941 splunkf+  20   0  663760 328808  85004 S   2.8   0.1  72:48.17 splunkd
+  1905175 nobody    20   0   46072  18732  15252 S   1.8   0.0   0:00.13 BESClient
+     2062 root      20   0 2239304 445124 140896 S   0.9   0.2 405:43.98 pmd
+NOTE: 1-minute load average is 5.89 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.160492s  avg 0.166601s  other_cpus 1.53  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.133041s  avg 0.136192s  other_cpus 1.96  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.132475s  avg 0.135243s  other_cpus 1.71  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.178180s  avg 0.185116s  other_cpus 1.16  check ok
+run_sweep.sh: 4 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap131072-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-cap131072-crunchy2.log
+
+==== pass 2, ref-ctl: results/bfs-vgc-edges-cap-p2-ref-ctl-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-ref-ctl-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:11:58Z
+impls: bfs-vgc-edges bfs-vgc seq
+graphs: /scratch/ml10160/vgc-data/grid_1000_100000.bin /scratch/ml10160/vgc-data/africa_sym.bin
+threads: 64 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 10
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:11:58 up 9 days, 15:53,  1 user,  load average: 12.77, 9.82, 7.43
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     2480 root      20   0  667956  54572  22716 S  10.1   0.0   1535:58 BESClient
+  1905554 ml10160   20   0  235552   5452   3952 R   8.3   0.0   0:00.26 top
+   120941 splunkf+  20   0  663760 328856  85004 S   1.8   0.1  72:48.38 splunkd
+  1905175 nobody    20   0   46072  18732  15252 S   1.8   0.0   0:00.34 BESClient
+     2062 root      20   0 2239304 439568 140896 S   0.9   0.2 405:46.48 pmd
+     5231 root      20   0  923748  77924  17996 S   0.9   0.0  71:21.42 /opt/saltstack/
+NOTE: 1-minute load average is 12.77 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  grid_1000_100000     threads 64  min 0.666171s  avg 0.714418s  other_cpus 0.90  check ok
+bfs-vgc-edges  grid_1000_100000     threads 1   min 12.332615s  avg 12.376200s  other_cpus 0.28  check ok
+bfs-vgc        grid_1000_100000     threads 64  min 0.727421s  avg 0.744639s  other_cpus 0.96  check ok
+bfs-vgc        grid_1000_100000     threads 1   min 12.907780s  avg 13.043174s  other_cpus 0.25  check ok
+seq            grid_1000_100000     threads 1   min 5.117880s  avg 5.131605s  other_cpus 0.24  check ok
+bfs-vgc-edges  africa_sym           threads 64  min 0.397612s  avg 0.426756s  other_cpus 1.08  check ok
+bfs-vgc-edges  africa_sym           threads 1   min 4.583800s  avg 4.620639s  other_cpus 0.22  check ok
+bfs-vgc        africa_sym           threads 64  min 0.457843s  avg 0.472508s  other_cpus 1.11  check ok
+bfs-vgc        africa_sym           threads 1   min 5.302919s  avg 5.333831s  other_cpus 0.24  check ok
+seq            africa_sym           threads 1   min 3.385456s  avg 3.393691s  other_cpus 0.28  check ok
+run_sweep.sh: 10 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-ref-ctl-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-ref-ctl-crunchy2.log
+
+==== pass 2, ref: results/bfs-vgc-edges-cap-p2-ref-crunchy2.csv
+sweep bfs-vgc-edges-cap-p2-ref-crunchy2
+host crunchy2.cims.nyu.edu  rev 6fa1ccb  bench /scratch/ml10160/vgc-work/bfs-vgc-edges/build/release/bench
+started 2026-12-13T16:17:42Z
+impls: bfs-vgc-edges bfs-vgc seq
+graphs: /scratch/ml10160/vgc-data/soc-LiveJournal1.bin
+threads: 64 48 32 16 1  warmup 2  repeat 5  lock /scratch/ml10160/vgc-bench.lock
+bench args: (none)
+runs: 11
+inherited timer slack: 50000 ns
+cpu: AMD Opteron(TM) Processor 6272, 64 online, 8 NUMA nodes
+uptime:  11:17:43 up 9 days, 15:59,  1 user,  load average: 4.15, 6.35, 6.63
+busiest processes now (top, %CPU over 1 s):
+      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  1907591 ml10160   20   0  235552   5448   3952 R   9.2   0.0   0:00.26 top
+     2480 root      20   0  668364  54856  22716 S   6.4   0.0   1536:33 BESClient
+  1789070 root      20   0  726768  49236  15956 S   6.4   0.0  10:41.82 pyxd
+   120941 splunkf+  20   0  663760 328808  85004 S   4.6   0.1  72:51.47 splunkd
+     2062 root      20   0 2247500 440860 140896 S   1.8   0.2 406:02.98 pmd
+     5401 ganglia   20   0  258812  18008   8000 S   0.9   0.0  43:03.81 gmond
+NOTE: 1-minute load average is 4.15 before the sweep; others may be running jobs (see other_cpus per run)
+bfs-vgc-edges  soc-LiveJournal1     threads 64  min 0.151911s  avg 0.154416s  other_cpus 1.00  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 48  min 0.221569s  avg 0.232945s  other_cpus 0.95  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 32  min 0.169318s  avg 0.177462s  other_cpus 0.90  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 16  min 0.226777s  avg 0.245696s  other_cpus 0.47  check ok
+bfs-vgc-edges  soc-LiveJournal1     threads 1   min 1.310288s  avg 1.322348s  other_cpus 0.34  check ok
+bfs-vgc        soc-LiveJournal1     threads 64  min 0.176451s  avg 0.189675s  other_cpus 1.01  check ok
+bfs-vgc        soc-LiveJournal1     threads 48  min 0.179827s  avg 0.202080s  other_cpus 0.81  check ok
+bfs-vgc        soc-LiveJournal1     threads 32  min 0.247196s  avg 0.264367s  other_cpus 0.68  check ok
+bfs-vgc        soc-LiveJournal1     threads 16  min 0.285895s  avg 0.311854s  other_cpus 0.43  check ok
+bfs-vgc        soc-LiveJournal1     threads 1   min 1.036029s  avg 1.037986s  other_cpus 0.21  check ok
+seq            soc-LiveJournal1     threads 1   min 0.750897s  avg 0.753857s  other_cpus 0.45  check ok
+run_sweep.sh: 11 runs, all check ok
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-ref-crunchy2.csv
+  /scratch/ml10160/vgc-work/bfs-vgc-edges/results/bfs-vgc-edges-cap-p2-ref-crunchy2.log
+
+==== load (other_cpus per bench process; NOISY above 2)
+  90 processes: other_cpus median 0.77, max 2.06, 1 above 2; load1 0.67..20.16
+
+Table and plots (settings without a clean process are marked NOISY):
+  uv run scripts/plot_sweep.py --host crunchy2 --out results/bfs-vgc-edges-cap-crunchy2 \
+    results/bfs-vgc-edges-cap-p[12]-*-crunchy2.csv
+end 2026-12-13T16:18:43Z rc 0
