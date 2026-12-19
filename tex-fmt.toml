@@ -1,0 +1,17 @@
+# tex-fmt configuration for report.tex, slides.tex and proposal.tex.
+# Run from the repo root: tex-fmt report.tex slides.tex proposal.tex
+# Check only:             tex-fmt --check report.tex slides.tex proposal.tex
+
+# Indentation: two spaces, matching .editorconfig.
+tabchar = "space"
+tabsize = 2
+
+# Wrap prose at 100 columns. tex-fmt only splits long lines; it never joins
+# short ones, so hand-made line breaks are kept.
+wrap = true
+wraplen = 100
+wrapmin = 90
+
+# Leave tables and pgfplots data as written: aligning "&" columns would make
+# small edits to Table 1/2 show up as whole-table diffs.
+format-tables = false
