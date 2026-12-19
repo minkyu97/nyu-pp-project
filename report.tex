@@ -23,13 +23,11 @@
 \usepgfplotslibrary{groupplots}
 \pgfplotsset{compat=1.17}
 \definecolor{impla}{HTML}{257DE0}
-\definecolor{implb}{HTML}{F47230}
 \definecolor{implc}{HTML}{00B894}
 \definecolor{gafr}{HTML}{8E44AD}
 \definecolor{gna}{HTML}{A0522D}
 
 \newcommand{\dist}{\mathit{dist}}
-\newcommand{\reach}{\mathit{reach}}
 \newcommand{\code}[1]{\texttt{#1}}
 
 % Before submission: the repository is private; give GitHub
@@ -52,9 +50,9 @@
 
 Round-synchronous parallel BFS has $O(n+m)$ work and $O(D\log n)$ span,
 where $D$ is the number of BFS levels from the source, one more than its
-eccentricity. On large-diameter road networks and grids, $D$ reaches
-thousands to tens of thousands, most frontiers are tiny, and every round pays
-a global synchronization~\cite{pasgal}. Vertical granularity control
+eccentricity. On the four large-diameter graphs in \cref{tab:datasets}, $D$ ranges from 727 to
+59{,}049, most frontiers are tiny, and every round pays a global
+synchronization~\cite{pasgal}. Vertical granularity control
 (VGC)~\cite{wang23,pasgal} lets each frontier vertex run a sequential local
 search over several hops, so one round covers many levels. This report
 compares two parallel implementations, a round-synchronous frontier BFS and
@@ -234,8 +232,9 @@ ymajorgrids, grid style={black!10}}}
 
 \Cref{fig:onearm} runs VGC BFS on the four large-diameter graphs at 64 workers
 with one knob turned off: $\tau$ only disables the depth cap, and depth cap
-only disables the budget. Each graph ran on one host, with its own
-\code{bfs\_seq} and default run. Relative to that default, the best $\tau$ alone reaches
+only disables the budget. Each graph ran on one host with its own
+\code{bfs\_seq}, and each arm with its own default run. Relative to its arm's default, the best
+$\tau$ alone reaches
 0.66--0.98 of its speedup and the best cap alone
 0.86--1.05. Two runs doing nearly identical work differed by 1.6$\times$ on one
 host, so these times do not separate the knobs; the edge counts do. At 64
@@ -243,7 +242,7 @@ workers the default and cap 32 alone both examine 1.02--1.38$m$ edges. $\tau$
 alone examines 1.8--3.0$m$ at $\tau=32$ and more beyond; at $\tau\le4$ it
 stays within 1.13$m$ but needs about $D/\tau$ rounds. Above $\tau=256$ the
 sweep stopped once the time stopped changing, so the grid and north-america
-lack $\tau=2048$ and 8192.
+lack $\tau=2048$ and 8192, and their points from $\tau=1024$ up are single processes.
 
 \pgfplotsset{
   onearmaxis/.style={
@@ -307,8 +306,9 @@ level is 86\,$\mu$s of \code{bfs\_seq}'s work, while frontier BFS averages
 level $m/D$ in \cref{tab:datasets}, not $D$.
 
 \paragraph{The controls have few rounds to save.} They have 14 and 7 levels.
-On LiveJournal frontier BFS leads at 8--64 workers, by up to 1.6$\times$. On
-com-orkut the two stay within 16\% from 4 to 48 workers, and VGC BFS's
+On LiveJournal frontier BFS leads by 1.2--1.6$\times$ at 8--32 workers; at 48--64 workers the
+gap is within the 1.48$\times$ spread. On com-orkut the two stay within 16\% from 4 to 48
+workers, and VGC BFS's
 1.47$\times$ lead at 64 workers is within the 1.48$\times$ spread.
 
 \paragraph{The depth cap, not $\tau$, bounds the repeated work.} $\tau$ limits
