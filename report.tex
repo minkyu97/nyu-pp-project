@@ -68,7 +68,7 @@ baseline \code{bfs\_seq} is a plain queue-based sequential BFS. A checker
 verifies each output without rerunning BFS: $\dist[s]=0$, every edge $(u,v)$
 from a reached $u$ reaches $v$ with $\dist[v]\le\dist[u]+1$, and every reached
 $v\ne s$ has an in-neighbor $u$ with $\dist[u]=\dist[v]-1$. Together these
-prove the distances exact, in one parallel $O(n+m)$ pass.
+prove the distances exact in $O(n+m)$.
 
 \begin{description}[leftmargin=1em, style=unboxed]
   \item[Frontier BFS] One round per level. Frontier vertices claim their
@@ -150,9 +150,11 @@ graph, warms up for 2\,s, and reports the minimum of 5 timed runs. In the main
 sweep each setting ran in two processes in opposite orders, and I keep the
 faster one, preferring
 processes during which other users kept at most 2 CPUs busy. Other users'
-jobs ran throughout: at 48--64 workers, processes of the same setting differ
-by up to 1.48$\times$. com-orkut and \cref{fig:onearm} ran under heavier load,
-with nearly every setting above 2 busy CPUs. Every output passed the checker.
+jobs ran throughout and nothing was re-measured, so every time carries noise: the two processes
+of a setting differ by a median of 2\% and at most 1.29$\times$ up to 32 workers, and by 6\% and
+1.61$\times$ at 48--64. com-orkut and
+\cref{fig:onearm} ran under heavier load, with nearly every setting above 2 busy CPUs.
+Every output passed the checker.
 
 % ---------------------------------------------------------------------------
 \section{Results}
@@ -163,8 +165,8 @@ BFS, which needs $D$ rounds, and examines 3\% more edges on the grid,
 14--15\% more on africa and north-america, and 29\% more on roadNet-CA. Its
 best speedup is 3.4--9.7$\times$ over \code{bfs\_seq}, against
 0.85--4.35$\times$ for frontier BFS, which stays near or below 1$\times$ on
-roadNet-CA and the grid. VGC edges in \cref{tab:bfs} is the number of edges
-VGC BFS examines at 64 workers over the number frontier BFS examines.
+roadNet-CA and the grid. VGC edges in \cref{tab:bfs} is VGC BFS's edge count over
+frontier BFS's at 64 workers.
 
 \pgfplotsset{
   speedupaxis/.style={
@@ -236,13 +238,13 @@ only disables the budget. Each graph ran on one host with its own
 \code{bfs\_seq}, and each arm with its own default run. Relative to its arm's default, the best
 $\tau$ alone reaches
 0.66--0.98 of its speedup and the best cap alone
-0.86--1.05. Two runs doing nearly identical work differed by 1.6$\times$ on one
-host, so these times do not separate the knobs; the edge counts do. At 64
+0.86--1.05. These runs had the heaviest load, so I compare the knobs by the edges they
+examine. At 64
 workers the default and cap 32 alone both examine 1.02--1.38$m$ edges. $\tau$
 alone examines 1.8--3.0$m$ at $\tau=32$ and more beyond; at $\tau\le4$ it
 stays within 1.13$m$ but needs about $D/\tau$ rounds. Above $\tau=256$ the
 sweep stopped once the time stopped changing, so the grid and north-america
-lack $\tau=2048$ and 8192, and their points from $\tau=1024$ up are single processes.
+lack $\tau=2048$ and 8192 and have one process per point from $\tau=1024$.
 
 \pgfplotsset{
   onearmaxis/.style={
@@ -306,10 +308,9 @@ level is 86\,$\mu$s of \code{bfs\_seq}'s work, while frontier BFS averages
 level $m/D$ in \cref{tab:datasets}, not $D$.
 
 \paragraph{The controls have few rounds to save.} They have 14 and 7 levels.
-On LiveJournal frontier BFS leads by 1.2--1.6$\times$ at 8--32 workers; at 48--64 workers the
-gap is within the 1.48$\times$ spread. On com-orkut the two stay within 16\% from 4 to 48
-workers, and VGC BFS's
-1.47$\times$ lead at 64 workers is within the 1.48$\times$ spread.
+On LiveJournal frontier BFS is faster from 4 workers up, by 1.05--1.6$\times$. On com-orkut VGC
+BFS is faster by 2--16\% from 4 to 32 workers, about even at 48, and 1.47$\times$ faster at 64,
+where a second host measured 1.04$\times$.
 
 \paragraph{The depth cap, not $\tau$, bounds the repeated work.} $\tau$ limits
 how much a search does; the cap limits how far ahead of $m_k$ it runs. My
@@ -325,8 +326,8 @@ graphs, but no $\tau$ from 4 to 512 does on the grid, where it examines
 
 On large-diameter graphs, rounds, not work, limit frontier BFS. VGC BFS cuts
 them 30--32$\times$ for a few repeated expansions and reaches up to
-9.7$\times$ over \code{bfs\_seq}; on the small-diameter controls it gives no
-gain over frontier BFS. The depth cap keeps its extra work small: cap 32
+9.7$\times$ over \code{bfs\_seq}; on the small-diameter controls it is slower
+on LiveJournal and gains little on com-orkut. The depth cap keeps its extra work small: cap 32
 alone matches the default's rounds and edges on all four large-diameter graphs, while $\tau$
 alone needs about twice the default's rounds or more up to $\tau=16$ and examines
 at least 1.8$m$ edges at 64 workers from $\tau=32$ on.
