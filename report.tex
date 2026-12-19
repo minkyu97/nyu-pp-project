@@ -105,11 +105,11 @@ small-diameter controls.
 
 \begin{table}[H]
   \footnotesize\setlength{\tabcolsep}{3pt}
-  \begin{minipage}[t]{0.51\textwidth}
+  \begin{minipage}[b]{0.51\textwidth}
     \centering
     \captionof{table}{Datasets}
     \label{tab:datasets}
-    \begin{tabular}{@{}llrrrr@{}}
+    \begin{tabular}[b]{@{}llrrrr@{}}
       \toprule
       Graph         & Kind                       & $n$   & $m$   & $D$      & $m/D$ \\
       \midrule
@@ -122,11 +122,11 @@ small-diameter controls.
       \bottomrule
     \end{tabular}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.47\textwidth}
+  \begin{minipage}[b]{0.47\textwidth}
     \centering
     \captionof{table}{Frontier BFS vs.\ VGC BFS}
     \label{tab:bfs}
-    \begin{tabular}{@{}lrrrrr@{}}
+    \begin{tabular}[b]{@{}lrrrrr@{}}
       \toprule
       & \code{bfs\_seq} & \multicolumn{2}{c}{Best speedup (workers)} & VGC & VGC \\
       \cmidrule(lr){3-4}
