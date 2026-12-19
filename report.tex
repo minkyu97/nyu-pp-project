@@ -150,7 +150,7 @@ graph, warms up for 2\,s, and reports the minimum of 5 timed runs. In the main
 sweep each setting ran in two processes in opposite orders, and I keep the
 faster one, preferring
 processes during which other users kept at most 2 CPUs busy. Other users'
-jobs ran throughout and nothing was re-measured, so every time carries noise: the two processes
+jobs ran throughout, so every time carries noise: the two processes
 of a setting differ by a median of 2\% and at most 1.29$\times$ up to 32 workers, and by 6\% and
 1.61$\times$ at 48--64. com-orkut and
 \cref{fig:onearm} ran under heavier load, with nearly every setting above 2 busy CPUs.
