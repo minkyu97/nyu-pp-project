@@ -20,7 +20,8 @@
 \begin{center}
   {\Large\bfseries Vertical Granularity Control for Parallel Reachability\\[0.15em]
   and BFS on Large-Diameter Graphs}\\[0.4em]
-  Project Proposal \quad$\cdot$\quad CSCI-GA.3033-121 Programming Parallel Algorithms, Fall 2026\\[0.2em]
+  Project Proposal \quad$\cdot$\quad CSCI-GA.3033-121 Programming Parallel Algorithms,
+  Fall 2026\\[0.2em]
   Minkyu Lee (NID: N12278849) \quad$\cdot$\quad individual project
 \end{center}
 
@@ -30,7 +31,8 @@ $O(D \operatorname{polylog} N)$ span, where $D$ is the number of rounds. This
 gives ample parallelism on low-diameter graphs, but it breaks down on sparse
 graphs with a large diameter, such as road networks and grids. There are many
 rounds, each one is a global synchronization point with a small frontier of
-tiny tasks, and scheduling cost dominates the actual work. Dong et al.~[2] report that existing parallel graph systems
+tiny tasks, and scheduling cost dominates the actual work. Dong et al.~[2] report that
+existing parallel graph systems
 ``can be even slower than the standard sequential algorithm on large-diameter
 graphs.''
 
@@ -79,7 +81,8 @@ a stretch goal).
     CSR, which is also the baseline in~[2].
   \item \emph{Parallel implementations (all my own):} (a)~the
     round-synchronous frontier BFS from lecture; (b)~reachability with VGC
-    local search, which outputs $\reach$ and no distances; (c)~BFS with VGC, where a local search may assign non-final
+    local search, which outputs $\reach$ and no distances; (c)~BFS with VGC, where a
+    local search may assign non-final
     distances that have to be relaxed later. The open-source code of~[2]
     serves only as an external point of comparison.
 \end{enumerate}
@@ -114,18 +117,18 @@ C++17 (GCC) with ParlayLib, on the Courant crunchy servers (32 cores,
 64 threads, 256\,GB).
 
 {\footnotesize
-\head{References}
-\begin{enumerate}[label={[\arabic*]}, leftmargin=2.2em, itemsep=0pt]
-  \item Letong Wang, Xiaojun Dong, Yan Gu, and Yihan Sun. Parallel Strong
-    Connectivity Based on Faster Reachability. SIGMOD 2023.
-  \item Xiaojun Dong, Yan Gu, Yihan Sun, and Letong Wang. PASGAL: Parallel And
-    Scalable Graph Algorithm Library. SPAA 2024.
-  \item Sam Westrick, Matthew Fluet, Mike Rainey, and Umut A. Acar. Automatic
-    Parallelism Management. POPL 2024.
-  \item Sam Westrick, Darshan Dinesh Kumar, and Seong-Heon Jung. Scheduler
-    Augmentation: A Lightweight, Customizable, Low-Cost Profiling Technique
-    for Fork-Join Parallel Programs. SPAA 2026.
-\end{enumerate}
+  \head{References}
+  \begin{enumerate}[label={[\arabic*]}, leftmargin=2.2em, itemsep=0pt]
+    \item Letong Wang, Xiaojun Dong, Yan Gu, and Yihan Sun. Parallel Strong
+      Connectivity Based on Faster Reachability. SIGMOD 2023.
+    \item Xiaojun Dong, Yan Gu, Yihan Sun, and Letong Wang. PASGAL: Parallel And
+      Scalable Graph Algorithm Library. SPAA 2024.
+    \item Sam Westrick, Matthew Fluet, Mike Rainey, and Umut A. Acar. Automatic
+      Parallelism Management. POPL 2024.
+    \item Sam Westrick, Darshan Dinesh Kumar, and Seong-Heon Jung. Scheduler
+      Augmentation: A Lightweight, Customizable, Low-Cost Profiling Technique
+      for Fork-Join Parallel Programs. SPAA 2026.
+  \end{enumerate}
 }
 
 \end{document}

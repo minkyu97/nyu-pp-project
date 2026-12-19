@@ -105,7 +105,6 @@ a single depth cap instead.
 source is the vertex of highest out-degree. LiveJournal and com-orkut are
 small-diameter controls.
 
-
 \begin{table}[H]
   \footnotesize\setlength{\tabcolsep}{3pt}
   \begin{minipage}[t]{0.51\textwidth}
@@ -169,7 +168,6 @@ best speedup is 3.4--9.7$\times$ over \code{bfs\_seq}, against
 roadNet-CA and the grid. VGC edges in \cref{tab:bfs} is the number of edges
 VGC BFS examines at 64 workers over the number frontier BFS examines.
 
-
 \pgfplotsset{
   speedupaxis/.style={
     xmode=log, log basis x=2, ymode=log, xmin=1, xmax=64,
@@ -177,7 +175,7 @@ VGC BFS examines at 64 workers over the number frontier BFS examines.
     ytick={0.5,1,2,5,10}, yticklabels={0.5,1,2,5,10},
     tick label style={font=\footnotesize}, label style={font=\small},
     title style={font=\small, text height=1.6ex, text depth=0.4ex},
-every axis plot/.append style={thick, mark size=1.6pt},
+    every axis plot/.append style={thick, mark size=1.6pt},
 ymajorgrids, grid style={black!10}}}
 
 \begin{figure}[!t]
@@ -185,7 +183,7 @@ ymajorgrids, grid style={black!10}}}
   \begin{tikzpicture}
     \begin{groupplot}[
         group style={group name=sp, group size=6 by 1, horizontal sep=0.35cm,
-          yticklabels at=edge left},
+        yticklabels at=edge left},
         width=0.88in, height=0.88in, scale only axis, speedupaxis,
       xlabel={workers}]
       \nextgroupplot[title={roadNet-CA}, ylabel={speedup}]
@@ -237,7 +235,8 @@ ymajorgrids, grid style={black!10}}}
 \Cref{fig:onearm} runs VGC BFS on the four large-diameter graphs at 64 workers
 with one knob turned off: $\tau$ only disables the depth cap, and depth cap
 only disables the budget. Each graph ran on one host, with its own
-\code{bfs\_seq} and default run. Relative to that default, the best $\tau$ alone reaches 0.66--0.98 of its speedup and the best cap alone
+\code{bfs\_seq} and default run. Relative to that default, the best $\tau$ alone reaches
+0.66--0.98 of its speedup and the best cap alone
 0.86--1.05. Two runs doing nearly identical work differed by 1.6$\times$ on one
 host, so these times do not separate the knobs; the edge counts do. At 64
 workers the default and cap 32 alone both examine 1.02--1.38$m$ edges. $\tau$
@@ -264,16 +263,16 @@ ymajorgrids, grid style={black!10}}}
         xtick={1,16,256,4096}, xticklabels={1,16,256,4096},
       ylabel={speedup over \code{bfs\_seq}}]
       \addplot[black!45, mark=o] coordinates {(1,0.476) (2,0.978) (4,1.514) (8,1.417)
-      (16,1.270) (32,1.553) (64,1.709) (128,1.136) (256,1.078) (512,1.083) (1024,0.952)
+        (16,1.270) (32,1.553) (64,1.709) (128,1.136) (256,1.078) (512,1.083) (1024,0.952)
       (2048,1.135) (4096,1.008) (8192,0.828) (16384,1.052)};
       \addplot[gafr, mark=square] coordinates {(1,1.479) (2,2.619) (4,3.300) (8,3.610)
-      (16,4.023) (32,3.918) (64,3.651) (128,3.677) (256,3.478) (512,2.812) (1024,2.913)
+        (16,4.023) (32,3.918) (64,3.651) (128,3.677) (256,3.478) (512,2.812) (1024,2.913)
       (2048,2.415) (4096,2.600) (8192,2.012) (16384,1.660)};
       \addplot[gna, mark=triangle] coordinates {(1,2.209) (2,5.637) (4,5.669) (8,7.004)
-      (16,7.280) (32,5.467) (64,4.648) (128,4.194) (256,3.238) (512,2.630) (1024,2.409)
+        (16,7.280) (32,5.467) (64,4.648) (128,4.194) (256,3.238) (512,2.630) (1024,2.409)
       (4096,1.366) (16384,1.154)};
       \addplot[black, mark=diamond] coordinates {(1,0.748) (2,1.393) (4,2.422) (8,3.674)
-      (16,3.211) (32,3.256) (64,3.982) (128,3.379) (256,4.208) (512,3.606) (1024,1.730)
+        (16,3.211) (32,3.256) (64,3.982) (128,3.379) (256,4.208) (512,3.606) (1024,1.730)
       (4096,2.459) (16384,1.993)};
       \draw[black!50, dashed] (axis cs:1,1) -- (axis cs:16384,1);
       \nextgroupplot[title={Depth cap only}, xlabel={depth cap}, xmax=256,
@@ -333,11 +332,12 @@ alone needs about twice the default's rounds or more up to $\tau=16$ and examine
 at least 1.8$m$ edges at 64 workers from $\tau=32$ on.
 
 % ---------------------------------------------------------------------------
-{\small\setlength{\itemsep}{0pt}\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
-  \bibitem{wang23} L.~Wang, X.~Dong, Y.~Gu, and Y.~Sun. Parallel strong
-  connectivity based on faster reachability. In \emph{SIGMOD}, 2023.
-  \bibitem{pasgal} X.~Dong, Y.~Gu, Y.~Sun, and L.~Wang. PASGAL: Parallel and
-  scalable graph algorithm library. In \emph{SPAA}, 2024.
+{\small\setlength{\itemsep}{0pt}
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+    \bibitem{wang23} L.~Wang, X.~Dong, Y.~Gu, and Y.~Sun. Parallel strong
+    connectivity based on faster reachability. In \emph{SIGMOD}, 2023.
+    \bibitem{pasgal} X.~Dong, Y.~Gu, Y.~Sun, and L.~Wang. PASGAL: Parallel and
+    scalable graph algorithm library. In \emph{SPAA}, 2024.
 \end{thebibliography}}
 
 \end{document}
